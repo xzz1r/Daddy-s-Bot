@@ -437,7 +437,7 @@ function detalleFallo(msg, origen, nodo, e) {
       enlace: Boolean(nodo?.url),
       vista: nodo?.viewOnce === true || /viewOnce/.test(Object.keys(base || {}).join(',')),
       app: id.startsWith('3EB0') ? 'web' : id.startsWith('3A') ? 'iPhone' : id ? 'Android u otra' : '?',
-      error: String(e?.message || e || '').slice(0, 120),
+      error: (String(e?.message || e || '') + (e?.cause ? ` — ${[e.cause.code, e.cause.message].filter(Boolean).join(': ')}` : '')).slice(0, 160),
     };
   } catch { return null; }
 }

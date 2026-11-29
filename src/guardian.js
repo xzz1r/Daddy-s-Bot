@@ -1211,11 +1211,13 @@ async function bajarConReintentos(nodo, tipo, ruta) {
   const variantes = [nodo];
   if (nodo?.directPath && nodo?.url) variantes.push({ ...nodo, directPath: undefined });
   let ultimo;
+  let intentos = 0;
   for (const v of variantes) {
     for (let i = 0; i <= ESPERAS_RED.length; i++) {
       try {
         return await bajarAFichero(v, tipo, ruta);
       } catch (e) {
+        intentos++;
         ultimo = e;
         if (!esFalloDeRed(e)) break;
         if (i < ESPERAS_RED.length) await new Promise((r) => setTimeout(r, ESPERAS_RED[i]));
@@ -1223,6 +1225,7 @@ async function bajarConReintentos(nodo, tipo, ruta) {
     }
     if (ultimo && !esFalloDeRed(ultimo) && /demasiado grande/i.test(ultimo.message || '')) break;
   }
+  if (ultimo && typeof ultimo === 'object') { try { ultimo.intentos = intentos; } catch { /* congelado */ } }
   throw ultimo;
 }
 
@@ -1278,7 +1281,9 @@ function guardarFoto(id, { nodo, tipo }) {
     (bytes) => { apuntarVerUnaVez('guardada'); return bytes; },
     (e) => {
       apuntarVerUnaVez('no se pudo bajar');
-      logger.warn(`guardián: no pude guardar una foto de ver una vez (${e?.message || e})`);
+      // «fetch failed» solo dice que falló la red; el porqué va en `cause` (29 nov).
+      const causa = [e?.cause?.code, e?.cause?.message].filter(Boolean).join(': ');
+      logger.warn(`guardián: no pude guardar una foto de ver una vez (${e?.message || e}${causa ? ` — ${causa}` : ''}${e?.intentos ? `; ${e.intentos} intentos` : ''})`);
       return 0;
     },
   ).finally(() => {
