@@ -78,7 +78,8 @@ function anota(tipo, texto, arreglo, clave = false) {
   console.log(`  ${marca}  ${texto}`);
   if (arreglo) console.log(`      \x1b[36m→ ${arreglo}\x1b[0m`);
 }
-// `clave` marca las tres lineas que van en el resumen aunque esten bien. El
+// `clave` marca las lineas que van en el resumen aunque esten bien (las de
+// *!k número* también, 29 nov: sin -v no salían y no se veía nada). El
 // resto de los ✔ solo se ven con -v.
 const bien  = (t, clave = false) => anota('ok', t, null, clave);
 const mal   = (t, arreglo) => { problemas++; anota('mal', t, arreglo); };
@@ -888,20 +889,20 @@ if (!bot) {
         for (const x of reg) {
           try { const m = proto.Message.decode(Buffer.from(x.m, 'base64')); for (const k of Object.keys(cuenta)) if (m[k]) cuenta[k]++; } catch { /* uno roto no cuenta */ }
         }
-        bien(`registro de !k número: ${reg.length} medios · ${cuenta.imageMessage} fotos · ${cuenta.videoMessage + cuenta.ptvMessage} vídeos · ${cuenta.documentMessage} documentos`);
+        bien(`registro de !k número: ${reg.length} medios · ${cuenta.imageMessage} fotos · ${cuenta.videoMessage + cuenta.ptvMessage} vídeos · ${cuenta.documentMessage} documentos`, true);
       }
     } catch { /* sin registro todavía */ }
     // Lo que llega a los grupos y por qué no se apunta (27 nov).
     try {
       const cu = JSON.parse(require('fs').readFileSync(path.join(RAIZ, 'data/registroMediosCuentas.json'), 'utf8'));
       const lista = (o) => Object.entries(o || {}).map(([k, v]) => `${v} ${k}`).join(', ') || 'nada';
-      bien(`medios que llegan a los grupos desde ${new Date(cu.desde).toLocaleDateString('es')}: ${lista(cu.llegan)} · apuntados: ${lista(cu.apuntados)}`);
-      if (Object.keys(cu.fuera || {}).length) bien(`sin apuntar: ${lista(cu.fuera)}`);
+      bien(`medios que llegan a los grupos desde ${new Date(cu.desde).toLocaleDateString('es')}: ${lista(cu.llegan)} · apuntados: ${lista(cu.apuntados)}`, true);
+      if (Object.keys(cu.fuera || {}).length) bien(`sin apuntar: ${lista(cu.fuera)}`, true);
     } catch { /* sin cuentas todavía */ }
     try {
       const k = JSON.parse(require('fs').readFileSync(path.join(RAIZ, 'data/kNumeroUltimo.json'), 'utf8'));
       const partes = Object.entries(k.tipos || {}).map(([t, f]) => `${t}: ${f.salen} de ${f.hay}${f.fallan ? ` (${f.fallan} fallan; el último ${f.ultimoFallo})` : ''}`);
-      bien(`último !k número (${hace(k.t)}, ${k.numero}): ${partes.join(' · ') || 'nada'}`, reciente(k.t));
+      bien(`último !k número (${hace(k.t)}, ${k.numero}): ${partes.join(' · ') || 'nada'}`, true);
     } catch { /* aún no se ha usado */ }
     // LA ANATOMÍA DEL ÚLTIMO STICKER QUE BAJÓ EL BOT (27 nov), apuntada antes de
     // tocarlo: si son fotogramas enteros o parches, cuántos se mezclan con el
