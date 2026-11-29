@@ -141,6 +141,9 @@ async function barrerDisco() {
 const MAX_CAPAS = 6;
 
 let pedir = (nodo, tipo) => downloadContentFromMessage(nodo, tipo);
+const { conReintentos, ESPERAS_MS } = require('./reintentoRed');
+let esperasRed = ESPERAS_MS;
+function _esperasRed(v) { esperasRed = v || ESPERAS_MS; }
 
 const porId = new Map();
 const alias = new Map();
@@ -340,10 +343,13 @@ async function bajarNodo(nodo, tipo) {
   let ultimo;
   for (const variante of candidatos(nodo)) {
     try {
-      const stream = await pedir(variante, tipo);
-      const buffer = await streamToBuffer(stream, MAX_MEDIA_BYTES);
-      if (!buffer || buffer.length < 100) throw new Error('No se pudo descargar el archivo');
-      return buffer;
+      // Un fallo de red se reintenta (29 nov, ver utils/reintentoRed.js).
+      return await conReintentos(async () => {
+        const stream = await pedir(variante, tipo);
+        const buffer = await streamToBuffer(stream, MAX_MEDIA_BYTES);
+        if (!buffer || buffer.length < 100) throw new Error('No se pudo descargar el archivo');
+        return buffer;
+      }, { esperas: esperasRed });
     } catch (e) {
       ultimo = e;
       if (/demasiado grande/i.test(e?.message || '')) throw e;
@@ -768,7 +774,7 @@ function esperaArchivo(id) {
   ]).finally(() => clearTimeout(timer));
 }
 
-module.exports = {
+module.exports = { _esperasRed,
   clasificar, bajar, archivarVerUnaVez, apuntarLlegada, instalarFiltro, anotarStanza, llegadas, noEntregadaDe, NO_ENTREGADA, SIN_CLAVE_CITA, esperaArchivo, citaDe, barrerDisco, fallos,
   _usarDescarga, _vaciar, _guardar,
   _usarDisco: (dir) => { DIR_DISCO = dir; ultimoBarrido = 0; FICHERO_FALLOS = path.join(dir, '..', 'fallosMedios.json'); FICHERO_LLEGADAS = path.join(dir, '..', 'verUnaVezLlegadas.json'); porEscribir = []; },

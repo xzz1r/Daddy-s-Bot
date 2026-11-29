@@ -26704,10 +26704,11 @@ const r = {};
         "  await K.cmdK(sock, pide('!k ' + TEL, PRIV), null, true, ['+57', '300', '000', '1820']);",
         "  r.aDonde = [...new Set(enviados.map((e) => e.j))];",
         "  r.textos = enviados.map((e) => e.c.text).filter(Boolean);",
+        "  try { r.ficha = JSON.parse(require('fs').readFileSync('./data/kNumeroUltimo.json', 'utf8')); } catch { r.ficha = null; }",
         "  enviados.length = 0;",
         "  await K.cmdK(sock, pide('!k', PRIV), null, true, ['999999999']);",
         "  r.nada = enviados.map((e) => e.c.text).join(' | ');",
-        "  try { r.ficha = JSON.parse(require('fs').readFileSync('./data/kNumeroUltimo.json', 'utf8')); } catch { r.ficha = null; }",
+        "  try { r.fichaNada = JSON.parse(require('fs').readFileSync('./data/kNumeroUltimo.json', 'utf8')).acabo; } catch { r.fichaNada = null; }",
         "  console.log('R182' + JSON.stringify(r));",
         "  process.exit(0);",
         "})();",
@@ -26730,6 +26731,7 @@ const r = {};
         const fi = r.ficha && r.ficha.tipos && r.ficha.tipos.image;
         exige(fi && fi.hay === 2 && fi.salen + fi.fallan === 2 && (fi.salen === 2 || fi.ultimoFallo),
           `el último *!k número* no deja su ficha por tipo (cuántas fotos había, cuántas salieron y por qué no): ${JSON.stringify(r.ficha)}`);
+        exige(/^nada apuntado/.test(r.fichaNada || ''), `un *!k número* que no encuentra nada no deja su ficha: ${r.fichaNada}`);
         exige(!r.ficha || !String(r.ficha.numero).includes(TEL_COMPLETO_182),
           'la ficha del último *!k número* guarda el número entero');
         exige(r.audio === false, '*!k número* apunta audios: el dueño los quiere fuera');
@@ -26742,6 +26744,24 @@ const r = {};
         exige(r.textos.some((t) => /2 archivos/.test(t)) && r.textos.some((t) => /Listo/.test(t)),
           `*!k número* no dice cuántos hay y cómo acabó: ${JSON.stringify(r.textos)}`);
         exige(/No tengo nada apuntado de \+999999999/.test(r.nada), `sin nada de esa persona no lo dice: ${r.nada}`);
+      }
+      // Un fallo de red se reintenta y uno del servidor no (29 nov: «está
+      // fallando ahora mismo», con «fetch failed» seguidos del guardián).
+      {
+        const RR = require(path.join(R, 'src/utils/reintentoRed'));
+        let n = 0;
+        const red = await RR.conReintentos(async () => { n++; if (n < 3) throw new TypeError('fetch failed'); return 'ok'; }, { esperar: async () => {} });
+        let m = 0;
+        let paro = '';
+        try { await RR.conReintentos(async () => { m++; const e = new Error('Gone'); e.output = { statusCode: 410 }; throw e; }, { esperar: async () => {} }); } catch (e) { paro = e.message; }
+        exige(red === 'ok' && n === 3, `un «fetch failed» no se reintenta (${n} intentos): una foto se pierde por un corte de red`);
+        exige(m === 1 && paro === 'Gone', `un 410 se reintenta (${m} intentos): eso va a la resubida, no a esperar`);
+        exige(/conReintentos\(/.test(soloCodigo('src/commands/k.js')) && /conReintentos\(/.test(soloCodigo('src/utils/verUnaVez.js')),
+          '*!k* o /s con ver una vez ya no reintentan las descargas que fallan por la red');
+        exige(/bajarConReintentos\(nodo, tipo, ruta\)/.test(soloCodigo('src/guardian.js')),
+          'el guardián ya no reintenta las fotos de ver una vez que fallan por la red');
+        exige(/K_COLGADO_MS/.test(soloCodigo('src/commands/k.js')) && /TOPE_ENVIO_MS/.test(soloCodigo('src/commands/k.js')),
+          'un *!k número* colgado vuelve a bloquear los siguientes hasta reiniciar');
       }
       // El guardián no interviene: ni apunta ni lee el registro.
       const guardian = soloCodigo('src/guardian.js');

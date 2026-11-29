@@ -10,6 +10,7 @@ const config = require('../config');
 // disco (también la que guarda el guardián), esperando si se está bajando.
 const verUnaVez = require('../utils/verUnaVez');
 const miniatura = require('../utils/miniatura');
+const { conReintentos } = require('../utils/reintentoRed');
 
 // !k — reenvía al privado del owner el archivo al que responde.
 //
@@ -119,9 +120,13 @@ function codigoDe(e) {
   return typeof c === 'number' ? c : null;
 }
 
+// Un fallo de red se reintenta (29 nov, ver utils/reintentoRed.js); lo que
+// contesta el servidor (410, 404) sigue yendo a la resubida de abajo.
 async function bajarPorNodo(nodo, tipo) {
-  const stream = await downloadContentFromMessage(nodo, tipo);
-  return streamToBuffer(stream, MAX_MEDIA_BYTES);
+  return conReintentos(async () => {
+    const stream = await downloadContentFromMessage(nodo, tipo);
+    return streamToBuffer(stream, MAX_MEDIA_BYTES);
+  });
 }
 
 async function bajarMedio(sock, sobre, medio) {
@@ -335,7 +340,16 @@ async function cmdK(sock, msg, groupMeta, borrar = true, args = []) {
 // interviene: el registro es del bot, y lo de ver una vez no entra (al bot solo
 // le llega el aviso vacío).
 const RESPIRO_MS = 1200;
-const enCursoK = new Set();
+// Lo que está mandando, con cuándo empezó. Si algo se cuelga (una subida que no
+// contesta), a los diez minutos deja de bloquear: antes un *!k* colgado dejaba
+// todos los siguientes en «todavía estoy mandando» hasta reiniciar (29 nov).
+const enCursoK = new Map();
+const K_COLGADO_MS = 10 * 60 * 1000;
+const TOPE_ENVIO_MS = 90 * 1000;
+const FICHA_K = require('path').join(__dirname, '../../data/kNumeroUltimo.json');
+async function apuntarFichaK(ficha) {
+  try { await require('../utils/helpers').atomicWriteJson(FICHA_K, ficha); } catch { /* solo es para mirar */ }
+}
 const fechaCorta = (seg) => {
   const d = new Date(Number(seg) * 1000);
   const dd = String(d.getDate()).padStart(2, '0');
@@ -369,16 +383,22 @@ async function kDeNumero(sock, msg, args) {
     grupo = hallados[0].jid;
     asunto = hallados[0].subject;
   }
+  const numCorto = numero.slice(0, 4) + '…' + numero.slice(-2);
   const listaBruta = registroMedios.dePersona(numero, grupo);
   const lista = listaBruta.filter((x) => {
     const m = hallarMedio(x.message);
     return m && m.tipo !== 'sticker' && m.tipo !== 'audio';
   });
   if (!lista.length) {
+    await apuntarFichaK({ t: Date.now(), numero: numCorto, tipos: {}, acabo: `nada apuntado (${listaBruta.length} en el registro, ninguno que se mande)` });
     return sock.sendMessage(aqui, { text: `No tengo nada apuntado de +${numero}${asunto ? ` en *${asunto}*` : ''}.` }, { quoted: msg });
   }
-  if (enCursoK.has(aqui)) return sock.sendMessage(aqui, { text: 'Todavía estoy mandando lo de antes.' }, { quoted: msg });
-  enCursoK.add(aqui);
+  const antes = enCursoK.get(aqui);
+  if (antes && Date.now() - antes < K_COLGADO_MS) {
+    await apuntarFichaK({ t: Date.now(), numero: numCorto, tipos: {}, acabo: `no empezó: seguía mandando lo de hace ${Math.round((Date.now() - antes) / 1000)} s` });
+    return sock.sendMessage(aqui, { text: 'Todavía estoy mandando lo de antes.' }, { quoted: msg });
+  }
+  enCursoK.set(aqui, Date.now());
   let nombres = {};
   try {
     const { censoDeGrupos } = require('../handlers/messageHandler');
@@ -389,7 +409,7 @@ async function kDeNumero(sock, msg, args) {
   let perdidos = 0;
   // Cómo acabó cada tipo, para `npm run estado` (27 nov: «no enviaba una sola
   // foto, solo vídeos»): cuántos había, cuántos salieron y el último fallo.
-  const ficha = { t: Date.now(), numero: numero.slice(0, 4) + '…' + numero.slice(-2), tipos: {} };
+  const ficha = { t: Date.now(), numero: numCorto, tipos: {} };
   const marca = (tipo, que, motivo) => {
     const f = ficha.tipos[tipo] || (ficha.tipos[tipo] = { hay: 0, salen: 0, fallan: 0 });
     f[que]++;
@@ -424,7 +444,14 @@ async function kDeNumero(sock, msg, args) {
         : medio.tipo === 'audio' ? { audio: buf, mimetype: medio.nodo.mimetype || 'audio/ogg; codecs=opus', ptt: Boolean(medio.nodo.ptt), ...previa }
         : { document: buf, mimetype: medio.nodo.mimetype || 'application/octet-stream', fileName: medio.nodo.fileName || 'archivo', caption: pie };
       try {
-        await sock.sendMessage(aqui, contenido);
+        // Con tope: una subida que no contesta no deja el *!k* colgado.
+        let relojEnvio = null;
+        try {
+          await Promise.race([
+            sock.sendMessage(aqui, contenido),
+            new Promise((_, no) => { relojEnvio = setTimeout(() => no(new Error(`la subida no contestó en ${TOPE_ENVIO_MS / 1000} s`)), TOPE_ENVIO_MS); }),
+          ]);
+        } finally { clearTimeout(relojEnvio); }
         mandados++;
         marca(medio.tipo, 'salen');
       } catch (e) {
@@ -436,13 +463,11 @@ async function kDeNumero(sock, msg, args) {
     }
   } finally {
     enCursoK.delete(aqui);
-    try {
-      const { atomicWriteJson } = require('../utils/helpers');
-      await atomicWriteJson(require('path').join(__dirname, '../../data/kNumeroUltimo.json'), ficha);
-    } catch { /* solo es para mirar */ }
+    ficha.acabo = `${mandados} de ${lista.length} en ${Math.round((Date.now() - ficha.t) / 1000)} s`;
+    await apuntarFichaK(ficha);
   }
   const fin = perdidos
-    ? `Listo: ${mandados} de ${lista.length}. ${perdidos} ya no están en WhatsApp.`
+    ? `Listo: ${mandados} de ${lista.length}. ${perdidos} no se pudieron mandar.`
     : `Listo: ${mandados}.`;
   return sock.sendMessage(aqui, { text: fin });
 }

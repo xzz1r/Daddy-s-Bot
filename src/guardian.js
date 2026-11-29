@@ -1190,6 +1190,42 @@ async function bajarAFichero(nodo, tipo, ruta) {
   }
 }
 
+// UN FALLO DE RED SE VUELVE A INTENTAR (29 nov). El dueño: «también está
+// teniendo problemas con hacer stickers a fotos de una vez… está fallando
+// ahora mismo», y en estado salían seguidas fotos que el guardián no pudo
+// guardar por «fetch failed»: la red, no WhatsApp diciendo que no. Se
+// intentaba una vez y la foto se perdía, aunque su enlace siguiera vivo. Ahora
+// tres intentos (a los 1,5 s y a los 4 s), y si ni así, el enlace de `url` en
+// vez del que Baileys rehace con `directPath` (como ya hace el bot). Lo que
+// contesta el servidor (404, 410, demasiado grande) no se repite. Va aquí
+// dentro y no en utils/: el guardián no carga nada del bot.
+let ESPERAS_RED = [1500, 4000];
+function esFalloDeRed(e) {
+  const codigo = e?.output?.statusCode ?? e?.statusCode ?? e?.status;
+  if (typeof codigo === 'number' && codigo > 0) return codigo >= 500 || codigo === 408 || codigo === 429;
+  const texto = `${e?.message || ''} ${e?.code || ''} ${e?.cause?.code || ''} ${e?.cause?.message || ''}`;
+  if (/demasiado grande|vino vacía/i.test(texto)) return false;
+  return /fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|ENETUNREACH|EHOSTUNREACH|EPIPE|socket hang up|UND_ERR|terminated|other side closed|network|timeout|timed out/i.test(texto);
+}
+async function bajarConReintentos(nodo, tipo, ruta) {
+  const variantes = [nodo];
+  if (nodo?.directPath && nodo?.url) variantes.push({ ...nodo, directPath: undefined });
+  let ultimo;
+  for (const v of variantes) {
+    for (let i = 0; i <= ESPERAS_RED.length; i++) {
+      try {
+        return await bajarAFichero(v, tipo, ruta);
+      } catch (e) {
+        ultimo = e;
+        if (!esFalloDeRed(e)) break;
+        if (i < ESPERAS_RED.length) await new Promise((r) => setTimeout(r, ESPERAS_RED[i]));
+      }
+    }
+    if (ultimo && !esFalloDeRed(ultimo) && /demasiado grande/i.test(ultimo.message || '')) break;
+  }
+  throw ultimo;
+}
+
 // Fuera lo caducado y, si aun así se pasa, lo más viejo: las reglas de
 // barrerDisco del bot, que solo barre cuando guarda él.
 let ultimoBarrido = 0;
@@ -1238,7 +1274,7 @@ function guardarFoto(id, { nodo, tipo }) {
   enCola.add(nombre);
   const pend = path.join(DIR_VER_UNA_VEZ, `${nombre}.pend`);
   try { fs.mkdirSync(DIR_VER_UNA_VEZ, { recursive: true }); fs.writeFileSync(pend, ''); } catch { /* sin marca, el bot no espera */ }
-  const p = pedirTurno().then(() => bajarAFichero(nodo, tipo, ruta).finally(soltarTurno)).then(
+  const p = pedirTurno().then(() => bajarConReintentos(nodo, tipo, ruta).finally(soltarTurno)).then(
     (bytes) => { apuntarVerUnaVez('guardada'); return bytes; },
     (e) => {
       apuntarVerUnaVez('no se pudo bajar');
@@ -1786,6 +1822,7 @@ module.exports = { esDueno, lineaDuenos, _ficheroDueno: (f, g) => { FICHERO_DUEN
     if (dir) DIR_VER_UNA_VEZ = dir;
     if (fichero) FICHERO_VER_UNA_VEZ = fichero;
     if (descarga) descargar = descarga;
+    ESPERAS_RED = [1, 1];
     if (espera) ESPERA_FOTO = espera;
     ultimoBarrido = 0; conFoto.clear(); enCola.clear();
     for (const t of avisos.values()) clearTimeout(t);

@@ -902,7 +902,7 @@ if (!bot) {
     try {
       const k = JSON.parse(require('fs').readFileSync(path.join(RAIZ, 'data/kNumeroUltimo.json'), 'utf8'));
       const partes = Object.entries(k.tipos || {}).map(([t, f]) => `${t}: ${f.salen} de ${f.hay}${f.fallan ? ` (${f.fallan} fallan; el último ${f.ultimoFallo})` : ''}`);
-      bien(`último !k número (${hace(k.t)}, ${k.numero}): ${partes.join(' · ') || 'nada'}`, true);
+      bien(`último !k número (${hace(k.t)}, ${k.numero}): ${partes.join(' · ') || 'nada'}${k.acabo ? ` · ${k.acabo}` : ''}`, true);
     } catch { /* aún no se ha usado */ }
     // LA ANATOMÍA DEL ÚLTIMO STICKER QUE BAJÓ EL BOT (27 nov), apuntada antes de
     // tocarlo: si son fotogramas enteros o parches, cuántos se mezclan con el

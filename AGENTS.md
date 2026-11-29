@@ -255,7 +255,12 @@ eran solo esas («no enviaba una sola foto del individuo»), `npm run estado`
 dice cuántas fotos, vídeos y documentos hay apuntados, lo que llega a los
 grupos por tipo y por qué no se apuntó lo demás (ver una vez, sin clave,
 sobres que no se conocen), y cómo acabó el último `!k número` por tipo, con
-el último fallo. Capa 182.
+el último fallo. Una descarga que falla por la red («fetch failed», un corte)
+se reintenta tres veces, en el bot y en el guardián (`src/utils/reintentoRed.js`;
+el guardián lleva su copia dentro): el 29 nov el guardián perdía seguidas fotos
+de ver una vez por eso, y luego /s no tenía copia. Lo que contesta el servidor
+(410, 404) no se repite. Un `!k número` que se cuelga deja de bloquear a los diez
+minutos, y cada envío tiene tope. Capa 182.
 
 ## Stickers con sonido
 
