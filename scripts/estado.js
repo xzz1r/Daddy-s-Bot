@@ -600,7 +600,7 @@ if (!bot) {
       }
       if (porMemoria) {
         aviso(`el guardián se ha reiniciado ${porMemoria} vez/veces por memoria al límite (limpio, sin perder la sesión)`,
-          'si es a menudo, pásale a quien mantenga el bot la salida de: npm run estado -v');
+          'si es a menudo, pásale a quien mantenga el bot la salida de: npm run estado -- -v');
       }
     } catch { /* sin cuaderno todavía: lo escribe el guardián en su próximo arranque */ }
     // Y CUÁNTO CRECE: las medidas de memoria que apunta cada minuto.
@@ -1442,7 +1442,7 @@ if (DETALLE) {
   // Cuantas comprobaciones se han hecho y no se estan enseñando. Sin esto, el
   // resumen parece una revision de tres cosas en vez de la de siempre.
   const calladas = items.length - items.filter((x) => x.clave).length - pendientes.length;
-  console.log(`\n  ${AZUL}npm run estado -v${F}  ${calladas} comprobaciones más, todas en verde\n`);
+  console.log(`\n  ${AZUL}npm run estado -- -v${F}  ${calladas} comprobaciones más, todas en verde\n`);
 }
 
 process.exit(problemas ? 1 : 0);

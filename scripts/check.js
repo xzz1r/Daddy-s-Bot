@@ -9740,8 +9740,10 @@ const di=async(quien,t)=>{out.length=0;
       // Y que siga siendo un resumen. Si crece hasta el detalle, no resume nada.
       exige(corto.split('\n').length < largo.split('\n').length,
         'el resumen ya no es mas corto que el detalle');
-      exige(/estado -v/.test(corto),
-        'el resumen no dice como ver el detalle: quien necesite mas no sabra que existe');
+      // Con «npm run estado -v» npm se queda el -v y saca su versión (29 nov):
+      // tiene que ir detrás de «--».
+      exige(/estado -- -v/.test(corto),
+        'el resumen no dice como ver el detalle (npm run estado -- -v): quien necesite mas no sabra que existe');
 
       // NINGUNA PISTA HUERFANA. Cada "→ haz esto" tiene que ir pegada al
       // renglon que la explica.
