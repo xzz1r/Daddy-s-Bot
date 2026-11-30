@@ -898,6 +898,7 @@ if (!bot) {
       const lista = (o) => Object.entries(o || {}).map(([k, v]) => `${v} ${k}`).join(', ') || 'nada';
       bien(`medios que llegan a los grupos desde ${new Date(cu.desde).toLocaleDateString('es')}: ${lista(cu.llegan)} · apuntados: ${lista(cu.apuntados)}`, true);
       if (Object.keys(cu.fuera || {}).length) bien(`sin apuntar: ${lista(cu.fuera)}`, true);
+      if (cu.olvidados) bien(`quitados del registro de !k porque se borraron del chat del bot: ${cu.olvidados}${cu.vaciados ? ` (${cu.vaciados} chat(s) vaciados)` : ''}`, true);
     } catch { /* sin cuentas todavía */ }
     try {
       const k = JSON.parse(require('fs').readFileSync(path.join(RAIZ, 'data/kNumeroUltimo.json'), 'utf8'));

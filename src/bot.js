@@ -2613,6 +2613,26 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
     ingestarHistorial(data);
   });
 
+  // Lo que se borra en el chat del bot sale del registro de *!k número* (29
+  // nov, ver olvidarChat en utils/registroMedios.js): vaciar o eliminar el chat
+  // en su teléfono, o eliminar un mensaje para mí.
+  sock.ev.on('messages.delete', (d) => {
+    try {
+      if (d && d.all && d.jid) registroMedios.olvidarChat(d.jid, d.hasta);
+      else if (d && Array.isArray(d.keys)) registroMedios.olvidarMensajes(d.keys);
+    } catch { /* el registro no tumba nada */ }
+  });
+  sock.ev.on('chats.delete', (ids) => {
+    try { for (const id of ids || []) registroMedios.olvidarChat(id); } catch { /* nada */ }
+  });
+  // Y lo eliminado para todos, que Baileys avisa como update sin mensaje.
+  sock.ev.on('messages.update', (cambios) => {
+    try {
+      const fuera = (cambios || []).filter((c) => c?.key?.id && c.update && c.update.message === null && c.update.messageStubType === 1).map((c) => c.key);
+      if (fuera.length) registroMedios.olvidarMensajes(fuera);
+    } catch { /* nada */ }
+  });
+
   sock.ev.on('messages.upsert', ({ messages, type }) => {
     for (const msg of messages) {
       // Lo de ver una vez que llega, al log, venga como venga (utils/verUnaVez.js).

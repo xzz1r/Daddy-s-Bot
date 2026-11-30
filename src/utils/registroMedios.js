@@ -98,9 +98,50 @@ function programarGuardado() {
   timer.unref?.();
 }
 
+// SOLO LO QUE SIGUE EN EL CHAT DEL BOT (29 nov). El dueño: «borro el chat de
+// WhatsApp de vez en cuando para que no me ocupe mucho espacio. El bot debería
+// enviar solamente lo que tenga en su chat. Si se ha borrado en su chat,
+// fuera». Al vaciar o eliminar un chat en el teléfono del bot (llega como
+// `messages.delete { jid, all }` gracias a scripts/parche-baileys-vaciarchat.js,
+// o como `chats.delete`), lo de ese chat sale del registro, hasta el momento en
+// que se vació; y un mensaje eliminado (para mí o para todos) sale también.
+function olvidarChat(jid, hastaSeg = 0) {
+  try {
+    const g = String(jid || '');
+    if (!g) return 0;
+    const l = cargar();
+    const antes = l.length;
+    const tope = Number(hastaSeg) > 0 ? Number(hastaSeg) : Infinity;
+    for (let i = l.length - 1; i >= 0; i--) if (l[i].g === g && l[i].t <= tope) l.splice(i, 1);
+    const n = antes - l.length;
+    if (n) { const c = cargarCuentas(); c.olvidados = (c.olvidados || 0) + n; c.vaciados = (c.vaciados || 0) + 1; programarGuardado(); }
+    return n;
+  } catch { return 0; }
+}
+function olvidarMensajes(claves) {
+  try {
+    const l = cargar();
+    const antes = l.length;
+    for (const k of claves || []) {
+      if (!k?.id) continue;
+      for (let i = l.length - 1; i >= 0; i--) if (l[i].id === k.id && (!k.remoteJid || l[i].g === k.remoteJid)) l.splice(i, 1);
+    }
+    const n = antes - l.length;
+    if (n) { const c = cargarCuentas(); c.olvidados = (c.olvidados || 0) + n; programarGuardado(); }
+    return n;
+  } catch { return 0; }
+}
+
 // Se llama con cada mensaje que llega. Nunca lanza y no baja nada.
 function apuntar(msg) {
   try {
+    // Un mensaje eliminado para todos (por quien lo mandó, un admin o el bot)
+    // tampoco sigue en el chat.
+    const rev = msg?.message?.protocolMessage;
+    if (rev && (rev.type === 0 || rev.type === 'REVOKE') && rev.key?.id) {
+      olvidarMensajes([{ id: rev.key.id, remoteJid: rev.key.remoteJid || msg.key?.remoteJid }]);
+      return false;
+    }
     const g = msg?.key?.remoteJid;
     if (!g || !String(g).endsWith('@g.us') || msg.key.fromMe) return false;
     if (!msg.message) {
@@ -190,7 +231,7 @@ async function flush() {
 }
 
 module.exports = {
-  apuntar, dePersona, flush,
+  apuntar, dePersona, flush, olvidarChat, olvidarMensajes,
   cuentasDeRegistro: () => cargarCuentas(),
   _fichero: (f) => { FICHERO = f; lista = null; },
   _reset: () => { lista = []; cuentas = null; CUENTAS = '/nonexistent/registroMediosCuentas.json'; persistir = false; if (timer) { clearTimeout(timer); timer = null; } },

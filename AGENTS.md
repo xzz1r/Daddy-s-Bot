@@ -260,7 +260,14 @@ se reintenta tres veces, en el bot y en el guardián (`src/utils/reintentoRed.js
 el guardián lleva su copia dentro): el 29 nov el guardián perdía seguidas fotos
 de ver una vez por eso, y luego /s no tenía copia. Lo que contesta el servidor
 (410, 404) no se repite. Un `!k número` que se cuelga deja de bloquear a los diez
-minutos, y cada envío tiene tope. Capa 182.
+minutos, y cada envío tiene tope. **Solo lo que sigue en el chat del bot**
+(dueño, 29 nov: «borro el chat de WhatsApp de vez en cuando… el bot debería
+enviar solamente lo que tenga en su chat. Si se ha borrado en su chat,
+fuera»): vaciar o eliminar un chat en el teléfono del bot quita del registro lo
+de ese chat hasta ese momento, y un mensaje eliminado (para mí o para todos)
+sale también. El vaciado lo tiraba Baileys: `scripts/parche-baileys-vaciarchat.js`
+lo convierte en `messages.delete { jid, all, hasta }`. Lo vaciado antes de esto
+no se sabe: sigue en el registro hasta que se vacíe otra vez. Capa 182.
 
 ## Stickers con sonido
 

@@ -26709,6 +26709,9 @@ const r = {};
         "  await K.cmdK(sock, pide('!k', PRIV), null, true, ['999999999']);",
         "  r.nada = enviados.map((e) => e.c.text).join(' | ');",
         "  try { r.fichaNada = JSON.parse(require('fs').readFileSync('./data/kNumeroUltimo.json', 'utf8')).acabo; } catch { r.fichaNada = null; }",
+        "  r.n1 = RM.olvidarChat(G, 1763900000); r.quedan = RM.dePersona(TEL).map((x) => x.id);",
+        "  RM.apuntar({ key: { remoteJid: G, id: 'R1', participant: TEL + '@s.whatsapp.net' }, message: { protocolMessage: { type: 0, key: { id: 'F1', remoteJid: G } } } });",
+        "  r.trasRevocar = RM.dePersona(TEL).map((x) => x.id);",
         "  console.log('R182' + JSON.stringify(r));",
         "  process.exit(0);",
         "})();",
@@ -26734,6 +26737,8 @@ const r = {};
         exige(/^nada apuntado/.test(r.fichaNada || ''), `un *!k número* que no encuentra nada no deja su ficha: ${r.fichaNada}`);
         exige(!r.ficha || !String(r.ficha.numero).includes(TEL_COMPLETO_182),
           'la ficha del último *!k número* guarda el número entero');
+        exige(r.n1 === 1 && JSON.stringify(r.quedan) === '["F1"]' && JSON.stringify(r.trasRevocar) === '[]',
+          `lo que se borra del chat del bot sigue saliendo en *!k número* (el dueño, 29 nov: «si se ha borrado en su chat, fuera»): vaciar hasta un momento ${r.n1}, quedan ${JSON.stringify(r.quedan)}, tras eliminar el mensaje ${JSON.stringify(r.trasRevocar)}`);
         exige(r.audio === false, '*!k número* apunta audios: el dueño los quiere fuera');
         exige(r.sticker === false, '*!k número* apunta stickers: el dueño los quiere fuera');
         exige(r.porTelefono === 1, `lo apuntado con el @lid no sale al pedirlo por el teléfono (${r.porTelefono}): una persona, una historia`);
@@ -26762,6 +26767,20 @@ const r = {};
           'el guardián ya no reintenta las fotos de ver una vez que fallan por la red');
         exige(/K_COLGADO_MS/.test(soloCodigo('src/commands/k.js')) && /TOPE_ENVIO_MS/.test(soloCodigo('src/commands/k.js')),
           'un *!k número* colgado vuelve a bloquear los siguientes hasta reiniciar');
+      }
+      // Vaciar un chat en el teléfono del bot llega como messages.delete (el
+      // parche) y el bot lo escucha.
+      {
+        const tmp = path.join(caja, 'chat-utils.js');
+        fs.writeFileSync(tmp, "x\n    else if (action?.deleteChatAction || type === 'deleteChat') {\n");
+        spawnSync('node', [path.join(R, 'scripts/parche-baileys-vaciarchat.js'), tmp], { encoding: 'utf8', timeout: 20000 });
+        spawnSync('node', [path.join(R, 'scripts/parche-baileys-vaciarchat.js'), tmp], { encoding: 'utf8', timeout: 20000 });
+        const p = fs.readFileSync(tmp, 'utf8');
+        exige(/clearChatAction/.test(p) && /messages\.delete', \{ jid: id, all: true, hasta \}/.test(p) && p.split('daddy: clearChat').length === 2,
+          'el parche del vaciado de chats no deja el aviso o lo pone dos veces: vaciar el chat del bot no quitaría nada de *!k número*');
+        const bot = soloCodigo('src/bot.js');
+        exige(/ev\.on\('messages\.delete'[\s\S]{0,300}olvidarChat\(d\.jid, d\.hasta\)/.test(bot) && /ev\.on\('chats\.delete'[\s\S]{0,200}olvidarChat/.test(bot),
+          'el bot no escucha el vaciado o el borrado de chats: lo borrado seguiría saliendo en *!k número*');
       }
       // El guardián no interviene: ni apunta ni lee el registro.
       const guardian = soloCodigo('src/guardian.js');
