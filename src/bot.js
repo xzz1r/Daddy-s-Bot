@@ -1103,7 +1103,6 @@ async function connectToWhatsApp() {
       try { sock.end(); } catch {}
       return;
     }
-    codigosPedidos++;
     // EL SOCKET SE GUARDA EN UNA LOCAL. `sock` es la variable del modulo, y
     // scheduleReconnect la pone a null al desmontar: si llega un 401 en estos
     // tres segundos, el temporizador de abajo explotaba con
@@ -1113,7 +1112,15 @@ async function connectToWhatsApp() {
     // inmediato, WhatsApp aun no escucha y la peticion se pierde.
     setTimeout(async () => {
       try {
-        if (miSock !== sock) return;   // este socket ya no es el vivo
+        // SOLO CUENTA EL CÓDIGO QUE SE PIDE DE VERDAD (29 nov). Se contaba
+        // al abrir cada socket, y con la red cayéndose (408 al conectar) tres
+        // sockets muertos daban «van 3 códigos y ninguno se ha usado» sin que
+        // el dueño hubiera visto ni uno.
+        if (miSock !== sock) {
+          logger.warn('la conexión con WhatsApp se cerró antes de poder pedir el código; lo pido al volver a conectar');
+          return;
+        }
+        codigosPedidos++;
         const codigo = await miSock.requestPairingCode(numeroPar);
         codigoEnVuelo = true;
         const bonito = String(codigo).match(/.{1,4}/g)?.join('-') || codigo;
