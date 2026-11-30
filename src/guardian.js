@@ -121,6 +121,14 @@ async function versionWA(espera = 10000) {
 // OPCIONALES, LAS TRES. Están en el repositorio del bot y no tienen por qué
 // estar fuera. Ninguna hace falta para lo que este proceso hace.
 const opcional = (m) => { try { return require(m); } catch { return null; } };
+// POR IPV4, Y CON TIEMPO PARA CONECTAR (29 nov): la misma cuenta que
+// utils/redIpv4.js, copiada porque el guardián no carga nada del bot. La VPS no
+// sale por IPv6 y Node le daba 250 ms a IPv4: «fetch failed» y conexiones que
+// morían con «WebSocket Error ()». RED_IPV6=1 lo deja como estaba.
+if (String(process.env.RED_IPV6 || '') !== '1') {
+  try { opcional('dns')?.setDefaultResultOrder?.('ipv4first'); } catch { /* Node viejo */ }
+  try { opcional('net')?.setDefaultAutoSelectFamilyAttemptTimeout?.(2500); } catch { /* Node viejo */ }
+}
 
 // dotenv: sin él se leen las variables del entorno a secas, o de un .env al
 // lado con un lector de cuatro líneas. No merece una dependencia.

@@ -3,6 +3,9 @@
 
 require('dotenv').config({ quiet: true });
 
+// Por IPv4 y con tiempo para conectar: ver src/utils/redIpv4.js (29 nov).
+require('./src/utils/redIpv4').salirPorIpv4();
+
 // Antes de cargar nada de Baileys: libsignal vuelca sus sesiones por
 // console.info y ahoga el log entero. Ver src/utils/silenciarSignal.js.
 require('./src/utils/silenciarSignal').silenciarSignal();
