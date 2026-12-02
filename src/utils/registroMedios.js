@@ -105,6 +105,18 @@ function programarGuardado() {
 // `messages.delete { jid, all }` gracias a scripts/parche-baileys-vaciarchat.js,
 // o como `chats.delete`), lo de ese chat sale del registro, hasta el momento en
 // que se vació; y un mensaje eliminado (para mí o para todos) sale también.
+// Lo que se quitó, para que *!k número* pueda decir «se borró» en vez de «no
+// tengo nada» (2 dic). Solo autor, grupo, hora y motivo; los últimos 500.
+function apuntarQuitados(fuera, motivo) {
+  const c = cargarCuentas();
+  const ahora = Date.now();
+  c.quitados = [...(c.quitados || []), ...fuera.map((x) => ({ a: x.a, ...(x.a2 ? { a2: x.a2 } : {}), g: x.g, t: x.t, motivo, cuando: ahora }))].slice(-500);
+}
+function quitadosDe(quien) {
+  const buscadas = formasDeVarios(quien);
+  return (cargarCuentas().quitados || []).filter((x) => esDe(x, buscadas));
+}
+
 function olvidarChat(jid, hastaSeg = 0) {
   try {
     const g = String(jid || '');
@@ -112,9 +124,10 @@ function olvidarChat(jid, hastaSeg = 0) {
     const l = cargar();
     const antes = l.length;
     const tope = Number(hastaSeg) > 0 ? Number(hastaSeg) : Infinity;
-    for (let i = l.length - 1; i >= 0; i--) if (l[i].g === g && l[i].t <= tope) l.splice(i, 1);
+    const fuera = [];
+    for (let i = l.length - 1; i >= 0; i--) if (l[i].g === g && l[i].t <= tope) fuera.push(...l.splice(i, 1));
     const n = antes - l.length;
-    if (n) { const c = cargarCuentas(); c.olvidados = (c.olvidados || 0) + n; c.vaciados = (c.vaciados || 0) + 1; programarGuardado(); }
+    if (n) { const c = cargarCuentas(); c.olvidados = (c.olvidados || 0) + n; c.vaciados = (c.vaciados || 0) + 1; apuntarQuitados(fuera, 'chat vaciado'); programarGuardado(); }
     return n;
   } catch { return 0; }
 }
@@ -122,12 +135,13 @@ function olvidarMensajes(claves) {
   try {
     const l = cargar();
     const antes = l.length;
+    const fuera = [];
     for (const k of claves || []) {
       if (!k?.id) continue;
-      for (let i = l.length - 1; i >= 0; i--) if (l[i].id === k.id && (!k.remoteJid || l[i].g === k.remoteJid)) l.splice(i, 1);
+      for (let i = l.length - 1; i >= 0; i--) if (l[i].id === k.id && (!k.remoteJid || l[i].g === k.remoteJid)) fuera.push(...l.splice(i, 1));
     }
     const n = antes - l.length;
-    if (n) { const c = cargarCuentas(); c.olvidados = (c.olvidados || 0) + n; programarGuardado(); }
+    if (n) { const c = cargarCuentas(); c.olvidados = (c.olvidados || 0) + n; apuntarQuitados(fuera, 'mensaje eliminado'); programarGuardado(); }
     return n;
   } catch { return 0; }
 }
@@ -211,9 +225,21 @@ function recortar(l, autor) {
 
 // Todo lo de una persona (Jid o número), del más viejo al más nuevo; si se da
 // grupo, solo lo de ese grupo. Con el mensaje ya decodificado.
+// `quien` puede ser una lista: el teléfono y los @lid que se sepan de él (2 dic,
+// ver kDeNumero). Una persona que llega solo con su @lid no salía al pedirla
+// por el teléfono si el bot no tenía apuntado el par.
+function aJid(q) {
+  return String(q || '').includes('@') ? String(q) : `${String(q || '').replace(/\D/g, '')}@s.whatsapp.net`;
+}
+function formasDeVarios(quien) {
+  const buscadas = [];
+  for (const q of (Array.isArray(quien) ? quien : [quien])) {
+    for (const f of formasDe(aJid(q))) if (f && !buscadas.includes(f)) buscadas.push(f);
+  }
+  return buscadas;
+}
 function dePersona(quien, grupo = null) {
-  const jid = String(quien || '').includes('@') ? String(quien) : `${String(quien || '').replace(/\D/g, '')}@s.whatsapp.net`;
-  const buscadas = formasDe(jid);
+  const buscadas = formasDeVarios(quien);
   return cargar()
     .filter((x) => (!grupo || x.g === grupo) && esDe(x, buscadas))
     .sort((p, q) => p.t - q.t)
@@ -231,7 +257,7 @@ async function flush() {
 }
 
 module.exports = {
-  apuntar, dePersona, flush, olvidarChat, olvidarMensajes,
+  apuntar, dePersona, flush, olvidarChat, olvidarMensajes, quitadosDe,
   cuentasDeRegistro: () => cargarCuentas(),
   _fichero: (f) => { FICHERO = f; lista = null; },
   _reset: () => { lista = []; cuentas = null; CUENTAS = '/nonexistent/registroMediosCuentas.json'; persistir = false; if (timer) { clearTimeout(timer); timer = null; } },

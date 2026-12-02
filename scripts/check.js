@@ -26712,6 +26712,13 @@ const r = {};
         "  r.n1 = RM.olvidarChat(G, 1763900000); r.quedan = RM.dePersona(TEL).map((x) => x.id);",
         "  RM.apuntar({ key: { remoteJid: G, id: 'R1', participant: TEL + '@s.whatsapp.net' }, message: { protocolMessage: { type: 0, key: { id: 'F1', remoteJid: G } } } });",
         "  r.trasRevocar = RM.dePersona(TEL).map((x) => x.id);",
+        "  r.quitados = RM.quitadosDe(TEL).length;",
+        "  RM.apuntar({ key: { remoteJid: G, id: 'M9', participant: '777000182@lid' }, messageTimestamp: 1763900009, message: { imageMessage: { url: 'https://127.0.0.1:9/m9', directPath: '/v/m9', mediaKey: Buffer.alloc(32, 1), mimetype: 'image/jpeg' } } });",
+        "  r.soloTel = RM.dePersona('573000001829').length;",
+        "  const formas = await K._formasDelNumero({ authState: { keys: { get: async () => ({}) } } }, '573000001829', { [G]: { participants: [{ id: '777000182@lid', phoneNumber: '573000001829@s.whatsapp.net' }] } });",
+        "  r.conFormas = RM.dePersona(formas).map((x) => x.id);",
+        "  const ar = await K._formasDelNumero({ authState: { keys: { get: async (t, ks) => (ks.includes('5492246000182') ? { '5492246000182': '888000182' } : {}) } } }, '5492246000182', {});",
+        "  r.ar = ar;",
         "  console.log('R182' + JSON.stringify(r));",
         "  process.exit(0);",
         "})();",
@@ -26737,6 +26744,13 @@ const r = {};
         exige(/^nada apuntado/.test(r.fichaNada || ''), `un *!k número* que no encuentra nada no deja su ficha: ${r.fichaNada}`);
         exige(!r.ficha || !String(r.ficha.numero).includes(TEL_COMPLETO_182),
           'la ficha del último *!k número* guarda el número entero');
+        exige(r.soloTel === 0 && JSON.stringify(r.conFormas) === '["M9"]',
+          `lo de alguien que llega solo con su @lid no sale al pedirlo por el teléfono aunque la ficha del grupo diga cuál es (el dueño, 2 dic: «No tengo nada apuntado… falso»): ${JSON.stringify([r.soloTel, r.conFormas])}`);
+        exige(/const formas = await formasDelNumero\(sock, numero, censo\);\s*const listaBruta = registroMedios\.dePersona\(formas, grupo\)/.test(soloCodigo('src/commands/k.js')),
+          '*!k número* vuelve a buscar solo por el teléfono: lo de quien llega con su @lid no sale');
+        exige(Array.isArray(r.ar) && r.ar.includes('542246000182') && r.ar.includes('888000182@lid'),
+          `el @lid de la sesión de Baileys o la forma 54… de un 549… no se prueban: ${JSON.stringify(r.ar)}`);
+        exige(r.quitados >= 1, `lo quitado del chat no queda apuntado: *!k número* diría «no tengo nada» sin decir que se borró (${r.quitados})`);
         exige(r.n1 === 1 && JSON.stringify(r.quedan) === '["F1"]' && JSON.stringify(r.trasRevocar) === '[]',
           `lo que se borra del chat del bot sigue saliendo en *!k número* (el dueño, 29 nov: «si se ha borrado en su chat, fuera»): vaciar hasta un momento ${r.n1}, quedan ${JSON.stringify(r.quedan)}, tras eliminar el mensaje ${JSON.stringify(r.trasRevocar)}`);
         exige(r.audio === false, '*!k número* apunta audios: el dueño los quiere fuera');
@@ -26772,14 +26786,15 @@ const r = {};
       // parche) y el bot lo escucha.
       {
         const tmp = path.join(caja, 'chat-utils.js');
-        fs.writeFileSync(tmp, "x\n    else if (action?.deleteChatAction || type === 'deleteChat') {\n");
+        // Con el parche de antes (v1) puesto: lo tiene que cambiar, no sumar.
+        fs.writeFileSync(tmp, "x\n    else if (action?.clearChatAction || type === 'clearChat') { /* daddy: clearChat */\n        if (!isInitialSync) {\n            ev.emit('messages.delete', { jid: id, all: true, hasta });\n        }\n    }\n    else if (action?.deleteChatAction || type === 'deleteChat') {\n");
         spawnSync('node', [path.join(R, 'scripts/parche-baileys-vaciarchat.js'), tmp], { encoding: 'utf8', timeout: 20000 });
         spawnSync('node', [path.join(R, 'scripts/parche-baileys-vaciarchat.js'), tmp], { encoding: 'utf8', timeout: 20000 });
         const p = fs.readFileSync(tmp, 'utf8');
-        exige(/clearChatAction/.test(p) && /messages\.delete', \{ jid: id, all: true, hasta \}/.test(p) && p.split('daddy: clearChat').length === 2,
-          'el parche del vaciado de chats no deja el aviso o lo pone dos veces: vaciar el chat del bot no quitaría nada de *!k número*');
+        exige(/clearChatAction/.test(p) && /chats\.vaciado', \{ jid: id, hasta \}/.test(p) && p.split('daddy: clearChat').length === 2 && !/messages\.delete/.test(p),
+          'el parche del vaciado de chats no deja el aviso, lo pone dos veces o deja el de antes (messages.delete con all lo tira el búfer de Baileys): vaciar el chat del bot no quitaría nada de *!k número*');
         const bot = soloCodigo('src/bot.js');
-        exige(/ev\.on\('messages\.delete'[\s\S]{0,300}olvidarChat\(d\.jid, d\.hasta\)/.test(bot) && /ev\.on\('chats\.delete'[\s\S]{0,200}olvidarChat/.test(bot),
+        exige(/ev\.on\('chats\.vaciado'[\s\S]{0,200}olvidarChat\(d\.jid, d\.hasta\)/.test(bot) && /ev\.on\('chats\.delete'[\s\S]{0,200}olvidarChat/.test(bot),
           'el bot no escucha el vaciado o el borrado de chats: lo borrado seguiría saliendo en *!k número*');
       }
       // El guardián no interviene: ni apunta ni lee el registro.

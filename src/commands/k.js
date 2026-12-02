@@ -357,6 +357,38 @@ const fechaCorta = (seg) => {
   return `${dd}/${mm} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
+// TODAS LAS FORMAS QUE EL BOT SABE DE UN NÚMERO, SIN PREGUNTAR A WHATSAPP (2
+// dic). El dueño: «No tengo nada apuntado de +54922…: falso, ya había enviado
+// un vídeo y una foto». En un grupo con @lid lo suyo se apunta con su @lid, y
+// si el bot no había aprendido el par no salía al pedirlo por el teléfono. Se
+// buscan sus @lid en la sesión de Baileys (lid-mapping, en local) y en la
+// ficha de los grupos (cada participante trae su teléfono), y se prueban las
+// dos formas de Argentina (549…/54…) y México (521…/52…).
+async function formasDelNumero(sock, numero, censo) {
+  const tels = [numero];
+  if (/^549\d{10}$/.test(numero)) tels.push(`54${numero.slice(3)}`);
+  else if (/^54\d{10}$/.test(numero)) tels.push(`549${numero.slice(2)}`);
+  if (/^521\d{10}$/.test(numero)) tels.push(`52${numero.slice(3)}`);
+  else if (/^52\d{10}$/.test(numero)) tels.push(`521${numero.slice(2)}`);
+  const lids = new Set();
+  try {
+    let reloj = null;
+    const st = await Promise.race([
+      Promise.resolve(sock?.authState?.keys?.get?.('lid-mapping', tels)),
+      new Promise((r) => { reloj = setTimeout(() => r(null), 1500); }),
+    ]).finally(() => clearTimeout(reloj));
+    for (const t of tels) if (st?.[t]) lids.add(`${String(st[t]).split(':')[0].split('@')[0]}@lid`);
+  } catch { /* sin sesión a mano */ }
+  for (const meta of Object.values(censo || {})) {
+    for (const p of meta?.participants || []) {
+      const tel = bareJid(String(p?.phoneNumber || '')).split('@')[0];
+      if (!tel || !tels.includes(tel)) continue;
+      for (const j of [p.id, p.lid]) if (j && String(j).endsWith('@lid')) lids.add(bareJid(j));
+    }
+  }
+  return [...tels, ...lids];
+}
+
 async function kDeNumero(sock, msg, args) {
   const aqui = msg.key.remoteJid;
   if (!dueñoEnPrivado(msg)) return null;
@@ -384,14 +416,27 @@ async function kDeNumero(sock, msg, args) {
     asunto = hallados[0].subject;
   }
   const numCorto = numero.slice(0, 4) + '…' + numero.slice(-2);
-  const listaBruta = registroMedios.dePersona(numero, grupo);
+  let censo = {};
+  try {
+    const { censoDeGrupos } = require('../handlers/messageHandler');
+    censo = (await censoDeGrupos(sock).catch(() => null)) || {};
+  } catch { censo = {}; }
+  const formas = await formasDelNumero(sock, numero, censo);
+  const listaBruta = registroMedios.dePersona(formas, grupo);
   const lista = listaBruta.filter((x) => {
     const m = hallarMedio(x.message);
     return m && m.tipo !== 'sticker' && m.tipo !== 'audio';
   });
   if (!lista.length) {
-    await apuntarFichaK({ t: Date.now(), numero: numCorto, tipos: {}, acabo: `nada apuntado (${listaBruta.length} en el registro, ninguno que se mande)` });
-    return sock.sendMessage(aqui, { text: `No tengo nada apuntado de +${numero}${asunto ? ` en *${asunto}*` : ''}.` }, { quoted: msg });
+    // Si lo suyo se quitó porque se borró del chat del bot, se dice así.
+    const quitados = registroMedios.quitadosDe(formas).filter((x) => !grupo || x.g === grupo);
+    const ultimo = quitados[quitados.length - 1];
+    const porque = ultimo
+      ? ` Tenía ${quitados.length}, y se quitaron al ${ultimo.motivo === 'chat vaciado' ? 'vaciar el chat del bot' : 'eliminarse del chat'} (el último, ${fechaCorta(Math.round(ultimo.cuando / 1000))}).`
+      : '';
+    await apuntarFichaK({ t: Date.now(), numero: numCorto, tipos: {},
+      acabo: `nada apuntado (${listaBruta.length} en el registro, ninguno que se mande; ${formas.length - 1} forma(s) más probadas${quitados.length ? `; ${quitados.length} quitados del chat` : ''})` });
+    return sock.sendMessage(aqui, { text: `No tengo nada apuntado de +${numero}${asunto ? ` en *${asunto}*` : ''}.${porque}` }, { quoted: msg });
   }
   const antes = enCursoK.get(aqui);
   if (antes && Date.now() - antes < K_COLGADO_MS) {
@@ -399,12 +444,8 @@ async function kDeNumero(sock, msg, args) {
     return sock.sendMessage(aqui, { text: 'Todavía estoy mandando lo de antes.' }, { quoted: msg });
   }
   enCursoK.set(aqui, Date.now());
-  let nombres = {};
-  try {
-    const { censoDeGrupos } = require('../handlers/messageHandler');
-    const censo = (await censoDeGrupos(sock).catch(() => null)) || {};
-    for (const [j, m] of Object.entries(censo)) nombres[j] = m?.subject || '';
-  } catch { nombres = {}; }
+  const nombres = {};
+  for (const [j, m] of Object.entries(censo)) nombres[j] = m?.subject || '';
   let mandados = 0;
   let perdidos = 0;
   // Cómo acabó cada tipo, para `npm run estado` (27 nov: «no enviaba una sola
@@ -472,4 +513,4 @@ async function kDeNumero(sock, msg, args) {
   return sock.sendMessage(aqui, { text: fin });
 }
 
-module.exports = { cmdK, hallarMedio, privadoDelOwner, autorDelCitado, _bajarMedio: bajarMedio, _kDeNumero: kDeNumero };
+module.exports = { cmdK, hallarMedio, privadoDelOwner, autorDelCitado, _bajarMedio: bajarMedio, _kDeNumero: kDeNumero, _formasDelNumero: formasDelNumero };

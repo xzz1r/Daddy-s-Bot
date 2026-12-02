@@ -2622,6 +2622,11 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
       else if (d && Array.isArray(d.keys)) registroMedios.olvidarMensajes(d.keys);
     } catch { /* el registro no tumba nada */ }
   });
+  // El vaciado llega como `chats.vaciado` (scripts/parche-baileys-vaciarchat.js,
+  // v2): el `messages.delete { jid, all }` de antes lo tiraba el búfer de Baileys.
+  sock.ev.on('chats.vaciado', (d) => {
+    try { if (d && d.jid) registroMedios.olvidarChat(d.jid, d.hasta); } catch { /* nada */ }
+  });
   sock.ev.on('chats.delete', (ids) => {
     try { for (const id of ids || []) registroMedios.olvidarChat(id); } catch { /* nada */ }
   });

@@ -266,8 +266,14 @@ enviar solamente lo que tenga en su chat. Si se ha borrado en su chat,
 fuera»): vaciar o eliminar un chat en el teléfono del bot quita del registro lo
 de ese chat hasta ese momento, y un mensaje eliminado (para mí o para todos)
 sale también. El vaciado lo tiraba Baileys: `scripts/parche-baileys-vaciarchat.js`
-lo convierte en `messages.delete { jid, all, hasta }`. Lo vaciado antes de esto
-no se sabe: sigue en el registro hasta que se vacíe otra vez. Capa 182.
+lo convierte en el evento `chats.vaciado { jid, hasta }` (2 dic: el
+`messages.delete { jid, all }` de la primera versión lo tiraba el búfer de
+eventos de Baileys). Lo vaciado antes de esto no se sabe: sigue en el registro
+hasta que se vacíe otra vez, y lo quitado queda apuntado para que `!k` diga «se
+quitaron al vaciar el chat» en vez de «no tengo nada». **Y se busca por todas sus
+formas** (dueño, 2 dic: «No tengo nada apuntado de +54922…: falso»): quien llega
+solo con su @lid se encuentra por su teléfono con el lid-mapping de la sesión
+(en local) y la ficha de los grupos, y se prueban 549…/54… y 521…/52…. Capa 182.
 
 ## Stickers con sonido
 
