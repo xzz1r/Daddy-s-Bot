@@ -467,10 +467,11 @@ if (!bot) {
     // arreglo es otro y se dice cual.
     const espejos = red === 'instagram' && /los espejos/.test(f.motivo || '')
       ? ' Y los espejos tampoco: si se repite, hay que cambiar ESPEJOS_IG en src/utils/redes.js' : '';
-    // UNA PUBLICACIÓN PRIVADA O BORRADA NO ES UN FALLO DEL BOT (3 dic): no se
-    // arregla con una API ni cambiando espejos, y en el grupo ya se dijo así.
-    if (/privada o ya no está/.test(f.motivo || '')) {
-      bien(`${COMANDO[red] || red}: lo último que no salió era privado o ya no estaba (${cuando})`);
+    // LO QUE NO SE VE SIN CUENTA NO ES UN FALLO DEL BOT (3 dic): privada, +18
+    // o borrada. No se arregla con una API ni cambiando espejos, y en el grupo
+    // ya se dijo así. Clave, para que salga sin -v.
+    if (/no se ve sin cuenta/.test(f.motivo || '')) {
+      bien(`${COMANDO[red] || red}: lo último que no salió no se ve sin cuenta: privado, +18 o borrado (${cuando})`, true);
       continue;
     }
     if (!hayApi(red)) {

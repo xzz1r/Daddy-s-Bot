@@ -336,6 +336,10 @@ async function enlaceDeCompartido(url) {
 }
 const codigoDeCompartido = async (url) => codigoIg((await enlaceDeCompartido(url)).enlace);
 
+// Lo que se dice en el grupo de lo que ningún espejo ve. «ya no está» es lo
+// que el comando reconoce para decirlo tal cual.
+const NO_PUBLICA = 'esa publicación no se puede ver sin cuenta (privada, +18 o ya no está)';
+
 // Lo que dice un espejo cuando no da nada: unos KB bastan, que hay páginas de
 // medio mega. Nunca lanza.
 function leerPoco(flujo, tope = 8192) {
@@ -579,10 +583,12 @@ async function porEspejoIg(url) {
   }
   if (dudosas) return { medios: dudosas };
   const e = new Error(motivos.join(' · ') || 'ningún espejo contestó');
-  // PRIVADA O BORRADA: lo que se dice en el grupo (3 dic). Medido: un reel de
-  // cuenta privada o borrado y un código inventado dan lo mismo, 429 «could
-  // not supply this public link» en oo y 404 en hh, y uno público, en la misma
-  // tanda, sale. Con «no he podido traerlo», quien lo pegó lo reintentaba.
+  // NO SE VE SIN CUENTA: lo que se dice en el grupo (3 dic). Medido: el reel
+  // de un /share/ que falló en el grupo da lo mismo que un código inventado,
+  // 429 «could not supply this public link» en oo y 404 en hh, y uno público,
+  // en la misma tanda, sale. El porqué no se sabe desde aquí (privada, +18 o
+  // borrada), y el mensaje dice las tres. Con «no he podido traerlo», quien lo
+  // pegó lo reintentaba.
   if (ooNoLaDa && hhNoLaDa) e.noPublica = true;
   throw e;
 }
@@ -707,7 +713,7 @@ function enCristiano(motivo) {
   // INSTAGRAM, POR ETAPAS: el enlace de compartir que no se pudo seguir, la
   // publicación que no es pública y lo que dijo cada espejo. Antes solo
   // quedaba el 429 de yt-dlp, que no decía dónde se había roto.
-  if (/privada o ya no está/i.test(m)) return 'la publicación es privada o ya no está';
+  if (/no se puede ver sin cuenta/i.test(m)) return 'la publicación no se ve sin cuenta (privada, +18 o ya no está)';
   const sinSeguir = /no pude seguir el enlace de compartir \([^)]*\)/i.exec(m);
   if (sinSeguir) return sinSeguir[0];
   if (/^los espejos: /i.test(m)) return `los espejos no la dan: ${m.replace(/^los espejos: /i, '').replace(/ · y yt-dlp:.*$/s, '')}`.slice(0, 140);
@@ -3317,7 +3323,7 @@ async function traer(url, plataforma, { avisar = null } = {}) {
         if (e.demasiadoGrande) throw e;
         fallaEspejos = e.message;
         noPublica = e.noPublica === true;
-        logger.warn(`redes: los espejos de Instagram fallaron (${e.message.slice(0, 80)}); pruebo con yt-dlp`);
+        if (!noPublica || haySesionIg()) logger.warn(`redes: los espejos de Instagram fallaron (${e.message.slice(0, 80)}); pruebo con yt-dlp`);
       }
     }
     if (carrusel) return await carruselListo(carrusel, soltarHueco, avisar);
@@ -3325,8 +3331,8 @@ async function traer(url, plataforma, { avisar = null } = {}) {
     // Instagram le manda a entrar, y eran veinte segundos (medido: 19) para
     // acabar diciendo lo mismo. Con la sesión del dueño sí, que igual la ve.
     if (!fichero && noPublica && !haySesionIg()) {
-      logger.warn(`redes: instagram, privada o borrada: ${String(fallaEspejos).slice(0, 300)}`);
-      throw Object.assign(new Error('esa publicación es privada o ya no está'), { noPublica: true });
+      logger.warn(`redes: instagram, no se ve sin cuenta: ${String(fallaEspejos).slice(0, 300)}`);
+      throw Object.assign(new Error(NO_PUBLICA), { noPublica: true });
     }
     // EL MOTIVO DE LA API NO LO TAPA EL DE YT-DLP. Con una API puesta, el fallo
     // que importa es el suyo: yt-dlp es el respaldo y se sabe que esta
@@ -3346,11 +3352,11 @@ async function traer(url, plataforma, { avisar = null } = {}) {
       }
       const antes = [compartido, fallaApi, fallaEspejos && `los espejos: ${fallaEspejos}`].filter(Boolean).join(' · ');
       const todo = antes ? `${antes} · y yt-dlp: ${e.message}` : e.message;
-      // Lo de privada o borrada se dice en el grupo con esas palabras, y el
+      // Lo que no se ve sin cuenta se dice en el grupo con esas palabras, y el
       // detalle se queda en el log.
       if (noPublica) {
-        logger.warn(`redes: instagram, privada o borrada: ${todo.slice(0, 300)}`);
-        throw Object.assign(new Error('esa publicación es privada o ya no está'), { noPublica: true });
+        logger.warn(`redes: instagram, no se ve sin cuenta: ${todo.slice(0, 300)}`);
+        throw Object.assign(new Error(NO_PUBLICA), { noPublica: true });
       }
       throw new Error(todo);
     }

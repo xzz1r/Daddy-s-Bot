@@ -114,9 +114,10 @@ de Instagram» una y otra vez: «no debería fallar ni una sola vez»). Los
 `instagram.com/share/…` no llegaban nunca a los espejos: se preguntaba a dónde
 saltan como un móvil, y a un móvil Instagram no se lo dice. Se pregunta como
 la vista previa de Facebook, WhatsApp o Telegram, sin seguir el salto, y la
-publicación va a la API, a los espejos y a yt-dlp. Lo privado o borrado se
-dice así en el grupo («esa publicación es privada o ya no está»), que eso no
-lo da nadie sin la sesión de alguien que la vea. El 429 de ooinstagram es de
+publicación va a la API, a los espejos y a yt-dlp. Lo que ningún espejo ve
+se dice así en el grupo («esa publicación no se puede ver sin cuenta
+(privada, +18 o ya no está)»), que eso no lo da nadie sin la sesión de alguien
+que la vea. El 429 de ooinstagram es de
 la publicación, no del espejo: ya no lo manda al final de la fila. Ver
 `MOTOR.md`; capa 135.
 

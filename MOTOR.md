@@ -1067,16 +1067,19 @@ Cómo se decide:
   nunca sale de un espejo (kkinstagram cambia `/share/reel/X` por `/reel/X`,
   y X no es el código). Se sigue una vez, al principio de `traer`: la API,
   los espejos y yt-dlp reciben la publicación.
-- **Privada o borrada se dice en el grupo** («esa publicación es privada o ya
-  no está»): cuando ooinstagram dice que no la puede dar y hhinstagram, 404.
-  Medido: un reel de cuenta privada y un código inventado dan eso mismo, y uno
-  público, en la misma tanda, sale. Con «no he podido traerlo», quien lo pegó
+- **Lo que ningún espejo ve se dice en el grupo** («esa publicación no se
+  puede ver sin cuenta (privada, +18 o ya no está)»): cuando ooinstagram dice
+  que no la puede dar y hhinstagram, 404. Medido: el reel del `/share/` que
+  falló en el grupo da eso mismo que un código inventado, y uno público, en la
+  misma tanda, sale. El porqué no se sabe desde el servidor, y el mensaje dice
+  las tres. Con «no he podido traerlo», quien lo pegó
   lo reintentaba. Sin la sesión de `data/instagram_cookies.txt` no se espera a
   yt-dlp (eran 19 s para decir lo mismo); con ella, sí.
 
 Lo que contestó cada espejo queda en el motivo que enseña `npm run estado`,
 por etapas: el enlace de compartir que no se pudo seguir, lo que dijo cada
-espejo, o que era privada (eso no es un fallo del bot y sale en verde).
+espejo, o que no se ve sin cuenta (eso no es un fallo del bot y sale en
+verde).
 Si un día caen, se cambian en `ESPEJOS_IG`. Una publicación de fotos con
 música sale sin la canción: eso solo lo da una API (`INSTAGRAM_API`). Las
 borradas, privadas o con restricción de edad no las da ninguno. La capa 135

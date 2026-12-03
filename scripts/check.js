@@ -23210,8 +23210,8 @@ const intento=async(url)=>{
         exige(r.g4.error && /no pude seguir el enlace de compartir/.test(r.g4.error),
           `si no se puede seguir el enlace de compartir, el motivo no lo dice: ${r.g4.error || JSON.stringify(r.g4)}`);
         // I, J, K
-        exige(r.i.error === 'esa publicación es privada o ya no está' && r.i.yt === 0,
-          `una publicación privada o borrada no se dice así (o se espera a yt-dlp sin sesión): ${JSON.stringify(r.i)}`);
+        exige(r.i.error === 'esa publicación no se puede ver sin cuenta (privada, +18 o ya no está)' && r.i.yt === 0,
+          `una publicación que ningún espejo ve no se dice así (o se espera a yt-dlp sin sesión): ${JSON.stringify(r.i)}`);
         exige(r.j.pedidos && hosts(r.j.pedidos)[0] === 'ooinstagram.com' && r.j.medios,
           `el 429 de ooinstagram por una publicación lo manda al final de la fila: ${JSON.stringify(r.j.pedidos)}`);
         exige(r.k.medios && r.k.medios[0].tipo === 'video',
