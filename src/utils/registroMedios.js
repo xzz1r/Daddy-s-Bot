@@ -102,9 +102,10 @@ function programarGuardado() {
 // WhatsApp de vez en cuando para que no me ocupe mucho espacio. El bot debería
 // enviar solamente lo que tenga en su chat. Si se ha borrado en su chat,
 // fuera». Al vaciar o eliminar un chat en el teléfono del bot (llega como
-// `messages.delete { jid, all }` gracias a scripts/parche-baileys-vaciarchat.js,
+// `chats.vaciado { jid, hasta }` gracias a scripts/parche-baileys-vaciarchat.js,
 // o como `chats.delete`), lo de ese chat sale del registro, hasta el momento en
-// que se vació; y un mensaje eliminado (para mí o para todos) sale también.
+// que se vació; y un mensaje que el dueño elimina para él, también. Lo
+// eliminado PARA TODOS no (3 dic): ver apuntar.
 // Lo que se quitó, para que *!k número* pueda decir «se borró» en vez de «no
 // tengo nada» (2 dic). Solo autor, grupo, hora y motivo; los últimos 500.
 function apuntarQuitados(fuera, motivo) {
@@ -149,13 +150,14 @@ function olvidarMensajes(claves) {
 // Se llama con cada mensaje que llega. Nunca lanza y no baja nada.
 function apuntar(msg) {
   try {
-    // Un mensaje eliminado para todos (por quien lo mandó, un admin o el bot)
-    // tampoco sigue en el chat.
-    const rev = msg?.message?.protocolMessage;
-    if (rev && (rev.type === 0 || rev.type === 'REVOKE') && rev.key?.id) {
-      olvidarMensajes([{ id: rev.key.id, remoteJid: rev.key.remoteJid || msg.key?.remoteJid }]);
-      return false;
-    }
+    // LO ELIMINADO PARA TODOS SE QUEDA (3 dic). Se llegó a quitar del registro,
+    // y en los grupos con la norma de ver una vez el bot borra al momento toda
+    // foto o vídeo que no la cumple: cada foto salía del registro nada más
+    // llegar, y *!k número* se quedó sin nada que mandar (dueño, 3 dic: «no
+    // envía las fotos que se le piden… ahora no envía nada»). Lo que se borra
+    // por moderación es justo lo que se mira con *!k*. Solo quitan lo del
+    // registro las acciones del dueño en el teléfono del bot (vaciar o eliminar
+    // el chat, eliminar un mensaje para mí): ver olvidarChat.
     const g = msg?.key?.remoteJid;
     if (!g || !String(g).endsWith('@g.us') || msg.key.fromMe) return false;
     if (!msg.message) {

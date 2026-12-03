@@ -271,8 +271,11 @@ minutos, y cada envío tiene tope. **Solo lo que sigue en el chat del bot**
 (dueño, 29 nov: «borro el chat de WhatsApp de vez en cuando… el bot debería
 enviar solamente lo que tenga en su chat. Si se ha borrado en su chat,
 fuera»): vaciar o eliminar un chat en el teléfono del bot quita del registro lo
-de ese chat hasta ese momento, y un mensaje eliminado (para mí o para todos)
-sale también. El vaciado lo tiraba Baileys: `scripts/parche-baileys-vaciarchat.js`
+de ese chat hasta ese momento, y un mensaje que el dueño elimina para él, también.
+**Lo eliminado para todos se queda** (dueño, 3 dic: «no envía las fotos que se
+le piden… ahora no envía nada»): el bot borra al momento toda foto o vídeo sin
+ver una vez, y quitarlo del registro dejaba a `!k` sin nada; lo borrado por
+moderación es justo lo que se mira con `!k`. No se vuelve a quitar por un revoke. El vaciado lo tiraba Baileys: `scripts/parche-baileys-vaciarchat.js`
 lo convierte en el evento `chats.vaciado { jid, hasta }` (2 dic: el
 `messages.delete { jid, all }` de la primera versión lo tiraba el búfer de
 eventos de Baileys). Lo vaciado antes de esto no se sabe: sigue en el registro

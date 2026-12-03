@@ -26730,6 +26730,10 @@ const r = {};
         "  r.n1 = RM.olvidarChat(G, 1763900000); r.quedan = RM.dePersona(TEL).map((x) => x.id);",
         "  RM.apuntar({ key: { remoteJid: G, id: 'R1', participant: TEL + '@s.whatsapp.net' }, message: { protocolMessage: { type: 0, key: { id: 'F1', remoteJid: G } } } });",
         "  r.trasRevocar = RM.dePersona(TEL).map((x) => x.id);",
+        "  RM.apuntar({ key: { remoteJid: G, id: 'R2', fromMe: true }, message: { protocolMessage: { type: 0, key: { id: 'F1', remoteJid: G, participant: TEL + '@s.whatsapp.net' } } } });",
+        "  r.trasBorrarElBot = RM.dePersona(TEL).map((x) => x.id);",
+        "  RM.olvidarMensajes([{ id: 'F1', remoteJid: G }]);",
+        "  r.trasParaMi = RM.dePersona(TEL).map((x) => x.id);",
         "  r.quitados = RM.quitadosDe(TEL).length;",
         "  RM.apuntar({ key: { remoteJid: G, id: 'M9', participant: '777000182@lid' }, messageTimestamp: 1763900009, message: { imageMessage: { url: 'https://127.0.0.1:9/m9', directPath: '/v/m9', mediaKey: Buffer.alloc(32, 1), mimetype: 'image/jpeg' } } });",
         "  r.soloTel = RM.dePersona('573000001829').length;",
@@ -26769,8 +26773,12 @@ const r = {};
         exige(Array.isArray(r.ar) && r.ar.includes('542246000182') && r.ar.includes('888000182@lid'),
           `el @lid de la sesión de Baileys o la forma 54… de un 549… no se prueban: ${JSON.stringify(r.ar)}`);
         exige(r.quitados >= 1, `lo quitado del chat no queda apuntado: *!k número* diría «no tengo nada» sin decir que se borró (${r.quitados})`);
-        exige(r.n1 === 1 && JSON.stringify(r.quedan) === '["F1"]' && JSON.stringify(r.trasRevocar) === '[]',
-          `lo que se borra del chat del bot sigue saliendo en *!k número* (el dueño, 29 nov: «si se ha borrado en su chat, fuera»): vaciar hasta un momento ${r.n1}, quedan ${JSON.stringify(r.quedan)}, tras eliminar el mensaje ${JSON.stringify(r.trasRevocar)}`);
+        exige(r.n1 === 1 && JSON.stringify(r.quedan) === '["F1"]' && JSON.stringify(r.trasParaMi) === '[]',
+          `lo que el dueño borra del chat del bot sigue saliendo en *!k número* (el dueño, 29 nov: «si se ha borrado en su chat, fuera»): vaciar hasta un momento ${r.n1}, quedan ${JSON.stringify(r.quedan)}, tras eliminarlo para mí ${JSON.stringify(r.trasParaMi)}`);
+        exige(JSON.stringify(r.trasRevocar) === '["F1"]' && JSON.stringify(r.trasBorrarElBot) === '["F1"]',
+          `lo eliminado PARA TODOS sale del registro de *!k número*: el bot borra al momento las fotos sin ver una vez y *!k* se queda sin nada (el dueño, 3 dic: «ahora no envía nada»). Tras borrarlo quien lo mandó ${JSON.stringify(r.trasRevocar)}, tras borrarlo el bot ${JSON.stringify(r.trasBorrarElBot)}`);
+        exige(!/messages\.update[\s\S]{0,300}olvidarMensajes/.test(soloCodigo('src/bot.js')),
+          'el bot vuelve a quitar del registro de *!k número* lo eliminado para todos (llega como messages.update sin mensaje)');
         exige(r.audio === false, '*!k número* apunta audios: el dueño los quiere fuera');
         exige(r.sticker === false, '*!k número* apunta stickers: el dueño los quiere fuera');
         exige(r.porTelefono === 1, `lo apuntado con el @lid no sale al pedirlo por el teléfono (${r.porTelefono}): una persona, una historia`);
