@@ -23023,10 +23023,10 @@ const B={video:fs.readFileSync(clip),f:fotos.map((f)=>fs.readFileSync(f)),
   pagina:Buffer.from('<html><body>Este espejo no está disponible</body></html>'.repeat(60))};
 const rutaDl=require.resolve(path.join(ROOT,'src/utils/downloader'));
 const dlReal=require(rutaDl);
-let ytdlpLlamado=0;
+let ytdlpLlamado=0; const ytdlpEnlaces=[];
 require.cache[rutaDl].exports=Object.assign({},dlReal,{
   acquireDownloadSlot:async()=>{}, releaseDownloadSlot:()=>{}, hayYtDlp:()=>false,
-  ytdlp:async()=>{ytdlpLlamado++;throw new Error('Unable to download webpage: HTTP Error 403: Forbidden');},
+  ytdlp:async(args)=>{ytdlpLlamado++;ytdlpEnlaces.push((args||[]).filter((a)=>/^https?:/.test(String(a))).pop());throw new Error('Unable to download webpage: HTTP Error 403: Forbidden');},
   downloadUrlToFile:async()=>{throw new Error('los espejos no bajan por aquí');},
 });
 // La red fingida. \`red\` dice qué contesta cada dirección; lo que no está, no
@@ -23040,7 +23040,7 @@ axios.get=async(url,opc={})=>{
   if(/instagram\\.com$/.test(host)&&!/^www\\./.test(host)) agentes.add((opc.headers||{})['User-Agent']);
   const r=red[url]!==undefined?red[url]:Object.entries(red).find(([k])=>k.endsWith('*')&&url.startsWith(k.slice(0,-1)))?.[1];
   if(r===undefined||r==='cae'){const e=new Error('getaddrinfo ENOTFOUND '+host); e.code='ENOTFOUND'; throw e;}
-  if(typeof r==='function') return r();
+  if(typeof r==='function') return r(opc);
   const [st,tipo,cuerpo]=r; return resp(st,tipo,cuerpo);
 };
 const V=[200,'video/mp4',B.video], F=(i)=>[200,'image/jpeg',B.f[i]], NO=[400,'text/plain',Buffer.from('no')];
@@ -23103,9 +23103,48 @@ const intento=async(url)=>{
   red={[oo('GrC',0)]:F(0),[oo('GrC',1)]:()=>({status:200,headers:{'content-type':'video/mp4','content-length':String(57*1048576)},data:Readable.from([B.video])}),
     [oo('GrC',2)]:F(2),'https://ooinstagram.com/media/p/GrC/*':NO};
   r.h2=await intento('https://www.instagram.com/p/GrC/');
-  // G. Un enlace de compartir: se pregunta a dónde salta.
-  red={'https://www.instagram.com/share/reel/BAxQ1/':()=>({status:200,headers:{},data:'',request:{res:{responseUrl:'https://www.instagram.com/reel/Sh4r3/?igsh=abc'}}})};
-  r.g=await redes._codigoDeCompartido('https://www.instagram.com/share/reel/BAxQ1/');
+  // G. Un enlace de compartir (3 dic): Instagram solo le dice a dónde salta a
+  // una vista previa, y sin seguir el salto. A un móvil le da una página sin la
+  // publicación; a una vista previa limitada, la página de entrar con el propio
+  // /share/ en next=, y se prueba con la siguiente.
+  const COMP='https://www.instagram.com/share/reel/BAxQ1/';
+  const uas=[];
+  const compartir=(o)=>{o=o||{};const ua=String((o.headers||{})['User-Agent']||'');uas.push([ua,o.maxRedirects]);
+    if(/facebookexternalhit/.test(ua)) return {status:302,headers:{location:'https://www.instagram.com/accounts/login/?next=https%3A%2F%2Fwww.instagram.com%2Fshare%2Freel%2FBAxQ1%2F'},data:''};
+    if(/WhatsApp|TelegramBot/.test(ua)) return {status:302,headers:{location:'https://www.instagram.com/reel/Sh4r3/?hvrq=abc'},data:''};
+    return {status:200,headers:{'content-type':'text/html'},data:'<html><a href="https://www.instagram.com/p/Otr0/">x</a></html>'};};
+  red={[COMP]:compartir};
+  r.g=await redes._codigoDeCompartido(COMP);
+  r.gUas=uas.slice();
+  // G2. Entero: el /share/ sale por el espejo con su código.
+  red={[COMP]:compartir,[oo('Sh4r3',0)]:V,[oo('Sh4r3',1)]:NO};
+  r.g2=await intento(COMP);
+  // G3. Seguido, pero ningún espejo lo da: a yt-dlp le llega la publicación,
+  // no el /share/.
+  ytdlpEnlaces.splice(0);
+  red={[COMP]:compartir,'https://ooinstagram.com/*':NO,'https://hhinstagram.com/*':[404,'application/json',Buffer.from('{}')],
+    'https://nninstagram.com/*':[200,'text/html',Buffer.from('x')],'https://eeinstagram.com/*':[200,'',null],
+    'https://toinstagram.com/*':[200,'',null],'https://kkinstagram.com/*':[200,'',null]};
+  r.g3=await intento(COMP); r.g3.enlaces=ytdlpEnlaces.slice();
+  redes._olvidarEspejosCaidos();
+  // G4. Ninguna vista previa consigue el salto: se dice en el motivo.
+  red={[COMP]:()=>({status:302,headers:{location:'https://www.instagram.com/accounts/login/?next=x'},data:''})};
+  r.g4=await intento(COMP);
+  redes._olvidarEspejosCaidos();
+  // I. Privada o borrada: oo dice 429 «could not supply this public link» y hh
+  // 404. Eso se dice tal cual en el grupo, sin esperar a yt-dlp (sin sesión).
+  const NOPUB=[429,'text/plain; charset=utf-8',Buffer.from('Instagram could not supply this public link. Only public posts, profiles, and active public stories are supported.')];
+  red={'https://ooinstagram.com/media/p/Pv1/*':NOPUB,'https://hhinstagram.com/proxy/video/Pv1':[404,'application/json',Buffer.from('{"error":"Video not found"}')],
+    'https://nninstagram.com/video/Pv1':[200,'text/html',Buffer.from('x')],'https://eeinstagram.com/*':[500,'text/plain',Buffer.from('x')],
+    'https://toinstagram.com/*':[500,'text/plain',Buffer.from('x')],'https://kkinstagram.com/*':[200,'text/html',Buffer.from('x')]};
+  r.i=await intento('https://www.instagram.com/reel/Pv1/');
+  // J. Ese 429 es de la publicación: la siguiente sigue yendo primero a oo.
+  red={[oo('Nx1',0)]:V,[oo('Nx1',1)]:NO};
+  r.j=await intento('https://www.instagram.com/reel/Nx1/');
+  // K. oo dice que no es pública pero hh da el vídeo: sale el vídeo.
+  red={'https://ooinstagram.com/media/p/Hh1/*':NOPUB,'https://hhinstagram.com/proxy/video/Hh1':V};
+  r.k=await intento('https://www.instagram.com/reel/Hh1/');
+  redes._olvidarEspejosCaidos();
   console.log(JSON.stringify(r));
   try{fs.rmSync(ROOT,{recursive:true,force:true});}catch{}
   process.exit(0);
@@ -23162,6 +23201,21 @@ const intento=async(url)=>{
           `un vídeo que no cabe tumba el carrusel entero en vez de saltarse: ${JSON.stringify(r.h2)}`);
         // G
         exige(r.g === 'Sh4r3', `un enlace de compartir no se sigue hasta su publicación: ${JSON.stringify(r.g)}`);
+        exige(r.gUas.length >= 2 && r.gUas.every(([ua, mr]) => mr === 0 && !/Mozilla/.test(ua)) && /facebookexternalhit/.test(r.gUas[0][0]),
+          `el enlace de compartir se pide como un móvil o siguiendo el salto (a un móvil Instagram no le dice a dónde va), o la página de entrar no hace probar la siguiente vista previa: ${JSON.stringify(r.gUas)}`);
+        exige(r.g2.medios && r.g2.medios[0].tipo === 'video' && r.g2.pedidos.some((u) => u.includes('/media/p/Sh4r3/')) && r.g2.yt === 0,
+          `un enlace de compartir no llega al espejo con el código de su publicación: ${JSON.stringify(r.g2)}`);
+        exige(r.g3.error && r.g3.yt === 1 && r.g3.enlaces[0] === 'https://www.instagram.com/reel/Sh4r3/',
+          `a yt-dlp le llega el /share/ y no la publicación: ${JSON.stringify(r.g3.enlaces)} (${r.g3.error || ''})`);
+        exige(r.g4.error && /no pude seguir el enlace de compartir/.test(r.g4.error),
+          `si no se puede seguir el enlace de compartir, el motivo no lo dice: ${r.g4.error || JSON.stringify(r.g4)}`);
+        // I, J, K
+        exige(r.i.error === 'esa publicación es privada o ya no está' && r.i.yt === 0,
+          `una publicación privada o borrada no se dice así (o se espera a yt-dlp sin sesión): ${JSON.stringify(r.i)}`);
+        exige(r.j.pedidos && hosts(r.j.pedidos)[0] === 'ooinstagram.com' && r.j.medios,
+          `el 429 de ooinstagram por una publicación lo manda al final de la fila: ${JSON.stringify(r.j.pedidos)}`);
+        exige(r.k.medios && r.k.medios[0].tipo === 'video',
+          `con oo diciendo que no es pública y hh dando el vídeo, el vídeo no sale: ${JSON.stringify(r.k)}`);
       }
     } catch (e) {
       exige(false, `no pude probar los espejos de Instagram: ${String(e.message).split('\n')[0]}`);

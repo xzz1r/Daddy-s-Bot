@@ -109,6 +109,17 @@ escribió y el texto entero (el de `note_tweet` en un post largo), con los
 enlaces de verdad en vez de los t.co y, si cita a otro tuit de solo texto, el
 citado debajo. Con foto o vídeo, el texto sigue yendo de pie. Capa 74.
 
+**`!ig` con un enlace de compartir** (dueño, 3 dic, con «no he podido traerlo
+de Instagram» una y otra vez: «no debería fallar ni una sola vez»). Los
+`instagram.com/share/…` no llegaban nunca a los espejos: se preguntaba a dónde
+saltan como un móvil, y a un móvil Instagram no se lo dice. Se pregunta como
+la vista previa de Facebook, WhatsApp o Telegram, sin seguir el salto, y la
+publicación va a la API, a los espejos y a yt-dlp. Lo privado o borrado se
+dice así en el grupo («esa publicación es privada o ya no está»), que eso no
+lo da nadie sin la sesión de alguien que la vea. El 429 de ooinstagram es de
+la publicación, no del espejo: ya no lo manda al final de la fila. Ver
+`MOTOR.md`; capa 135.
+
 ## Fotos y vídeos, con su vista previa
 
 Lo pidió el dueño (21 nov): «la mejor calidad posible para lo que es WhatsApp;

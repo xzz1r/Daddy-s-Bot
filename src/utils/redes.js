@@ -207,9 +207,10 @@ function sinRastro(enlace) {
 // de una cuenta secundaria: es una sesion, y no tiene por que ser la tuya.
 // data/ no va al repositorio, asi que el fichero no sale de la VPS.
 const COOKIES_IG = path.join(__dirname, '../../data/instagram_cookies.txt');
+const haySesionIg = () => { try { require('fs').accessSync(COOKIES_IG); return true; } catch { return false; } };
 function conSesion(args, url) {
   if (plataformaDe(url) !== 'instagram') return args;
-  try { require('fs').accessSync(COOKIES_IG); } catch { return args; }
+  if (!haySesionIg()) return args;
   return ['--cookies', COOKIES_IG, ...args];
 }
 
@@ -283,22 +284,80 @@ function codigoIg(url) {
   return m ? m[1] : null;
 }
 
-// Los enlaces de compartir de la app saltan a la publicación: se pregunta a
-// dónde, y de ahí sale el código.
-async function codigoDeCompartido(url) {
-  try {
-    const r = await axios.get(url, {
-      timeout: 10000, maxRedirects: 5, responseType: 'text',
-      headers: { 'User-Agent': UA_MOVIL }, validateStatus: () => true,
-    });
-    const final = r?.request?.res?.responseUrl || r?.request?.responseUrl || '';
-    const deFinal = codigoIg(final);
-    if (deFinal) return deFinal;
-    // Si contesta con la página en vez del salto, la publicación va en su
-    // og:url o en su canónica, no en cualquier enlace de la página.
-    const m = /(?:og:url|canonical)"[^>]*?instagram\.com\/(?:[\w.]+\/)?(?:p|reels?|tv)\/([\w-]+)/i.exec(String(r?.data || ''));
-    return m ? m[1] : null;
-  } catch { return null; }
+// LOS ENLACES DE COMPARTIR (instagram.com/share/…) SALTAN A LA PUBLICACIÓN,
+// pero solo se lo dicen a quien hace vistas previas. 3 dic, el dueño, con
+// «no he podido traerlo de Instagram» una y otra vez: «no debería fallar ni
+// una sola vez». Se preguntaba como un móvil, y a un móvil Instagram le da una
+// página sin la publicación dentro: ningún enlace de compartir llegaba a los
+// espejos, y yt-dlp se quedaba con el 429. Medido: como la vista previa de
+// Facebook, de WhatsApp o de Telegram contesta 302 a /reel/<código>/; como
+// Discord, a la página de entrar (con el propio /share/ en `next=`).
+//
+// SOLO VALE EL SALTO, SIN SEGUIRLO. Un salto a la página de entrar es «a este
+// no se lo digo» y se prueba con el siguiente. Y el código nunca sale de un
+// espejo: kkinstagram cambia /share/reel/X por /reel/X sin preguntar, y X no
+// es el código. Devuelve { enlace } (reel o p, como diga el salto: un reel del
+// que solo sale la portada no se manda) o { motivo }.
+const UA_VISTA_PREVIA = [
+  'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+  'WhatsApp/2.24.1 A',
+  UA_ESPEJO,
+];
+function publicacionDeDireccion(direccion, base) {
+  let u;
+  try { u = new URL(String(direccion || ''), base); } catch { return null; }
+  if (!/(?:^|\.)instagram\.com$/i.test(u.hostname)) return null;
+  const m = /^\/(?:[\w.]+\/)?(reels?|p|tv)\/([\w-]+)/i.exec(u.pathname);
+  if (!m || /^\/(?:share|accounts)\//i.test(u.pathname)) return null;
+  const tipo = /^reel/i.test(m[1]) ? 'reel' : m[1].toLowerCase();
+  return `https://www.instagram.com/${tipo}/${m[2]}/`;
+}
+async function enlaceDeCompartido(url) {
+  const motivos = [];
+  for (const ua of UA_VISTA_PREVIA) {
+    try {
+      const r = await axios.get(url, {
+        timeout: 10000, maxRedirects: 0, responseType: 'text',
+        headers: { 'User-Agent': ua }, validateStatus: () => true,
+      });
+      const salto = publicacionDeDireccion(r?.headers?.location, url);
+      if (salto) return { enlace: salto };
+      // Si contesta con la página en vez del salto, la publicación va en su
+      // og:url o en su canónica, no en cualquier enlace de la página.
+      const m = /(?:og:url|canonical)"[^>]*?content="([^"]+)"|rel="canonical"[^>]*?href="([^"]+)"/i.exec(String(r?.data || ''));
+      const dePagina = m && publicacionDeDireccion(m[1] || m[2], url);
+      if (dePagina) return { enlace: dePagina };
+      motivos.push(/\/accounts\/login/i.test(String(r?.headers?.location || '')) ? 'pide sesión' : `contesta ${r?.status}`);
+    } catch (e) {
+      motivos.push(String(e.message || e).slice(0, 40));
+    }
+  }
+  return { motivo: [...new Set(motivos)].join(', ') };
+}
+const codigoDeCompartido = async (url) => codigoIg((await enlaceDeCompartido(url)).enlace);
+
+// Lo que dice un espejo cuando no da nada: unos KB bastan, que hay páginas de
+// medio mega. Nunca lanza.
+function leerPoco(flujo, tope = 8192) {
+  return new Promise((resolve) => {
+    if (!flujo || typeof flujo.on !== 'function') {
+      resolve(typeof flujo === 'string' || Buffer.isBuffer(flujo) ? String(flujo).slice(0, tope) : '');
+      return;
+    }
+    let texto = '';
+    let hecho = false;
+    const fin = () => {
+      if (hecho) return;
+      hecho = true;
+      clearTimeout(reloj);
+      try { flujo.destroy?.(); } catch { /* ya cerrado */ }
+      resolve(texto);
+    };
+    const reloj = setTimeout(fin, 3000);
+    flujo.on('data', (c) => { texto += Buffer.isBuffer(c) ? c.toString('utf8') : String(c); if (texto.length >= tope) fin(); });
+    flujo.on('end', fin);
+    flujo.on('error', fin);
+  });
 }
 
 // EL TIEMPO DE AXIOS SE ACABA CON LAS CABECERAS: con `responseType: 'stream'`
@@ -359,14 +418,21 @@ async function pedirAlEspejo(enlace, n = 1) {
   const video = /^video\//.test(mime);
   const foto = /^image\/(?:jpe?g|png|webp)/.test(mime);
   if (resp.status !== 200 || !(video || foto)) {
-    resp.data?.destroy?.();
-    // 429 y 5xx son del espejo, no de la publicación.
-    if (resp.status === 429 || resp.status >= 500) {
+    // LOS 5xx SON DEL ESPEJO, NO DE LA PUBLICACIÓN.
+    if (resp.status >= 500) {
+      resp.data?.destroy?.();
       const e = new Error(`contesta ${resp.status}`);
       e.espejoCaido = true;
       throw e;
     }
-    return { fin: true, estado: resp.status };
+    // EL 429 DE OOINSTAGRAM ES DE LA PUBLICACIÓN (3 dic). Medido en la misma
+    // tanda: 429 a un reel privado o borrado —y a un código inventado— y 200
+    // a otro público justo después. Cada uno de esos lo mandaba al final de la
+    // fila diez minutos, y las fotos y los carruseles de esos diez minutos
+    // quedaban para los InstaFix. Lo que dice se lee: «could not supply this
+    // public link» es que de ahí no sale.
+    const dice = resp.status === 429 ? await leerPoco(resp.data) : (resp.data?.destroy?.(), '');
+    return { fin: true, estado: resp.status, ...(/could not supply this public link|only public posts/i.test(dice) ? { noPublica: true } : {}) };
   }
   // EL PESO VIENE DICHO EN LA CABECERA. Un reel de 115 MB se corta aquí, sin
   // bajarse 40 para tirarlos: no cabe ni ajustándolo.
@@ -442,7 +508,7 @@ async function publicacionDe(espejo, codigo) {
         if (r.value.fin) {
           acabado = true;
           // Si ya el primero no está, lo que contestó es el motivo.
-          if (nums[i] === 1) medios.estado = r.value.estado;
+          if (nums[i] === 1) { medios.estado = r.value.estado; if (r.value.noPublica) medios.noPublica = true; }
           continue;
         }
         if (r.value.roto) { logger.info(`redes: ${espejo.host}, elemento ${nums[i]}: ${r.value.roto}`); continue; }
@@ -461,9 +527,10 @@ async function publicacionDe(espejo, codigo) {
 
 // Devuelve la ruta de un vídeo, `{ medios }` con las fotos (o el carrusel
 // mezclado), o null si el enlace no lleva código.
+// El enlace de compartir llega ya seguido: lo sigue `traer`, para que la API,
+// los espejos y yt-dlp reciban la publicación y no el /share/.
 async function porEspejoIg(url) {
-  let codigo = codigoIg(url);
-  if (!codigo && /\/share\//i.test(String(url))) codigo = await codigoDeCompartido(url);
+  const codigo = codigoIg(url);
   if (!codigo) return null;
   // UN REEL ES UN VÍDEO. Si de un /reel/ solo sale una foto, es su portada, y
   // mandarla como si fuera la publicación es engañar a quien pegó el enlace.
@@ -473,6 +540,10 @@ async function porEspejoIg(url) {
   // nadie da un vídeo.
   let dudosas = null;
   let instafixOido = false;
+  // «De aquí no sale» lo dice ooinstagram, y solo se cree si otro espejo que
+  // contestó dice lo mismo: hhinstagram, «Video not found».
+  let ooNoLaDa = false;
+  let hhNoLaDa = false;
   for (const espejo of espejosEnOrden()) {
     const { host } = espejo;
     // Otro InstaFix diría lo mismo que el primero.
@@ -482,6 +553,7 @@ async function porEspejoIg(url) {
         const r = await pedirAlEspejo(espejo.video(codigo));
         if (r.medio?.tipo === 'video') { await borrarMedios(dudosas); return r.medio.fichero; }
         if (r.medio) await fs.remove(r.medio.fichero).catch(() => {});
+        if (host === 'hhinstagram.com' && r.estado === 404) hhNoLaDa = true;
         motivos.push(`${host}: ${r.medio ? 'solo da una foto' : r.roto || `contesta ${r.estado}`}`);
         continue;
       }
@@ -489,7 +561,11 @@ async function porEspejoIg(url) {
       const videos = medios.filter((m) => m.tipo === 'video').length;
       if (medios.length === 1 && videos === 1) { await borrarMedios(dudosas); return medios[0].fichero; }
       if (videos) { await borrarMedios(dudosas); return { medios }; }
-      if (!medios.length) { motivos.push(`${host}: ${medios.estado ? `contesta ${medios.estado}` : 'no da nada'}`); continue; }
+      if (!medios.length) {
+        if (espejo.fiel && medios.noPublica) ooNoLaDa = true;
+        motivos.push(`${host}: ${medios.noPublica ? 'dice que no es pública' : medios.estado ? `contesta ${medios.estado}` : 'no da nada'}`);
+        continue;
+      }
       if (!espejo.fiel) instafixOido = true;
       if (esReel) { await borrarMedios(medios); motivos.push(`${host}: solo da la portada`); continue; }
       if (espejo.fiel) { await borrarMedios(dudosas); return { medios }; }
@@ -502,7 +578,13 @@ async function porEspejoIg(url) {
     }
   }
   if (dudosas) return { medios: dudosas };
-  throw new Error(motivos.join(' · ') || 'ningún espejo contestó');
+  const e = new Error(motivos.join(' · ') || 'ningún espejo contestó');
+  // PRIVADA O BORRADA: lo que se dice en el grupo (3 dic). Medido: un reel de
+  // cuenta privada o borrado y un código inventado dan lo mismo, 429 «could
+  // not supply this public link» en oo y 404 en hh, y uno público, en la misma
+  // tanda, sale. Con «no he podido traerlo», quien lo pegó lo reintentaba.
+  if (ooNoLaDa && hhNoLaDa) e.noPublica = true;
+  throw e;
 }
 
 // LAS FOTOS VAN TAL CUAL; LOS VÍDEOS, COMO CUALQUIER OTRO. Un vídeo de un
@@ -622,6 +704,13 @@ function enCristiano(motivo) {
   if (/no pude bajarlo/i.test(m)) return 'la API dio el enlace pero el vídeo no se deja bajar desde aquí';
   if (/la API dice/i.test(m)) return m.replace(/ · y yt-dlp:.*$/s, '').slice(0, 90);
   if (/la API no devolvió/i.test(m)) return 'la API no devolvió ningún enlace';
+  // INSTAGRAM, POR ETAPAS: el enlace de compartir que no se pudo seguir, la
+  // publicación que no es pública y lo que dijo cada espejo. Antes solo
+  // quedaba el 429 de yt-dlp, que no decía dónde se había roto.
+  if (/privada o ya no está/i.test(m)) return 'la publicación es privada o ya no está';
+  const sinSeguir = /no pude seguir el enlace de compartir \([^)]*\)/i.exec(m);
+  if (sinSeguir) return sinSeguir[0];
+  if (/^los espejos: /i.test(m)) return `los espejos no la dan: ${m.replace(/^los espejos: /i, '').replace(/ · y yt-dlp:.*$/s, '')}`.slice(0, 140);
   if (/no se pudo ejecutar|ENOENT|not found/i.test(m)) return 'no encuentro yt-dlp';
   if (/cookies|logged-in|login|empty media response/i.test(m)) return 'pide sesión iniciada';
   if (/Unexpected response|Unsupported URL|403|captcha|blocked|not available/i.test(m)) return 'la web bloquea al servidor';
@@ -3140,6 +3229,19 @@ async function traer(url, plataforma, { avisar = null } = {}) {
 
   let fichero = null;
   try {
+    // EL ENLACE DE COMPARTIR SE SIGUE UNA VEZ, AQUÍ, y lo que viene detrás
+    // —la API, los espejos y yt-dlp— recibe la publicación (ver
+    // enlaceDeCompartido). A yt-dlp el /share/ le llegaba tal cual y lo
+    // trataba como una página cualquiera: «[generic] … HTTP Error 429».
+    let compartido = null;
+    if (plataforma === 'instagram' && /\/share\//i.test(String(url))) {
+      const seguido = await enlaceDeCompartido(url);
+      if (seguido.enlace) url = seguido.enlace;
+      else {
+        compartido = `no pude seguir el enlace de compartir (${seguido.motivo || 'no salta'})`;
+        logger.warn(`redes: ${compartido}`);
+      }
+    }
     let fallaApi = null;
     try {
       fichero = await porApi(url, plataforma, soltarHueco);
@@ -3204,6 +3306,7 @@ async function traer(url, plataforma, { avisar = null } = {}) {
     // Un vídeo suelto sigue por aquí abajo como el de cualquier red. Las fotos
     // y los carruseles vuelven en lista, como un tuit, y salen en álbum.
     let fallaEspejos = null;
+    let noPublica = false;
     let carrusel = null;
     if (!fichero && plataforma === 'instagram') {
       try {
@@ -3213,10 +3316,18 @@ async function traer(url, plataforma, { avisar = null } = {}) {
       } catch (e) {
         if (e.demasiadoGrande) throw e;
         fallaEspejos = e.message;
+        noPublica = e.noPublica === true;
         logger.warn(`redes: los espejos de Instagram fallaron (${e.message.slice(0, 80)}); pruebo con yt-dlp`);
       }
     }
     if (carrusel) return await carruselListo(carrusel, soltarHueco, avisar);
+    // PRIVADA O BORRADA Y SIN SESIÓN, YT-DLP NO SE PRUEBA: sin sesión
+    // Instagram le manda a entrar, y eran veinte segundos (medido: 19) para
+    // acabar diciendo lo mismo. Con la sesión del dueño sí, que igual la ve.
+    if (!fichero && noPublica && !haySesionIg()) {
+      logger.warn(`redes: instagram, privada o borrada: ${String(fallaEspejos).slice(0, 300)}`);
+      throw Object.assign(new Error('esa publicación es privada o ya no está'), { noPublica: true });
+    }
     // EL MOTIVO DE LA API NO LO TAPA EL DE YT-DLP. Con una API puesta, el fallo
     // que importa es el suyo: yt-dlp es el respaldo y se sabe que esta
     // bloqueado, asi que contar SOLO su mensaje decia «la web bloquea al
@@ -3233,8 +3344,15 @@ async function traer(url, plataforma, { avisar = null } = {}) {
         const fotos = await porFotosSueltas(url).catch(() => null);
         if (fotos) return { medios: fotos };
       }
-      const antes = [fallaApi, fallaEspejos && `los espejos: ${fallaEspejos}`].filter(Boolean).join(' · ');
-      throw new Error(antes ? `${antes} · y yt-dlp: ${e.message}` : e.message);
+      const antes = [compartido, fallaApi, fallaEspejos && `los espejos: ${fallaEspejos}`].filter(Boolean).join(' · ');
+      const todo = antes ? `${antes} · y yt-dlp: ${e.message}` : e.message;
+      // Lo de privada o borrada se dice en el grupo con esas palabras, y el
+      // detalle se queda en el log.
+      if (noPublica) {
+        logger.warn(`redes: instagram, privada o borrada: ${todo.slice(0, 300)}`);
+        throw Object.assign(new Error('esa publicación es privada o ya no está'), { noPublica: true });
+      }
+      throw new Error(todo);
     }
     if (!fichero) throw new Error(fallaApi || 'no pude sacar el vídeo de ahí');
 

@@ -1050,12 +1050,33 @@ Cómo se decide:
   WhatsApp no pasa de 16 MB», no «no he podido traerlo». En un carrusel ese
   vídeo se salta y el resto sale. Una bajada que se queda quince segundos sin
   un byte se corta.
-- **Un espejo que cae** (sin respuesta, 429, 5xx) pasa al final de la fila
-  diez minutos. No se quita: si caen todos, se prueban igual.
-- Los enlaces de compartir de la app (`/share/…`) no llevan el código: se
-  pregunta a Instagram a dónde saltan.
+- **Un espejo que cae** (sin respuesta, 5xx) pasa al final de la fila
+  diez minutos. No se quita: si caen todos, se prueban igual. **El 429 de
+  ooinstagram no es una caída** (3 dic): lo da por una publicación que no
+  puede ver («could not supply this public link») y, en la misma tanda, a
+  otra pública le da el vídeo. Antes lo mandaba al final de la fila, y las
+  fotos y carruseles de esos diez minutos quedaban para los InstaFix.
+- **Los enlaces de compartir de la app** (`/share/…`) no llevan el código, y
+  Instagram solo le dice a dónde saltan a una vista previa (3 dic, el dueño:
+  «no debería fallar ni una sola vez»). Se preguntaba como un móvil, que
+  recibe una página sin la publicación, y ningún `/share/` llegaba a los
+  espejos: yt-dlp se quedaba con el 429. Ahora `enlaceDeCompartido` pide como
+  la vista previa de Facebook, de WhatsApp y de Telegram, por ese orden, sin
+  seguir el salto: vale el 302 a `/reel/<código>/` o `/p/<código>/`, y uno a
+  la página de entrar es «a este no se lo digo», y va el siguiente. El código
+  nunca sale de un espejo (kkinstagram cambia `/share/reel/X` por `/reel/X`,
+  y X no es el código). Se sigue una vez, al principio de `traer`: la API,
+  los espejos y yt-dlp reciben la publicación.
+- **Privada o borrada se dice en el grupo** («esa publicación es privada o ya
+  no está»): cuando ooinstagram dice que no la puede dar y hhinstagram, 404.
+  Medido: un reel de cuenta privada y un código inventado dan eso mismo, y uno
+  público, en la misma tanda, sale. Con «no he podido traerlo», quien lo pegó
+  lo reintentaba. Sin la sesión de `data/instagram_cookies.txt` no se espera a
+  yt-dlp (eran 19 s para decir lo mismo); con ella, sí.
 
-Lo que contestó cada espejo queda en el motivo que enseña `npm run estado`.
+Lo que contestó cada espejo queda en el motivo que enseña `npm run estado`,
+por etapas: el enlace de compartir que no se pudo seguir, lo que dijo cada
+espejo, o que era privada (eso no es un fallo del bot y sale en verde).
 Si un día caen, se cambian en `ESPEJOS_IG`. Una publicación de fotos con
 música sale sin la canción: eso solo lo da una API (`INSTAGRAM_API`). Las
 borradas, privadas o con restricción de edad no las da ninguno. La capa 135

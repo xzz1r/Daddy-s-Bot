@@ -465,8 +465,14 @@ if (!bot) {
     const variable = `${red.toUpperCase()}_API`;
     // Instagram tiene ademas los espejos (21 oct): si tampoco lo dieron, el
     // arreglo es otro y se dice cual.
-    const espejos = red === 'instagram' && /los espejos:/.test(f.motivo || '')
+    const espejos = red === 'instagram' && /los espejos/.test(f.motivo || '')
       ? ' Y los espejos tampoco: si se repite, hay que cambiar ESPEJOS_IG en src/utils/redes.js' : '';
+    // UNA PUBLICACIÓN PRIVADA O BORRADA NO ES UN FALLO DEL BOT (3 dic): no se
+    // arregla con una API ni cambiando espejos, y en el grupo ya se dijo así.
+    if (/privada o ya no está/.test(f.motivo || '')) {
+      bien(`${COMANDO[red] || red}: lo último que no salió era privado o ya no estaba (${cuando})`);
+      continue;
+    }
     if (!hayApi(red)) {
       aviso(`${COMANDO[red] || red} falló: ${f.motivo} (${cuando})`,
         `pon ${variable} en el .env: desde una VPS estas webs no se dejan.${espejos}`);
