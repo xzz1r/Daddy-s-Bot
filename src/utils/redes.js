@@ -2696,15 +2696,41 @@ async function resolverAcortadorX(url) {
 // `https://t.co/...` que X mete solo para la imagen, y ese no lo escribio nadie.
 // Se cuenta en PUNTOS DE CODIGO, no en bytes ni en unidades UTF-16: con un emoji
 // delante, cortar por indice de cadena parte el emoji por la mitad.
+//
+// LOS ENLACES DEL TEXTO, ENTEROS (3 dic). X cambia cada enlace por un
+// `https://t.co/…`, y en el texto que se manda solo (un tuit sin foto ni vídeo)
+// eso no dice adónde lleva: se pone el de verdad, que viene en `entities.urls`.
+// Y un post largo (más de 280) llega recortado en `text`; si la ficha trae el
+// entero (`note_tweet`), va ese.
 function textoDeTuit(ficha) {
-  const bruto = String(ficha?.text || '');
+  const largo = ficha?.note_tweet?.note_tweet_results?.result?.text || ficha?.note_tweet?.text;
+  // Las entidades HTML se deshacen ANTES de cortar: X cuenta el rango sobre el
+  // texto ya deshecho («&amp;» es un carácter), y cortado antes se comía letras.
+  const bruto = String(largo || ficha?.text || '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'");
   if (!bruto) return '';
   const r = ficha?.display_text_range;
   let texto = bruto;
-  if (Array.isArray(r) && Number.isInteger(r[1])) {
+  if (!largo && Array.isArray(r) && Number.isInteger(r[1])) {
     texto = [...bruto].slice(r[0] || 0, r[1]).join('');
   }
-  return texto.replace(/\s*https?:\/\/t\.co\/\w+\s*$/i, '').trim();
+  // El t.co del final se quita solo si es el de la foto (no está entre los
+  // enlaces que escribió la persona): un enlace suyo al final es parte del texto.
+  const urls = Array.isArray(ficha?.entities?.urls) ? ficha.entities.urls : [];
+  texto = texto.replace(/\s*(https?:\/\/t\.co\/\w+)\s*$/i, (todo, u) => (urls.some((x) => x?.url === u) ? todo : '')).trim();
+  for (const u of urls) {
+    if (u?.url && u?.expanded_url) texto = texto.split(u.url).join(u.expanded_url);
+  }
+  return texto.trim();
+}
+
+// Quién lo escribió: el nombre y la cuenta, para el tuit que va solo en texto.
+function autorDeTuit(ficha) {
+  const u = ficha?.user || {};
+  const nombre = String(u.name || '').trim();
+  const usuario = String(u.screen_name || '').trim();
+  return nombre || usuario ? { nombre, usuario } : null;
 }
 
 // Todas las mp4 de un video, de mejor a peor. El m3u8 queda fuera a proposito:
@@ -2837,6 +2863,7 @@ async function porX(url) {
 
   let detalles = Array.isArray(ficha.mediaDetails) ? ficha.mediaDetails : [];
   let texto = textoDeTuit(ficha);
+  const autor = autorDeTuit(ficha);
 
   // ── UN TUIT QUE CITA A OTRO ────────────────────────────────────────────
   //
@@ -2851,7 +2878,14 @@ async function porX(url) {
     if (citado) texto = `${texto}\n\n↪ ${quien ? `@${quien}: ` : ''}${citado}`.trim();
   }
 
-  if (!detalles.length) return { medios: [], texto };
+  // Un tuit de solo texto que cita a otro de solo texto: van los dos.
+  if (!detalles.length && ficha.quoted_tweet && !/\n\n↪ /.test(texto)) {
+    const citado = textoDeTuit(ficha.quoted_tweet);
+    const quien = ficha.quoted_tweet?.user?.screen_name;
+    if (citado) texto = `${texto}\n\n↪ ${quien ? `@${quien}: ` : ''}${citado}`.trim();
+  }
+
+  if (!detalles.length) return { medios: [], texto, autor };
 
   // ─── LAS CUATRO A LA VEZ, Y EN SU ORDEN ────────────────────────────────
   //
@@ -3132,8 +3166,10 @@ async function traer(url, plataforma, { avisar = null } = {}) {
       try {
         const tuit = await porX(url);
         if (tuit && tuit.medios.length) return tuit;
-        // Sin medios pero con ficha: el tuit es solo texto. Se dice asi, que es
-        // distinto de «no he podido».
+        // EL TUIT DE SOLO TEXTO SE MANDA COMO TEXTO (dueño, 3 dic: «haz que el
+        // comando /x pueda pasar textos de tweets»). Antes se contestaba «ese
+        // tuit no trae ni fotos ni vídeo». Sin texto tampoco, eso sigue.
+        if (tuit && tuit.texto) return { medios: [], texto: tuit.texto, autor: tuit.autor || null, soloTexto: true };
         if (tuit) throw new Error('ese tuit no trae ni fotos ni vídeo');
       } catch (e) {
         // El tuit borrado sale entero: probar yt-dlp contra algo que no existe

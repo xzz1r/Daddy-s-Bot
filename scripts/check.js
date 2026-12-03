@@ -14742,11 +14742,29 @@ const ficheroDe = async (ext) => {
         'el texto del citado no sale: ' + JSON.stringify(r && r.texto));
       await limpiar(r);
 
-      // SOLO TEXTO: se dice, y se dice distinto de «no he podido».
-      ficha = { text: 'solo texto', display_text_range: [0, 10], mediaDetails: [] };
+      // SOLO TEXTO: se manda el texto (dueño, 3 dic: «haz que el comando /x
+      // pueda pasar textos de tweets»), con quién lo escribió y los enlaces de
+      // verdad en vez de los t.co.
+      ficha = {
+        text: 'solo texto &amp; un enlace https://t.co/ccc https://t.co/ddd', display_text_range: [0, 39], mediaDetails: [],
+        entities: { urls: [{ url: 'https://t.co/ccc', expanded_url: 'https://ejemplo.org/nota' }] },
+        user: { name: 'Alguien', screen_name: 'alguien' },
+      };
+      r = await rx.traer(tuit, 'x').catch((e) => e);
+      exige(r && r.soloTexto === true && r.texto === 'solo texto & un enlace https://ejemplo.org/nota' && r.autor && r.autor.usuario === 'alguien',
+        'un tuit de solo texto no sale como texto (con el enlace entero, sin el t.co del final y con su autor): ' + JSON.stringify(r && (r.message || r)));
+      // Un post largo: el entero de note_tweet, no el recortado de text.
+      ficha = { text: 'recortado…', display_text_range: [0, 10], mediaDetails: [], note_tweet: { note_tweet_results: { result: { text: 'el post largo entero' } } } };
+      r = await rx.traer(tuit, 'x').catch((e) => e);
+      exige(r && r.texto === 'el post largo entero', 'un post largo sale recortado: ' + JSON.stringify(r && (r.texto || r.message)));
+      // Sin texto ni medios, sigue diciéndose.
+      ficha = { text: '', mediaDetails: [] };
       r = await rx.traer(tuit, 'x').catch((e) => e);
       exige(r instanceof Error && /no trae ni fotos/.test(r.message),
-        'un tuit de solo texto contesta ' + JSON.stringify(String(r && (r.message || r.medios))) + ': no es lo mismo que no haber podido traerlo');
+        'un tuit vacío contesta ' + JSON.stringify(String(r && (r.message || r.medios))) + ': no es lo mismo que no haber podido traerlo');
+      // Y el comando lo manda como texto, con el @ de quien lo pidió.
+      exige(/if \(traido && traido\.soloTexto\) \{[\s\S]{0,900}sock\.sendMessage\(jid, \{ text: texto, \.\.\.\(firma \? deQuien : \{\}\) \}/.test(fs.readFileSync(path.join(R, 'src/commands/redes.js'), 'utf8')),
+        '*!x* con un tuit de solo texto no manda el texto');
 
       // Y EL ID SIN SUELO DE CIFRAS: el primer tuit de la historia es /20.
       exige(/\/status\/20$/.test('https://x.com/jack/status/20'), 'control de la prueba');

@@ -102,6 +102,13 @@ enlace, y lo que manda después no lo cita: el recuadro de la cita enseñaba el
 enlace. El @ de quien lo pidió va en el pie del vídeo o de la foto, y en el
 aviso de «Bajando…». Una búsqueda sin enlace sigue citando. Capas 50, 74 y 124.
 
+**`!x` con un tuit de solo texto, manda el texto** (dueño, 3 dic: «haz que el
+comando /x pueda pasar textos de tweets»). Antes contestaba «ese tuit no trae
+ni fotos ni vídeo». Va el @ de quien lo pidió, el nombre y la cuenta de quien lo
+escribió y el texto entero (el de `note_tweet` en un post largo), con los
+enlaces de verdad en vez de los t.co y, si cita a otro tuit de solo texto, el
+citado debajo. Con foto o vídeo, el texto sigue yendo de pie. Capa 74.
+
 ## Fotos y vídeos, con su vista previa
 
 Lo pidió el dueño (21 nov): «la mejor calidad posible para lo que es WhatsApp;

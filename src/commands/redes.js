@@ -109,6 +109,9 @@ const FOTOS_POR_PIN = 5;
 // WhatsApp corta los pies largos con un «ver más» y un tuit puede llevar cuatro
 // mil caracteres. Por encima de esto el pie deja de ser un pie.
 const TOPE_PIE = 900;
+// Un tuit de solo texto va en su propio mensaje, sin «ver más» que esconda el
+// pie de una foto: cabe un post largo entero (X deja hasta 25.000 a algunos).
+const TOPE_TEXTO_TUIT = 6000;
 // Ver la nota del envio en hazRed.
 const SUBIDA_PARADA_MS = 60000;
 
@@ -319,6 +322,31 @@ async function hazRed(sock, msg, args, groupMeta, plataforma, consultaDada = nul
   }
 
   const tBajar = Date.now() - t0;
+
+  // ─── UN TUIT DE SOLO TEXTO, COMO TEXTO (3 dic) ───────────────────────────
+  //
+  // El dueño: «haz que el comando /x pueda pasar textos de tweets». Un tuit sin
+  // foto ni vídeo contestaba «ese tuit no trae ni fotos ni vídeo». Ahora va el
+  // texto: quién lo pidió, quién lo escribió y lo que dice, con los enlaces de
+  // verdad en vez de los t.co. Sin cita, como lo demás de un enlace borrado.
+  if (traido && traido.soloTexto) {
+    const autor = traido.autor;
+    const cabecera = autor
+      ? `*${autor.nombre || autor.usuario}*${autor.usuario && autor.nombre ? ` (@${autor.usuario})` : ''}`
+      : '';
+    let cuerpo = String(traido.texto || '').trim();
+    if (cuerpo.length > TOPE_TEXTO_TUIT) cuerpo = `${cuerpo.slice(0, TOPE_TEXTO_TUIT - 1).trimEnd()}…`;
+    const texto = [firma, [cabecera, cuerpo].filter(Boolean).join('\n')].filter(Boolean).join('\n\n');
+    try {
+      await sock.sendMessage(jid, { text: texto, ...(firma ? deQuien : {}) }, citar ? { quoted: msg } : {});
+    } catch (e) {
+      logger.warn(`${plataforma}: no pude mandar el texto del tuit (${e.message})`);
+      await devolverAura();
+      return sock.sendMessage(jid, { text: `@${String(quienCanon).split('@')[0]} no he podido mandarlo. No te he cobrado.`, ...deQuien });
+    }
+    return undefined;
+  }
+
   const t1 = Date.now();
   progreso.etapa(msg, 'Subiéndolo a WhatsApp');
   try {
