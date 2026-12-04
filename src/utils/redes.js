@@ -2820,6 +2820,38 @@ function textoDeTuit(ficha) {
   return texto.trim();
 }
 
+// ─── LOS POSTS LARGOS, ENTEROS ──────────────────────────────────────────────
+//
+// 4 dic, el dueño, con un post largo cortado a media frase: «no sale completo
+// el tuit». La ficha pública de X da de un post de más de 280 solo los primeros
+// 275 caracteres en `text`, y de `note_tweet` el identificador, sin el texto
+// (medido con ese post: 275 de 1.526). El entero lo da api.fxtwitter.com, el
+// que usan las vistas previas de Discord, con los enlaces ya enteros. Si no
+// contesta, sale lo que hay con «…» detrás, que se vea que sigue.
+const ESPERA_TEXTO_ENTERO_MS = 8000;
+const postLargoSinTexto = (f) => !!(f && f.note_tweet
+  && !(f.note_tweet.note_tweet_results?.result?.text || f.note_tweet.text));
+async function textoEnteroDeX(id) {
+  const r = await axios.get(`https://api.fxtwitter.com/status/${id}`, {
+    timeout: ESPERA_TEXTO_ENTERO_MS, headers: { 'User-Agent': UA_ESPEJO }, validateStatus: () => true,
+  });
+  const t = r?.data?.tweet;
+  if (r?.status !== 200 || !t || typeof t.text !== 'string' || !t.text.trim()) throw new Error(`contesta ${r?.status}`);
+  return t.text;
+}
+async function textoCompletoDeTuit(ficha) {
+  const recortado = textoDeTuit(ficha);
+  if (!postLargoSinTexto(ficha)) return recortado;
+  try {
+    const entero = await textoEnteroDeX(ficha.id_str);
+    const completo = textoDeTuit({ ...ficha, note_tweet: { text: entero } });
+    if ([...completo].length > [...recortado].length) return completo;
+  } catch (e) {
+    logger.warn(`redes: el post largo de X no vino entero (${String(e.message || e).slice(0, 60)}); va recortado`);
+  }
+  return recortado ? `${recortado}…` : recortado;
+}
+
 // Quién lo escribió: el nombre y la cuenta, para el tuit que va solo en texto.
 function autorDeTuit(ficha) {
   const u = ficha?.user || {};
@@ -2957,7 +2989,12 @@ async function porX(url) {
   }
 
   let detalles = Array.isArray(ficha.mediaDetails) ? ficha.mediaDetails : [];
-  let texto = textoDeTuit(ficha);
+  // El suyo y el del citado, a la vez: cualquiera de los dos puede ser largo.
+  const [textoPropio, textoCitado] = await Promise.all([
+    textoCompletoDeTuit(ficha),
+    ficha.quoted_tweet ? textoCompletoDeTuit(ficha.quoted_tweet) : '',
+  ]);
+  let texto = textoPropio;
   const autor = autorDeTuit(ficha);
 
   // ── UN TUIT QUE CITA A OTRO ────────────────────────────────────────────
@@ -2968,14 +3005,14 @@ async function porX(url) {
   // pego el enlace tenia delante.
   if (!detalles.length && Array.isArray(ficha.quoted_tweet?.mediaDetails) && ficha.quoted_tweet.mediaDetails.length) {
     detalles = ficha.quoted_tweet.mediaDetails;
-    const citado = textoDeTuit(ficha.quoted_tweet);
+    const citado = textoCitado;
     const quien = ficha.quoted_tweet?.user?.screen_name;
     if (citado) texto = `${texto}\n\n↪ ${quien ? `@${quien}: ` : ''}${citado}`.trim();
   }
 
   // Un tuit de solo texto que cita a otro de solo texto: van los dos.
   if (!detalles.length && ficha.quoted_tweet && !/\n\n↪ /.test(texto)) {
-    const citado = textoDeTuit(ficha.quoted_tweet);
+    const citado = textoCitado;
     const quien = ficha.quoted_tweet?.user?.screen_name;
     if (citado) texto = `${texto}\n\n↪ ${quien ? `@${quien}: ` : ''}${citado}`.trim();
   }
@@ -3491,6 +3528,6 @@ module.exports = {
   _REPRODUCE_BIEN: REPRODUCE_BIEN,
   _TOPE_WHATSAPP: TOPE_WHATSAPP,
   _TOPE_BAJADA: TOPE_BAJADA,
-  esPerfil, traer, buscar, _aTandasDe: aTandasDe, _fotoEnteraPorBordes: fotoEnteraPorBordes, _tokenDeX: tokenDeX, buscarVarios, datosDeGif, prepararGif, _porFotosSueltas: porFotosSueltas, esAnimado, _porX: porX, _textoDeTuit: textoDeTuit, _mejorVariante: mejorVariante, _variantesMp4: variantesMp4, _varianteQueCabe: varianteQueCabe, _pinesDe: pinesDe, _pinesDeResultados: pinesDeResultados, _huellaDe: huellaDe, _PIN: PIN, _olvidarGalletas: () => { galletasGuardadas = null; }, _ordenarPines: ordenarPines, _siguientePin: siguientePin, _puntuar: puntuar, _textoDePin: textoDePin, _olvidarVistos: () => { vistosPorClave.clear(); }, _marcarVisto: marcarVisto, enlaceDe, plataformaDe, hayApi, hayComoTraer, ultimosFallos, PLATAFORMAS, _porYtDlp: porYtDlp, _porApi: porApi, _porPinterest: porPinterest, _conAudioNivelado: conAudioNivelado, _medirAudio: medirAudio, _analizarMedio: analizarMedio, _API_DE: API_DE,
+  esPerfil, traer, buscar, _aTandasDe: aTandasDe, _fotoEnteraPorBordes: fotoEnteraPorBordes, _tokenDeX: tokenDeX, buscarVarios, datosDeGif, prepararGif, _porFotosSueltas: porFotosSueltas, esAnimado, _porX: porX, _textoDeTuit: textoDeTuit, _textoCompletoDeTuit: textoCompletoDeTuit, _mejorVariante: mejorVariante, _variantesMp4: variantesMp4, _varianteQueCabe: varianteQueCabe, _pinesDe: pinesDe, _pinesDeResultados: pinesDeResultados, _huellaDe: huellaDe, _PIN: PIN, _olvidarGalletas: () => { galletasGuardadas = null; }, _ordenarPines: ordenarPines, _siguientePin: siguientePin, _puntuar: puntuar, _textoDePin: textoDePin, _olvidarVistos: () => { vistosPorClave.clear(); }, _marcarVisto: marcarVisto, enlaceDe, plataformaDe, hayApi, hayComoTraer, ultimosFallos, PLATAFORMAS, _porYtDlp: porYtDlp, _porApi: porApi, _porPinterest: porPinterest, _conAudioNivelado: conAudioNivelado, _medirAudio: medirAudio, _analizarMedio: analizarMedio, _API_DE: API_DE,
   _porEspejoIg: porEspejoIg, _codigoIg: codigoIg, _codigoDeCompartido: codigoDeCompartido, _olvidarEspejosCaidos: () => { espejoCaidoHasta.clear(); }, ESPEJOS_IG, TOPE_CARRUSEL_IG,
   _montarPase: montarPase, _comoEnlaces: comoEnlaces, _porYtDlpFotos: porYtDlpFotos, _fotosDeFicha: fotosDeFicha, _esSinVideo: esSinVideo, _extensionDe: extensionDe, _imagenesDe: imagenesDe, _musicaDe: musicaDe, _medirFichero: medirFichero };

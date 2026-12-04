@@ -110,8 +110,10 @@ const FOTOS_POR_PIN = 5;
 // mil caracteres. Por encima de esto el pie deja de ser un pie.
 const TOPE_PIE = 900;
 // Un tuit de solo texto va en su propio mensaje, sin «ver más» que esconda el
-// pie de una foto: cabe un post largo entero (X deja hasta 25.000 a algunos).
-const TOPE_TEXTO_TUIT = 6000;
+// pie de una foto: cabe un post largo entero. X deja hasta 25.000 caracteres a
+// algunas cuentas, y un mensaje de WhatsApp pasa de 65.000 (4 dic, el dueño:
+// «no sale completo el tuit»; con 6.000 los más largos seguían cortados).
+const TOPE_TEXTO_TUIT = 25000;
 // Ver la nota del envio en hazRed.
 const SUBIDA_PARADA_MS = 60000;
 

@@ -108,6 +108,12 @@ ni fotos ni vídeo». Va el @ de quien lo pidió, el nombre y la cuenta de quien
 escribió y el texto entero (el de `note_tweet` en un post largo), con los
 enlaces de verdad en vez de los t.co y, si cita a otro tuit de solo texto, el
 citado debajo. Con foto o vídeo, el texto sigue yendo de pie. Capa 74.
+**Y el post largo, entero** (dueño, 4 dic: «no sale completo el tuit»). La
+ficha pública de X da solo los primeros 275 caracteres de un post largo y, del
+`note_tweet`, el identificador sin el texto: el entero se pide a
+api.fxtwitter.com, el de las vistas previas de Discord, también para el citado.
+Si no contesta, sale lo que hay con «…». El tope del texto suelto es 25.000,
+lo que X deja escribir; el pie de una foto sigue en 900.
 
 **`!ig` con un enlace de compartir** (dueño, 3 dic, con «no he podido traerlo
 de Instagram» una y otra vez: «no debería fallar ni una sola vez»). Los

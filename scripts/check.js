@@ -14675,7 +14675,11 @@ const ficheroDe = async (ext) => {
         { content_type: 'video/mp4', bitrate: 2176000, url: 'https://video.twimg.com/alto.mp4' },
       ] } };
       let ficha = null;
-      axios.get = async () => ({ data: ficha });
+      // El texto entero de un post largo (api.fxtwitter.com) va aparte.
+      let fx = null;
+      axios.get = async (u) => (/api\.fxtwitter\.com/.test(String(u))
+        ? (fx === 'cae' ? Promise.reject(Object.assign(new Error('getaddrinfo ENOTFOUND api.fxtwitter.com'), { code: 'ENOTFOUND' })) : { status: 200, data: fx })
+        : { data: ficha });
       // Y LA CABECERA TAMBIEN. Elegir calidad pregunta cuanto pesa cada
       // variante con un HEAD; sin cortarlo, la capa saldria a video.twimg.com
       // de verdad y volveria a ser de las que fallan por la red.
@@ -14757,6 +14761,27 @@ const ficheroDe = async (ext) => {
       ficha = { text: 'recortado…', display_text_range: [0, 10], mediaDetails: [], note_tweet: { note_tweet_results: { result: { text: 'el post largo entero' } } } };
       r = await rx.traer(tuit, 'x').catch((e) => e);
       exige(r && r.texto === 'el post largo entero', 'un post largo sale recortado: ' + JSON.stringify(r && (r.texto || r.message)));
+      // Y el que la ficha da recortado, con solo el id de note_tweet (4 dic, el
+      // dueño: «no sale completo el tuit»): el entero de fxtwitter.
+      ficha = { id_str: '1234567890', text: 'los primeros 275', display_text_range: [0, 16], mediaDetails: [], note_tweet: { id: 'Tm90ZVR3ZWV0' }, user: { screen_name: 'alguien' } };
+      fx = { code: 200, tweet: { text: 'los primeros 275 y el resto del post largo, entero' } };
+      r = await rx.traer(tuit, 'x').catch((e) => e);
+      exige(r && r.texto === 'los primeros 275 y el resto del post largo, entero',
+        'un post largo que la ficha da recortado no se completa: ' + JSON.stringify(r && (r.texto || r.message)));
+      // Si fxtwitter no contesta, va lo que hay con «…»: que se vea que sigue.
+      fx = 'cae';
+      r = await rx.traer(tuit, 'x').catch((e) => e);
+      exige(r && r.texto === 'los primeros 275…',
+        'con el texto entero caído, el post largo no sale con «…» detrás: ' + JSON.stringify(r && (r.texto || r.message)));
+      // Y el citado largo, igual.
+      ficha = { id_str: '1', text: 'mira', display_text_range: [0, 4], mediaDetails: [], user: { screen_name: 'a' },
+        quoted_tweet: { id_str: '2', text: 'citado corto', display_text_range: [0, 12], mediaDetails: [], note_tweet: { id: 'x' }, user: { screen_name: 'b' } } };
+      fx = { code: 200, tweet: { text: 'citado corto y entero' } };
+      r = await rx.traer(tuit, 'x').catch((e) => e);
+      exige(r && /citado corto y entero/.test(r.texto || ''), 'un citado largo sale recortado: ' + JSON.stringify(r && (r.texto || r.message)));
+      fx = null;
+      exige(/const TOPE_TEXTO_TUIT = (\d+)/.exec(fs.readFileSync(path.join(R, 'src/commands/redes.js'), 'utf8'))?.[1] >= 25000,
+        'un tuit de solo texto se corta antes de los 25.000 caracteres que X deja a un post largo');
       // Sin texto ni medios, sigue diciéndose.
       ficha = { text: '', mediaDetails: [] };
       r = await rx.traer(tuit, 'x').catch((e) => e);
