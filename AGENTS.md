@@ -127,6 +127,19 @@ que la vea. El 429 de ooinstagram es de
 la publicación, no del espejo: ya no lo manda al final de la fila. Ver
 `MOTOR.md`; capa 135.
 
+**Lo +18 de Instagram solo sale con sesión** (dueño, 4 dic, con otro `!ig`
+fallido: «¿por qué haces push si no está resuelto?»). Dos cosas: un
+`/share/X` sin la barra del final da primero un 302 a `/share/X/`, y ese salto
+se sigue; y lo que Instagram restringe por audiencia (ooinstagram: «restricts
+this content for the requesting audience», 403) no lo da ningún espejo ni
+yt-dlp sin una cuenta que lo pueda ver. Con `INSTAGRAM_SESSIONID` en el `.env`
+(la galleta `sessionid` de una cuenta secundaria mayor de edad) o
+`data/instagram_cookies.txt`, yt-dlp entra con ella cuando los espejos no lo
+dan. Va en una copia por llamada: yt-dlp devuelve el tarro al fichero y, si
+Instagram le manda a entrar, antes borra la sesión. Si deja de entrar, `npm
+run estado` lo dice. Probado con una sesión inventada (yt-dlp la lleva y el
+bot ve que no entra); con una de verdad, no.
+
 ## Fotos y vídeos, con su vista previa
 
 Lo pidió el dueño (21 nov): «la mejor calidad posible para lo que es WhatsApp;

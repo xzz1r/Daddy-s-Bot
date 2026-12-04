@@ -693,7 +693,10 @@ function fallosPlay(horas = 24) {
 //
 // El lanzador se queda porque lo usa redes.js para TikTok e Instagram.
 
-function ytdlp(args, timeoutMs = 180000) {
+// `alAcabar(stderr, código)` ve lo que yt-dlp dijo por el camino, salga bien o
+// mal: es la única forma de saber que la sesión de Instagram ha muerto (lo
+// avisa y sigue sin ella).
+function ytdlp(args, timeoutMs = 180000, { alAcabar = null } = {}) {
   return new Promise((resolve, reject) => {
     const proc = spawnSuave(YT_DLP, args, { detached: true });
     proc.unref?.();
@@ -715,6 +718,7 @@ function ytdlp(args, timeoutMs = 180000) {
     proc.stderr?.on('data', (d) => { if (!settled) stderr += d.toString(); });
     proc.on('error', (err) => { done(reject, new Error(`yt-dlp no se pudo ejecutar: ${err.message}`)); });
     proc.on('close', (code) => {
+      if (!settled && alAcabar) { try { alAcabar(stderr, code); } catch { /* un aviso no tumba la bajada */ } }
       if (code === 0) done(resolve, stdout);
       else {
         const cleanErr = stderr.split('\n').filter(l => l.startsWith('ERROR:')).pop()

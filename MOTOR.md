@@ -1073,8 +1073,24 @@ Cómo se decide:
   falló en el grupo da eso mismo que un código inventado, y uno público, en la
   misma tanda, sale. El porqué no se sabe desde el servidor, y el mensaje dice
   las tres. Con «no he podido traerlo», quien lo pegó
-  lo reintentaba. Sin la sesión de `data/instagram_cookies.txt` no se espera a
-  yt-dlp (eran 19 s para decir lo mismo); con ella, sí.
+  lo reintentaba. Sin sesión de Instagram no se espera a yt-dlp (eran 19 s
+  para decir lo mismo); con ella, sí.
+
+- **Un `/share/X` sin la barra del final** (4 dic) da primero un 302 a
+  `/share/X/` (a la vista previa de Facebook y a la de Telegram) y solo de
+  ahí a la publicación: un salto que sigue en `/share/` se sigue, hasta tres.
+- **Lo restringido por audiencia (+18), solo con sesión** (4 dic).
+  ooinstagram contesta 403 «Instagram restricts this content for the
+  requesting audience», y yt-dlp sin sesión «empty media response» (el
+  `if_not_gated_logged_out` de Instagram sale vacío). Se dice como lo que no
+  se ve sin cuenta. Con `INSTAGRAM_SESSIONID` (la galleta `sessionid`) o
+  `data/instagram_cookies.txt`, yt-dlp va por la ficha de quien tiene sesión
+  (`/api/v1/media/<id>/info/`). Siempre con una copia por llamada
+  (`copiaDeSesionIg`): yt-dlp devuelve el tarro al fichero al acabar, y si
+  Instagram le manda a entrar, antes borra la sesión. Con sesión se le dejan
+  los avisos: una sesión muerta sale como «cookies are no longer valid» o,
+  medido con una inventada, como «Failed to parse JSON»; queda en
+  `data/igSesion.json` y `npm run estado` lo dice.
 
 Lo que contestó cada espejo queda en el motivo que enseña `npm run estado`,
 por etapas: el enlace de compartir que no se pudo seguir, lo que dijo cada

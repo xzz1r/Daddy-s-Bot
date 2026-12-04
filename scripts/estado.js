@@ -448,8 +448,22 @@ if (!bot) {
 {
   let fallos = {};
   let hayApi = () => false;
-  try { ({ ultimosFallos: fallos, hayApi } = require(path.join(RAIZ, 'src/utils/redes'))); fallos = fallos(); }
-  catch { fallos = {}; }
+  let haySesionIg = () => false;
+  let estadoSesionIg = () => null;
+  try {
+    ({ ultimosFallos: fallos, hayApi, haySesionIg = haySesionIg, estadoSesionIg = estadoSesionIg } = require(path.join(RAIZ, 'src/utils/redes')));
+    fallos = fallos();
+  } catch { fallos = {}; }
+  // LA SESIÓN DE INSTAGRAM (4 dic): lo +18 y lo restringido solo sale con ella.
+  // Si la última vez que se usó Instagram no la aceptó, se dice aquí: en el
+  // grupo solo se ve que «no se puede ver sin cuenta».
+  const sesion = haySesionIg() ? estadoSesionIg() : null;
+  if (sesion && sesion.estado !== 'vale') {
+    mal(`la sesión de Instagram no entra (${sesion.estado === 'caducada' ? 'caducada' : 'Instagram no la acepta'}, ${new Date(sesion.ts).toLocaleString('es-ES')}): lo +18 de !ig no sale`,
+      'pon otra en INSTAGRAM_SESSIONID (la galleta sessionid de instagram.com, de una cuenta secundaria mayor de edad) y reinicia el bot');
+  } else if (sesion) {
+    bien(`la sesión de Instagram entró la última vez (${new Date(sesion.ts).toLocaleString('es-ES')})`, true);
+  }
   const COMANDO = { tiktok: '!tt', instagram: '!ig', pinterest: '!pin', x: '!x' };
   const RECIENTE = 7 * 24 * 3600000;
   // NI UN FALLO DE ANTES DE ESTE PROCESO. Paso justo al desplegar el arreglo de
@@ -470,8 +484,14 @@ if (!bot) {
     // LO QUE NO SE VE SIN CUENTA NO ES UN FALLO DEL BOT (3 dic): privada, +18
     // o borrada. No se arregla con una API ni cambiando espejos, y en el grupo
     // ya se dijo así. Clave, para que salga sin -v.
+    // Sin sesión, lo +18 tiene arreglo y se dice cuál (4 dic).
     if (/no se ve sin cuenta/.test(f.motivo || '')) {
-      bien(`${COMANDO[red] || red}: lo último que no salió no se ve sin cuenta: privado, +18 o borrado (${cuando})`, true);
+      if (red === 'instagram' && !haySesionIg()) {
+        aviso(`!ig: lo último que no salió no se ve sin cuenta: privado, +18 o borrado (${cuando})`,
+          'lo +18 sale con una sesión de Instagram: pon INSTAGRAM_SESSIONID en el .env (la galleta sessionid de instagram.com, de una cuenta secundaria mayor de edad) y reinicia el bot. Lo privado o borrado no sale ni así.');
+      } else {
+        bien(`${COMANDO[red] || red}: lo último que no salió no se ve sin cuenta: privado, +18 o borrado (${cuando})`, true);
+      }
       continue;
     }
     if (!hayApi(red)) {

@@ -201,17 +201,82 @@ function sinRastro(enlace) {
 // Desde la IP de un servidor Instagram ya no suelta nada sin sesion: ni reels
 // ni fotos ni la pagina embebida. Comprobado desde un datacenter: «redirected to
 // the login page, you have exceeded the rate-limit for accessing posts
-// anonymously». La via de verdad es INSTAGRAM_API; esto es el respaldo para el
-// dia que la API falle. Si existe data/instagram_cookies.txt (formato Netscape,
-// el que exporta cualquier extension de cookies), yt-dlp entra con ella. Mejor
-// de una cuenta secundaria: es una sesion, y no tiene por que ser la tuya.
-// data/ no va al repositorio, asi que el fichero no sale de la VPS.
+// anonymously». Lo publico sale por los espejos (abajo); lo que Instagram
+// restringe por audiencia (+18) no lo da NADIE sin una cuenta que lo pueda
+// ver (4 dic: ooinstagram, «Instagram restricts this content for the
+// requesting audience»; yt-dlp, «empty media response»).
+//
+// Dos formas, y vale cualquiera: INSTAGRAM_SESSIONID en el .env (la galleta
+// `sessionid` de instagram.com, copiada del navegador con la cuenta abierta) o
+// data/instagram_cookies.txt (formato Netscape, el que exporta cualquier
+// extension de galletas). Mejor de una cuenta secundaria mayor de edad: es una
+// sesion, y no tiene por que ser la tuya. Ni el .env ni data/ van al
+// repositorio. Solo se usa cuando los espejos no lo dan.
 const COOKIES_IG = path.join(__dirname, '../../data/instagram_cookies.txt');
-const haySesionIg = () => { try { require('fs').accessSync(COOKIES_IG); return true; } catch { return false; } };
-function conSesion(args, url) {
-  if (plataformaDe(url) !== 'instagram') return args;
-  if (!haySesionIg()) return args;
-  return ['--cookies', COOKIES_IG, ...args];
+const SESION_IG_ESTADO = path.join(__dirname, '../../data/igSesion.json');
+function sesionIgDelEnv() {
+  let v = String(process.env.INSTAGRAM_SESSIONID || '').trim().replace(/^['"]|['"]$/g, '');
+  // Pegada con el nombre delante («sessionid=…») o con el resto de la línea de
+  // galletas detrás, vale igual.
+  v = v.replace(/^sessionid\s*[=:]\s*/i, '').replace(/;.*$/s, '').trim();
+  return /^[\w%.:-]{10,}$/.test(v) ? v : '';
+}
+const hayFicheroIg = () => { try { require('fs').accessSync(COOKIES_IG); return true; } catch { return false; } };
+const haySesionIg = () => !!sesionIgDelEnv() || hayFicheroIg();
+
+// UNA COPIA POR LLAMADA. yt-dlp devuelve el tarro de galletas al fichero que
+// se le pasa al acabar, y si Instagram le manda a entrar, antes BORRA la sesión
+// del tarro: con el fichero bueno, un mal momento dejaba al bot sin sesión para
+// siempre. Y puede haber dos bajadas a la vez.
+function copiaDeSesionIg() {
+  const destino = path.join(TEMP_DIR, `igs_${Date.now()}_${Math.random().toString(36).slice(2)}.txt`);
+  try {
+    if (hayFicheroIg()) {
+      require('fs').copyFileSync(COOKIES_IG, destino);
+    } else {
+      const valor = sesionIgDelEnv();
+      if (!valor) return null;
+      const caduca = Math.floor(Date.now() / 1000) + 365 * 86400;
+      require('fs').writeFileSync(destino,
+        `# Netscape HTTP Cookie File\n.instagram.com\tTRUE\t/\tTRUE\t${caduca}\tsessionid\t${valor}\n`, { mode: 0o600 });
+    }
+    try { require('fs').chmodSync(destino, 0o600); } catch { /* sin permisos que cambiar */ }
+    return destino;
+  } catch (e) {
+    logger.warn(`redes: no pude preparar la sesión de Instagram (${String(e.code || e.message).slice(0, 40)})`);
+    return null;
+  }
+}
+
+// CÓMO ACABÓ LA ÚLTIMA VEZ QUE SE USÓ, para `npm run estado`. Una sesión
+// muerta no siempre se anuncia: si Instagram manda a entrar, yt-dlp avisa
+// («cookies are no longer valid») y sigue sin ella; si contesta con la página
+// de entrar en vez de la ficha, falla con «Failed to parse JSON» (medido con
+// una sesión inventada). Sin esto, lo +18 volvía a fallar sin saber por qué.
+function apuntarSesionIg(stderr, codigo) {
+  const dicho = String(stderr || '');
+  let estado = null;
+  if (/cookies are no longer valid/i.test(dicho)) estado = 'caducada';
+  else if (codigo !== 0 && /Failed to parse JSON|login required|checkpoint|challenge_required/i.test(dicho)) estado = 'no entra';
+  else if (codigo === 0) estado = 'vale';
+  if (!estado) return;
+  try { require('fs').writeFileSync(SESION_IG_ESTADO, JSON.stringify({ estado, ts: Date.now() })); } catch { /* un cuaderno no tumba nada */ }
+}
+function estadoSesionIg() {
+  try { return JSON.parse(require('fs').readFileSync(SESION_IG_ESTADO, 'utf8')); } catch { return null; }
+}
+
+// yt-dlp, con la sesión si es Instagram y la hay. Con sesión se dejan sus
+// avisos: el de la sesión muerta es uno de ellos.
+async function ytdlpCon(args, url, ms) {
+  if (plataformaDe(url) !== 'instagram' || !haySesionIg()) return ytdlp(args, ms);
+  const copia = copiaDeSesionIg();
+  if (!copia) return ytdlp(args, ms);
+  try {
+    return await ytdlp(['--cookies', copia, ...args.filter((a) => a !== '--no-warnings')], ms, { alAcabar: apuntarSesionIg });
+  } finally {
+    await fs.remove(copia).catch(() => {});
+  }
 }
 
 // ─── INSTAGRAM SIN API NI SESIÓN: LOS ESPEJOS ───────────────────────────────
@@ -312,22 +377,41 @@ function publicacionDeDireccion(direccion, base) {
   const tipo = /^reel/i.test(m[1]) ? 'reel' : m[1].toLowerCase();
   return `https://www.instagram.com/${tipo}/${m[2]}/`;
 }
+// UN SALTO QUE SIGUE EN /share/ SE SIGUE (4 dic: «sigue habiendo errores en
+// ese comando»). A `instagram.com/share/BAB24nzA1E`, sin la barra del final,
+// la vista previa de Facebook y la de Telegram reciben primero un 302 a la
+// misma dirección con la barra, y solo de ahí a la publicación. Se tomaba por
+// un «no» y se pasaba a la siguiente.
+const SALTOS_COMPARTIR = 3;
+function otroCompartir(direccion, base) {
+  try {
+    const u = new URL(String(direccion || ''), base);
+    return /(?:^|\.)instagram\.com$/i.test(u.hostname) && /^\/share\//i.test(u.pathname) && u.href !== base ? u.href : null;
+  } catch { return null; }
+}
 async function enlaceDeCompartido(url) {
   const motivos = [];
   for (const ua of UA_VISTA_PREVIA) {
+    let dir = url;
     try {
-      const r = await axios.get(url, {
-        timeout: 10000, maxRedirects: 0, responseType: 'text',
-        headers: { 'User-Agent': ua }, validateStatus: () => true,
-      });
-      const salto = publicacionDeDireccion(r?.headers?.location, url);
-      if (salto) return { enlace: salto };
-      // Si contesta con la página en vez del salto, la publicación va en su
-      // og:url o en su canónica, no en cualquier enlace de la página.
-      const m = /(?:og:url|canonical)"[^>]*?content="([^"]+)"|rel="canonical"[^>]*?href="([^"]+)"/i.exec(String(r?.data || ''));
-      const dePagina = m && publicacionDeDireccion(m[1] || m[2], url);
-      if (dePagina) return { enlace: dePagina };
-      motivos.push(/\/accounts\/login/i.test(String(r?.headers?.location || '')) ? 'pide sesión' : `contesta ${r?.status}`);
+      for (let salto = 0; salto <= SALTOS_COMPARTIR; salto++) {
+        const r = await axios.get(dir, {
+          timeout: 10000, maxRedirects: 0, responseType: 'text',
+          headers: { 'User-Agent': ua }, validateStatus: () => true,
+        });
+        const donde = String(r?.headers?.location || '');
+        const pub = publicacionDeDireccion(donde, dir);
+        if (pub) return { enlace: pub };
+        const siguiente = salto < SALTOS_COMPARTIR && otroCompartir(donde, dir);
+        if (siguiente) { dir = siguiente; continue; }
+        // Si contesta con la página en vez del salto, la publicación va en su
+        // og:url o en su canónica, no en cualquier enlace de la página.
+        const m = /(?:og:url|canonical)"[^>]*?content="([^"]+)"|rel="canonical"[^>]*?href="([^"]+)"/i.exec(String(r?.data || ''));
+        const dePagina = m && publicacionDeDireccion(m[1] || m[2], dir);
+        if (dePagina) return { enlace: dePagina };
+        motivos.push(/\/accounts\/login/i.test(donde) ? 'pide sesión' : `contesta ${r?.status}`);
+        break;
+      }
     } catch (e) {
       motivos.push(String(e.message || e).slice(0, 40));
     }
@@ -435,8 +519,14 @@ async function pedirAlEspejo(enlace, n = 1) {
     // fila diez minutos, y las fotos y los carruseles de esos diez minutos
     // quedaban para los InstaFix. Lo que dice se lee: «could not supply this
     // public link» es que de ahí no sale.
-    const dice = resp.status === 429 ? await leerPoco(resp.data) : (resp.data?.destroy?.(), '');
-    return { fin: true, estado: resp.status, ...(/could not supply this public link|only public posts/i.test(dice) ? { noPublica: true } : {}) };
+    //
+    // Y SU 403 TAMBIÉN (4 dic): «Instagram restricts this content for the
+    // requesting audience» es una publicación restringida por audiencia (+18):
+    // sin una cuenta que la pueda ver no la da nadie. Se lee la frase, no el
+    // número.
+    const dice = resp.status === 429 || resp.status === 403 ? await leerPoco(resp.data) : (resp.data?.destroy?.(), '');
+    const noLaDa = /could not supply this public link|only public posts|restricts (?:access to )?this content|requesting audience/i.test(dice);
+    return { fin: true, estado: resp.status, ...(noLaDa ? { noPublica: true } : {}) };
   }
   // EL PESO VIENE DICHO EN LA CABECERA. Un reel de 115 MB se corta aquí, sin
   // bajarse 40 para tirarlos: no cabe ni ajustándolo.
@@ -567,7 +657,7 @@ async function porEspejoIg(url) {
       if (videos) { await borrarMedios(dudosas); return { medios }; }
       if (!medios.length) {
         if (espejo.fiel && medios.noPublica) ooNoLaDa = true;
-        motivos.push(`${host}: ${medios.noPublica ? 'dice que no es pública' : medios.estado ? `contesta ${medios.estado}` : 'no da nada'}`);
+        motivos.push(`${host}: ${medios.noPublica ? `dice que no es pública (${medios.estado})` : medios.estado ? `contesta ${medios.estado}` : 'no da nada'}`);
         continue;
       }
       if (!espejo.fiel) instafixOido = true;
@@ -3092,7 +3182,7 @@ async function porX(url) {
 async function porFotosSueltas(url) {
   let crudo = null;
   try {
-    crudo = await ytdlp(conSesion(['-J', '--no-warnings', '--ignore-no-formats-error', url], url), 60000);
+    crudo = await ytdlpCon(['-J', '--no-warnings', '--ignore-no-formats-error', url], url, 60000);
   } catch (e) {
     logger.info(`redes: yt-dlp no supo describir el enlace (${e.message.slice(0, 80)})`);
     return null;
@@ -3132,7 +3222,7 @@ async function porFotosSueltas(url) {
 async function porYtDlpFotos(url, cancion = null, yaNoHaceFaltaLaRed = null) {
   let crudo = null;
   try {
-    crudo = await ytdlp(conSesion(['-J', '--no-warnings', '--ignore-no-formats-error', url], url), 60000);
+    crudo = await ytdlpCon(['-J', '--no-warnings', '--ignore-no-formats-error', url], url, 60000);
   } catch (e) {
     logger.info(`redes: yt-dlp no supo describir el enlace (${e.message.slice(0, 80)})`);
     return null;
@@ -3190,7 +3280,7 @@ async function porYtDlp(url, plataforma, soltarHueco = null) {
   let ultimo = null;
   for (const espera of REINTENTOS) {
     if (espera) await new Promise((r) => setTimeout(r, espera));
-    try { await ytdlp(conSesion(args, url), TIEMPO_MAXIMO); ultimo = null; break; } catch (e) {
+    try { await ytdlpCon(args, url, TIEMPO_MAXIMO); ultimo = null; break; } catch (e) {
       ultimo = e;
       const estrangulado = /empty media response|rate.?limit|429|too many|temporarily/i.test(e.message || '');
       if (!estrangulado) break;
@@ -3529,5 +3619,5 @@ module.exports = {
   _TOPE_WHATSAPP: TOPE_WHATSAPP,
   _TOPE_BAJADA: TOPE_BAJADA,
   esPerfil, traer, buscar, _aTandasDe: aTandasDe, _fotoEnteraPorBordes: fotoEnteraPorBordes, _tokenDeX: tokenDeX, buscarVarios, datosDeGif, prepararGif, _porFotosSueltas: porFotosSueltas, esAnimado, _porX: porX, _textoDeTuit: textoDeTuit, _textoCompletoDeTuit: textoCompletoDeTuit, _mejorVariante: mejorVariante, _variantesMp4: variantesMp4, _varianteQueCabe: varianteQueCabe, _pinesDe: pinesDe, _pinesDeResultados: pinesDeResultados, _huellaDe: huellaDe, _PIN: PIN, _olvidarGalletas: () => { galletasGuardadas = null; }, _ordenarPines: ordenarPines, _siguientePin: siguientePin, _puntuar: puntuar, _textoDePin: textoDePin, _olvidarVistos: () => { vistosPorClave.clear(); }, _marcarVisto: marcarVisto, enlaceDe, plataformaDe, hayApi, hayComoTraer, ultimosFallos, PLATAFORMAS, _porYtDlp: porYtDlp, _porApi: porApi, _porPinterest: porPinterest, _conAudioNivelado: conAudioNivelado, _medirAudio: medirAudio, _analizarMedio: analizarMedio, _API_DE: API_DE,
-  _porEspejoIg: porEspejoIg, _codigoIg: codigoIg, _codigoDeCompartido: codigoDeCompartido, _olvidarEspejosCaidos: () => { espejoCaidoHasta.clear(); }, ESPEJOS_IG, TOPE_CARRUSEL_IG,
+  _porEspejoIg: porEspejoIg, _codigoIg: codigoIg, _codigoDeCompartido: codigoDeCompartido, haySesionIg, estadoSesionIg, _sesionIgDelEnv: sesionIgDelEnv, _olvidarEspejosCaidos: () => { espejoCaidoHasta.clear(); }, ESPEJOS_IG, TOPE_CARRUSEL_IG,
   _montarPase: montarPase, _comoEnlaces: comoEnlaces, _porYtDlpFotos: porYtDlpFotos, _fotosDeFicha: fotosDeFicha, _esSinVideo: esSinVideo, _extensionDe: extensionDe, _imagenesDe: imagenesDe, _musicaDe: musicaDe, _medirFichero: medirFichero };

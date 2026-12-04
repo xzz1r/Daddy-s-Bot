@@ -23048,10 +23048,10 @@ const B={video:fs.readFileSync(clip),f:fotos.map((f)=>fs.readFileSync(f)),
   pagina:Buffer.from('<html><body>Este espejo no está disponible</body></html>'.repeat(60))};
 const rutaDl=require.resolve(path.join(ROOT,'src/utils/downloader'));
 const dlReal=require(rutaDl);
-let ytdlpLlamado=0; const ytdlpEnlaces=[];
+let ytdlpLlamado=0; const ytdlpEnlaces=[]; let alYtdlp=null;
 require.cache[rutaDl].exports=Object.assign({},dlReal,{
   acquireDownloadSlot:async()=>{}, releaseDownloadSlot:()=>{}, hayYtDlp:()=>false,
-  ytdlp:async(args)=>{ytdlpLlamado++;ytdlpEnlaces.push((args||[]).filter((a)=>/^https?:/.test(String(a))).pop());throw new Error('Unable to download webpage: HTTP Error 403: Forbidden');},
+  ytdlp:async(args,ms,opc)=>{ytdlpLlamado++;ytdlpEnlaces.push((args||[]).filter((a)=>/^https?:/.test(String(a))).pop());if(alYtdlp) alYtdlp(args||[],opc||{});throw new Error('Unable to download webpage: HTTP Error 403: Forbidden');},
   downloadUrlToFile:async()=>{throw new Error('los espejos no bajan por aquí');},
 });
 // La red fingida. \`red\` dice qué contesta cada dirección; lo que no está, no
@@ -23170,6 +23170,50 @@ const intento=async(url)=>{
   red={'https://ooinstagram.com/media/p/Hh1/*':NOPUB,'https://hhinstagram.com/proxy/video/Hh1':V};
   r.k=await intento('https://www.instagram.com/reel/Hh1/');
   redes._olvidarEspejosCaidos();
+  // G5. Un /share/ sin la barra del final (4 dic): la vista previa recibe
+  // primero un 302 a la misma dirección con la barra, y de ahí a la
+  // publicación. Se sigue, sin pasar a otra vista previa.
+  const uas5=[];
+  red={'https://www.instagram.com/share/BAhop':(o)=>{uas5.push(String(((o||{}).headers||{})['User-Agent']||''));return {status:302,headers:{location:'https://www.instagram.com/share/BAhop/'},data:''};},
+    'https://www.instagram.com/share/BAhop/':(o)=>{uas5.push(String(((o||{}).headers||{})['User-Agent']||''));return {status:302,headers:{location:'https://www.instagram.com/p/Hop1/?dmpr=x'},data:''};}};
+  r.g5=await redes._codigoDeCompartido('https://www.instagram.com/share/BAhop');
+  r.g5uas=uas5.slice();
+  // I2. Restringida por audiencia (+18): oo contesta 403 con su frase y hh
+  // 404. Se dice como lo que no se ve sin cuenta, sin esperar a yt-dlp.
+  const RESTR=[403,'text/plain; charset=utf-8',Buffer.from('Instagram restricts this content for the requesting audience. Use a public unrestricted Instagram link.')];
+  const restringida=(c)=>({['https://ooinstagram.com/media/p/'+c+'/*']:RESTR,['https://hhinstagram.com/proxy/video/'+c]:[404,'application/json',Buffer.from('{}')],
+    ['https://nninstagram.com/video/'+c]:[200,'text/html',Buffer.from('x')],'https://eeinstagram.com/*':[500,'text/plain',Buffer.from('x')],
+    'https://toinstagram.com/*':[500,'text/plain',Buffer.from('x')],'https://kkinstagram.com/*':[200,'text/html',Buffer.from('x')]});
+  red=restringida('Rs1');
+  r.i2=await intento('https://www.instagram.com/p/Rs1/');
+  // S1. Con la sesión en el .env, a yt-dlp le llega en una copia que se borra
+  // al acabar, con sus avisos (sin --no-warnings). Lo que yt-dlp escriba en
+  // la copia no toca nada.
+  process.env.INSTAGRAM_SESSIONID='sessionid=1234567890%3AabcDEF%3A12%3AxyZ; csrftoken=q';
+  const vistos=[];
+  alYtdlp=(args,opc)=>{const i=args.indexOf('--cookies');const f=i>=0?args[i+1]:null;
+    vistos.push({f,dentro:f&&fs.existsSync(f)?fs.readFileSync(f,'utf8'):null,avisos:!args.includes('--no-warnings'),alAcabar:typeof opc.alAcabar==='function'});
+    if(f) fs.writeFileSync(f,'# tarro devuelto sin la sesion');
+    if(typeof opc.alAcabar==='function') opc.alAcabar('WARNING: [Instagram] The provided Instagram account cookies are no longer valid',1);};
+  red=restringida('Rs2');
+  r.s1=await intento('https://www.instagram.com/p/Rs2/');
+  r.s1vistos=vistos.map((v)=>({...v,sigue:!!(v.f&&fs.existsSync(v.f))}));
+  r.s1sesion=redes.estadoSesionIg();
+  r.s1hay=redes.haySesionIg();
+  delete process.env.INSTAGRAM_SESSIONID;
+  // S2. Con data/instagram_cookies.txt: a yt-dlp va una copia, y el fichero
+  // bueno sigue igual aunque yt-dlp devuelva el tarro sin la sesión.
+  const tarro=path.join(ROOT,'data','instagram_cookies.txt');
+  const original='# Netscape HTTP Cookie File\\n.instagram.com\\tTRUE\\t/\\tTRUE\\t1999999999\\tsessionid\\tFICHERO123%3Aabc\\n';
+  fs.writeFileSync(tarro,original);
+  vistos.splice(0);
+  red=restringida('Rs3');
+  r.s2=await intento('https://www.instagram.com/p/Rs3/');
+  r.s2vistos=vistos.map((v)=>({f:v.f,igual:v.dentro===original,esElBueno:v.f===tarro}));
+  r.s2intacto=fs.readFileSync(tarro,'utf8')===original;
+  fs.rmSync(tarro,{force:true});
+  alYtdlp=null;
+  redes._olvidarEspejosCaidos();
   console.log(JSON.stringify(r));
   try{fs.rmSync(ROOT,{recursive:true,force:true});}catch{}
   process.exit(0);
@@ -23241,6 +23285,21 @@ const intento=async(url)=>{
           `el 429 de ooinstagram por una publicación lo manda al final de la fila: ${JSON.stringify(r.j.pedidos)}`);
         exige(r.k.medios && r.k.medios[0].tipo === 'video',
           `con oo diciendo que no es pública y hh dando el vídeo, el vídeo no sale: ${JSON.stringify(r.k)}`);
+        // G5, I2, S1, S2
+        exige(r.g5 === 'Hop1' && r.g5uas.length === 2 && r.g5uas.every((u) => /facebookexternalhit/.test(u)),
+          `un /share/ sin la barra del final no se sigue hasta su publicación (el 302 a la misma dirección con la barra se toma por un no): ${JSON.stringify([r.g5, r.g5uas])}`);
+        exige(r.i2.error === 'esa publicación no se puede ver sin cuenta (privada, +18 o ya no está)' && r.i2.yt === 0,
+          `una publicación restringida por audiencia (403 de oo) no se dice como lo que no se ve sin cuenta, o se espera a yt-dlp sin sesión: ${JSON.stringify(r.i2)}`);
+        exige(r.s1hay === true && r.s1.yt === 1 && r.s1vistos.length === 1 && r.s1vistos[0].f && /sessionid\t1234567890%3AabcDEF%3A12%3AxyZ\n/.test(r.s1vistos[0].dentro || ''),
+          `con INSTAGRAM_SESSIONID, a yt-dlp no le llega la sesión (limpia de «sessionid=» y de lo que va detrás): ${JSON.stringify(r.s1vistos)}`);
+        exige(r.s1vistos.length === 1 && !r.s1vistos[0].sigue && r.s1vistos[0].avisos && r.s1vistos[0].alAcabar,
+          `la copia de la sesión se queda en disco, o yt-dlp va sin sus avisos (el de la sesión muerta es uno): ${JSON.stringify(r.s1vistos)}`);
+        exige(r.s1sesion && r.s1sesion.estado === 'caducada',
+          `una sesión que Instagram ya no acepta no queda apuntada para npm run estado: ${JSON.stringify(r.s1sesion)}`);
+        exige(r.s1.error === 'esa publicación no se puede ver sin cuenta (privada, +18 o ya no está)',
+          `con sesión y sin poder sacarla, el grupo no recibe el mismo aviso: ${JSON.stringify(r.s1.error)}`);
+        exige(r.s2vistos.length === 1 && r.s2vistos[0].igual && !r.s2vistos[0].esElBueno && r.s2intacto,
+          `con data/instagram_cookies.txt, a yt-dlp va el fichero bueno (y lo devuelve sin la sesión) en vez de una copia: ${JSON.stringify([r.s2vistos, r.s2intacto])}`);
       }
     } catch (e) {
       exige(false, `no pude probar los espejos de Instagram: ${String(e.message).split('\n')[0]}`);
