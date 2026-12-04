@@ -457,7 +457,12 @@ if (!bot) {
   // LA SESIÓN DE INSTAGRAM (4 dic): lo +18 y lo restringido solo sale con ella.
   // Si la última vez que se usó Instagram no la aceptó, se dice aquí: en el
   // grupo solo se ve que «no se puede ver sin cuenta».
-  const sesion = haySesionIg() ? estadoSesionIg() : null;
+  let sesion = haySesionIg() ? estadoSesionIg() : null;
+  // LO DE ANTES DEL ARRANQUE NO VALE: con una galleta nueva y el bot
+  // reiniciado, el rojo de la vieja se quedaba hasta el siguiente !ig +18.
+  const arranqueBot = bot?.pm2_env?.pm_uptime || 0;
+  if (sesion && arranqueBot && sesion.ts < arranqueBot) sesion = null;
+  if (haySesionIg() && !sesion) bien('sesión de Instagram puesta (sin usar todavía desde que arrancó el bot)', true);
   if (sesion && sesion.estado !== 'vale') {
     mal(`la sesión de Instagram no entra (${sesion.estado === 'caducada' ? 'caducada' : 'Instagram no la acepta'}, ${new Date(sesion.ts).toLocaleString('es-ES')}): lo +18 de !ig no sale`,
       'pon otra en INSTAGRAM_SESSIONID (la galleta sessionid de instagram.com, de una cuenta secundaria mayor de edad) y reinicia el bot');
