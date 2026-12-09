@@ -1084,8 +1084,17 @@ Cómo se decide:
   o las de instagram.com del fichero Netscape) con `curl`, la vista previa de
   Facebook y un navegador, sin seguir el salto. El bloqueo se recuerda 30 min
   (`BLOQUEO_ANONIMO_MS`) y mientras tanto, con sesión, los anónimos no se
-  prueban. Sin sesión no hay otra vía: pasar el enlace por servicios de
-  terceros para saltarse el bloqueo no se hace.
+  prueban. Pasar el enlace por servicios de terceros para saltarse el
+  bloqueo no se hace.
+- **La vista previa del mensaje** (9 dic). Antes de preguntarle a Instagram,
+  `traer` mira `vistaPrevia` (`vistasPrevias` en `commands/redes.js`: el
+  `canonicalUrl` del mensaje, de uno temporal y del citado). Es lo que abrió
+  el móvil de quien lo pegó, y si es una publicación y su texto lleva el id del
+  `/share/`, se usa: cero peticiones desde la VPS. Sin ella, el fallo lo dice
+  en `npm run estado` («el mensaje no traía vista previa»). Medido el mismo
+  día: kkinstagram contesta a `/share/<id>` con un 302 a la misma foto (la
+  publicación 52) para cualquier enlace, también privado, y los otros espejos
+  dan 404; no se usan para esto.
 - **Un `/share/X` sin la barra del final** (4 dic) da primero un 302 a
   `/share/X/` (a la vista previa de Facebook y a la de Telegram) y solo de
   ahí a la publicación: un salto que sigue en `/share/` se sigue, hasta tres.

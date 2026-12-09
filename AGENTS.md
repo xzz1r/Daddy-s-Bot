@@ -171,6 +171,17 @@ cabecera entera, el JSON de Cookie-Editor y los dos puntos sin codificar. Si
 aun así no se entiende, `npm run estado` dice cómo es (largo y qué lleva) sin
 enseñarlo, y avisa si hay más de una línea. Capa 135.
 
+**Y el `/share/`, por la vista previa del mensaje** (dueño, 9 dic: «mira
+soluciones a ese error; si sirve otra página, aplícalo»). El móvil de quien
+pega el enlace lo abre para hacer la vista previa, y WhatsApp manda en
+`canonicalUrl` a dónde llevaba: si es una publicación de ESE enlace (su texto
+lleva el id), se usa sin preguntarle nada a Instagram desde la VPS. Vale
+también con el enlace en un mensaje citado. Si el mensaje no trae vista
+previa, `npm run estado` lo dice en el fallo. **kkinstagram no vale**: a
+`/share/<id>` contesta con la misma foto (la publicación 52, unos tomates)
+para cualquier enlace, también uno privado, y ningún otro espejo entiende
+`/share/`. Capa 135.
+
 ## La economía de otro bot, contestada
 
 Lo pidió el dueño (9 dic): «haz como hace Rockstar Games o hacía en sus días,

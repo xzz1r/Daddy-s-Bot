@@ -580,6 +580,40 @@ const codigoDeCompartido = async (url) => codigoIg((await enlaceDeCompartido(url
 
 // Lo que se dice en el grupo de lo que ningún espejo ve. «ya no está» es lo
 // que el comando reconoce para decirlo tal cual.
+// ─── EL /share/ SIN PREGUNTAR A INSTAGRAM (dueño, 9 dic) ─────────────────
+//
+// «Mira soluciones a ese error. Si sirve utilizar otra página, aplícalo.» Con
+// la VPS bloqueada, Instagram no le dice a nadie sin sesión a dónde lleva un
+// /share/ (`is_from_rle`). El móvil de quien pega el enlace sí lo abre para
+// hacer la vista previa, y WhatsApp manda en `canonicalUrl` el og:url de lo
+// que abrió: si es una publicación, ya está, sin una sola petición desde la
+// VPS. Tiene que ser la vista previa de ESTE enlace (su texto lleva el id).
+//
+// NO VALE KKINSTAGRAM (medido el 9 dic): contesta a `/share/<id>` con un 302 a
+// una foto, pero es SIEMPRE la misma (la publicación 52 de Instagram, unos
+// tomates), también con un /share/ privado. Ningún otro espejo entiende /share/.
+const ID_COMPARTIR = /\/share\/(?:(?:reels?|p|tv)\/)?([\w-]+)/i;
+function publicacionDePrevia(url, previas) {
+  const m = ID_COMPARTIR.exec(String(url));
+  if (!m || !Array.isArray(previas)) return null;
+  for (const p of previas) {
+    if (!p || !String(p.texto || '').includes(m[1])) continue;
+    const pub = publicacionDeDireccion(p.canonica, 'https://www.instagram.com/');
+    if (pub) return pub;
+  }
+  return null;
+}
+// Lo que trajo la vista previa, para `npm run estado`: con eso se sabe si el
+// móvil de quien lo pegó la hizo y qué puso, sin enseñar a nadie.
+function resumenPrevia(url, previas) {
+  const m = ID_COMPARTIR.exec(String(url));
+  const suyas = (Array.isArray(previas) ? previas : []).filter((p) => p && m && String(p.texto || '').includes(m[1]));
+  if (!suyas.length) return 'el mensaje no traía vista previa';
+  let donde = '';
+  try { const u = new URL(String(suyas[0].canonica)); donde = `${u.hostname}${u.pathname.replace(/^(\/[^/]+\/[^/]{0,4}).*/, '$1…')}`; } catch { donde = 'sin dirección'; }
+  return `la vista previa apuntaba a ${donde}`;
+}
+
 const NO_PUBLICA = 'esa publicación no se puede ver sin cuenta (privada, +18 o ya no está)';
 // Y lo que se dice cuando Instagram no deja seguir un enlace de compartir.
 const SIN_COMPARTIR = 'Instagram no me deja abrir enlaces de compartir ahora mismo';
@@ -3492,7 +3526,7 @@ async function porYtDlp(url, plataforma, soltarHueco = null) {
 // dejen la máquina sin ancho de banda ni RAM.
 // `avisar(texto, segundos)` es para quien espera: se llama cuando empieza algo
 // que va para rato (recodificar), con lo que se calcula que tardara.
-async function traer(url, plataforma, { avisar = null } = {}) {
+async function traer(url, plataforma, { avisar = null, vistaPrevia = null } = {}) {
   await acquireDownloadSlot();
 
   // ─── EL HUECO ES PARA LA RED, NO PARA EL FFMPEG ────────────────────────
@@ -3528,10 +3562,12 @@ async function traer(url, plataforma, { avisar = null } = {}) {
     // trataba como una página cualquiera: «[generic] … HTTP Error 429».
     let compartido = null;
     if (plataforma === 'instagram' && /\/share\//i.test(String(url))) {
-      const seguido = await enlaceDeCompartido(url);
+      const dePrevia = publicacionDePrevia(url, vistaPrevia);
+      const seguido = dePrevia ? { enlace: dePrevia } : await enlaceDeCompartido(url);
+      if (dePrevia) logger.info('redes: el /share/ sale de la vista previa del mensaje');
       if (seguido.enlace) url = seguido.enlace;
       else {
-        compartido = `no pude seguir el enlace de compartir (${seguido.motivo || 'no salta'})`;
+        compartido = `no pude seguir el enlace de compartir (${seguido.motivo || 'no salta'}; ${resumenPrevia(url, vistaPrevia)})`;
         logger.warn(`redes: ${compartido}`);
         // Sin el código ningún espejo puede, y yt-dlp solo alargaría el
         // bloqueo: se dice en el grupo y no se insiste.
@@ -3772,7 +3808,7 @@ async function traer(url, plataforma, { avisar = null } = {}) {
     return { fichero, tipo, ext, bytes: size };
   } catch (e) {
     if (fichero) await fs.remove(fichero).catch(() => {});
-    apuntarFallo(plataforma, e.message);
+    apuntarFallo(plataforma, e.detalle ? `${e.message} (${e.detalle})` : e.message);
     throw e;
   } finally {
     // Red de seguridad: si se sale por error antes de llegar a donde se suelta,
@@ -3794,5 +3830,5 @@ module.exports = {
   _TOPE_WHATSAPP: TOPE_WHATSAPP,
   _TOPE_BAJADA: TOPE_BAJADA,
   esPerfil, traer, buscar, _aTandasDe: aTandasDe, _fotoEnteraPorBordes: fotoEnteraPorBordes, _tokenDeX: tokenDeX, buscarVarios, datosDeGif, prepararGif, _porFotosSueltas: porFotosSueltas, esAnimado, _porX: porX, _textoDeTuit: textoDeTuit, _textoCompletoDeTuit: textoCompletoDeTuit, _mejorVariante: mejorVariante, _variantesMp4: variantesMp4, _varianteQueCabe: varianteQueCabe, _pinesDe: pinesDe, _pinesDeResultados: pinesDeResultados, _huellaDe: huellaDe, _PIN: PIN, _olvidarGalletas: () => { galletasGuardadas = null; }, _ordenarPines: ordenarPines, _siguientePin: siguientePin, _puntuar: puntuar, _textoDePin: textoDePin, _olvidarVistos: () => { vistosPorClave.clear(); }, _marcarVisto: marcarVisto, enlaceDe, plataformaDe, hayApi, hayComoTraer, ultimosFallos, PLATAFORMAS, _porYtDlp: porYtDlp, _porApi: porApi, _porPinterest: porPinterest, _conAudioNivelado: conAudioNivelado, _medirAudio: medirAudio, _analizarMedio: analizarMedio, _API_DE: API_DE,
-  _porEspejoIg: porEspejoIg, _codigoIg: codigoIg, _codigoDeCompartido: codigoDeCompartido, haySesionIg, estadoSesionIg, formaSesionIg, estadoBloqueoIg, _sesionIgDelEnv: sesionIgDelEnv, _olvidarBloqueoIg: () => { anonimoBloqueadoHasta = 0; ultimaSondaIg = 0; bloqueoLeido = true; try { require('fs').rmSync(BLOQUEO_IG, { force: true }); } catch {} }, _tocaSondaIg: () => { ultimaSondaIg = 0; }, _olvidarEspejosCaidos: () => { espejoCaidoHasta.clear(); }, ESPEJOS_IG, TOPE_CARRUSEL_IG,
+  _porEspejoIg: porEspejoIg, _codigoIg: codigoIg, _codigoDeCompartido: codigoDeCompartido, _publicacionDePrevia: publicacionDePrevia, haySesionIg, estadoSesionIg, formaSesionIg, estadoBloqueoIg, _sesionIgDelEnv: sesionIgDelEnv, _olvidarBloqueoIg: () => { anonimoBloqueadoHasta = 0; ultimaSondaIg = 0; bloqueoLeido = true; try { require('fs').rmSync(BLOQUEO_IG, { force: true }); } catch {} }, _tocaSondaIg: () => { ultimaSondaIg = 0; }, _olvidarEspejosCaidos: () => { espejoCaidoHasta.clear(); }, ESPEJOS_IG, TOPE_CARRUSEL_IG,
   _montarPase: montarPase, _comoEnlaces: comoEnlaces, _porYtDlpFotos: porYtDlpFotos, _fotosDeFicha: fotosDeFicha, _esSinVideo: esSinVideo, _extensionDe: extensionDe, _imagenesDe: imagenesDe, _musicaDe: musicaDe, _medirFichero: medirFichero };

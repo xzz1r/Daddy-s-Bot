@@ -23071,9 +23071,9 @@ axios.get=async(url,opc={})=>{
 const V=[200,'video/mp4',B.video], F=(i)=>[200,'image/jpeg',B.f[i]], NO=[400,'text/plain',Buffer.from('no')];
 const oo=(c,i)=>'https://ooinstagram.com/media/p/'+c+'/?index='+i;
 const redes=require(path.join(ROOT,'src/utils/redes'));
-const intento=async(url)=>{
+const intento=async(url,opc={})=>{
   pedidos.splice(0); ytdlpLlamado=0;
-  try{const t=await redes.traer(url,'instagram');
+  try{const t=await redes.traer(url,'instagram',opc);
     const lote=t.medios||[t];
     const out={lista:!!t.medios,medios:lote.map((m)=>({tipo:m.tipo,bytes:m.bytes,ok:fs.existsSync(m.fichero)}))};
     for(const m of lote) fs.rmSync(m.fichero,{force:true});
@@ -23230,6 +23230,16 @@ const intento=async(url)=>{
   // G6b. Ya bloqueado y sin sesión: ni una petición más a Instagram.
   r.g6b=await intento('https://www.instagram.com/share/BAvps1/');
   r.g6bvistos=vistos6.splice(0);
+  // P. La vista previa del mensaje (dueño, 9 dic: «mira soluciones»): el móvil
+  // de quien lo pegó abrió el /share/ y WhatsApp trae su canonicalUrl. Con la
+  // VPS bloqueada, sale sin una sola petición a Instagram. La de OTRO enlace
+  // no vale.
+  red={'https://www.instagram.com/share/BAvps1/':vps(()=>false,'x'),[oo('Pv7',0)]:V,[oo('Pv7',1)]:NO};
+  r.p1=await intento('https://www.instagram.com/share/BAvps1/',{vistaPrevia:[{canonica:'https://www.instagram.com/alguien/reel/Pv7/',texto:'!ig https://www.instagram.com/share/BAvps1/'}]});
+  r.p1vistos=vistos6.splice(0);
+  r.p2=await intento('https://www.instagram.com/share/BAvps1/',{vistaPrevia:[{canonica:'https://www.instagram.com/reel/Pv7/',texto:'https://www.instagram.com/share/OTRO99/'}]});
+  r.p2vistos=vistos6.splice(0);
+  r.p3=redes.ultimosFallos().instagram;
   process.env.INSTAGRAM_SESSIONID='sessionid=1234567890%3AvpsVPS%3A9';
   red={'https://www.instagram.com/share/BAvps1/':vps((c)=>/sessionid=1234567890%3AvpsVPS%3A9/.test(c),'Vp5'),[oo('Vp5',0)]:V,[oo('Vp5',1)]:NO};
   r.g7=await intento('https://www.instagram.com/share/BAvps1/');
@@ -23354,6 +23364,24 @@ const intento=async(url)=>{
           `con la VPS bloqueada y sin sesión, no se dice así, se lanza yt-dlp o se manda una galleta que no hay: ${JSON.stringify([r.g6.error, r.g6.yt, r.g6vistos])}`);
         exige(r.g6b.error === 'Instagram no me deja abrir enlaces de compartir ahora mismo' && r.g6bvistos.length === 0 && r.g6b.yt === 0,
           `con Instagram ya bloqueando, el bot le sigue preguntando sin sesión y alarga su propio bloqueo: ${JSON.stringify([r.g6bvistos, r.g6b.yt])}`);
+        {
+          const vp = require(path.join(R, 'src/commands/redes'))._vistasPrevias;
+          const ext = (canonicalUrl, text, contextInfo) => ({ extendedTextMessage: { text, matchedText: text.split(' ').pop(), canonicalUrl, ...(contextInfo ? { contextInfo } : {}) } });
+          const propia = vp({ message: ext('https://www.instagram.com/reel/A1/', '!ig https://www.instagram.com/share/S1') });
+          const temporal = vp({ message: { ephemeralMessage: { message: ext('https://www.instagram.com/p/B2/', '!ig https://www.instagram.com/share/S2') } } });
+          const citada = vp({ message: ext(undefined, '!ig', { quotedMessage: ext('https://www.instagram.com/reel/C3/', 'mira https://www.instagram.com/share/S3') }) });
+          exige(propia.length === 1 && propia[0].canonica.includes('/reel/A1/') && /share\/S1/.test(propia[0].texto)
+            && temporal.length === 1 && temporal[0].canonica.includes('/p/B2/')
+            && citada.length === 1 && citada[0].canonica.includes('/reel/C3/') && /share\/S3/.test(citada[0].texto)
+            && vp({}).length === 0 && vp(null).length === 0,
+            `!ig no lee la vista previa del mensaje, de uno temporal o del citado: ${JSON.stringify([propia, temporal, citada])}`);
+        }
+        exige(r.p1.medios && r.p1.medios[0] && r.p1.medios[0].tipo === 'video' && r.p1vistos.length === 0 && r.p1.yt === 0,
+          `con la vista previa del mensaje apuntando a la publicación, el /share/ no sale o se le pregunta a Instagram: ${JSON.stringify([r.p1, r.p1vistos])}`);
+        exige(r.p2.error === 'Instagram no me deja abrir enlaces de compartir ahora mismo' && r.p2vistos.length === 0,
+          `se toma la vista previa de otro enlace como la de este: ${JSON.stringify([r.p2, r.p2vistos])}`);
+        exige(r.p3 && /no traía vista previa/.test(String(r.p3.motivo)),
+          `el fallo del /share/ no dice en el estado qué traía la vista previa: ${JSON.stringify(r.p3)}`);
         exige(r.g9 === 'Sd9' && r.g9vistos.length === 1 && !r.g9vistos[0].galleta && r.g9bloqueo && !r.g9bloqueo.hasta,
           `la sonda de cada media hora no pregunta una sola vez sin sesión, o no levanta el bloqueo cuando Instagram ya contesta: ${JSON.stringify([r.g9, r.g9vistos, r.g9bloqueo])}`);
         exige(r.g7.medios && r.g7.medios[0] && r.g7.medios[0].tipo === 'video' && r.g7vistos.length >= 1 && r.g7vistos.every((v) => v.galleta)

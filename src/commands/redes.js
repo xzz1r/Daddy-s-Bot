@@ -275,6 +275,9 @@ async function hazRed(sock, msg, args, groupMeta, plataforma, consultaDada = nul
       : await traer(url, plataforma, {
         // Si hay que recodificar, quien espera ve que va para rato y cuanto.
         avisar: (texto, segundos) => progreso.etapa(msg, texto, segundos),
+        // La vista previa que hizo el móvil de quien lo pegó: de un /share/
+        // trae la publicación sin preguntarle a Instagram desde la VPS.
+        vistaPrevia: vistasPrevias(msg),
       });
   } catch (e) {
     logger.warn(`${plataforma}: ${e.message}`);
@@ -548,6 +551,24 @@ async function hazRed(sock, msg, args, groupMeta, plataforma, consultaDada = nul
 }
 
 // *!next* sobre la imagen que mando el bot: otra de la misma busqueda.
+// Las vistas previas de enlace del mensaje y de lo que cita: lo que el móvil
+// de quien lo pegó vio al abrirlo (`canonicalUrl`) y el enlace que abrió.
+function vistasPrevias(msg) {
+  const out = [];
+  const mirar = (m, prof = 0) => {
+    if (!m || prof > 4) return;
+    for (const sobre of ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'documentWithCaptionMessage', 'editedMessage']) {
+      if (m[sobre]?.message) mirar(m[sobre].message, prof + 1);
+    }
+    const e = m.extendedTextMessage;
+    if (e?.canonicalUrl) out.push({ canonica: e.canonicalUrl, texto: `${e.matchedText || ''} ${e.text || ''}` });
+    const citado = e?.contextInfo?.quotedMessage;
+    if (citado) mirar(citado, prof + 1);
+  };
+  try { mirar(msg?.message); } catch { /* sin vista previa */ }
+  return out;
+}
+
 async function cmdNext(sock, msg, args, groupMeta) {
   const jid = msg.key.remoteJid;
   const v = busquedaCitada(msg);
@@ -564,4 +585,4 @@ const cmdInstagram = (sock, msg, args, groupMeta) => hazRed(sock, msg, args, gro
 const cmdPinterest = (sock, msg, args, groupMeta) => hazRed(sock, msg, args, groupMeta, 'pinterest');
 const cmdX         = (sock, msg, args, groupMeta) => hazRed(sock, msg, args, groupMeta, 'x');
 
-module.exports = { cmdTikTok, cmdInstagram, cmdPinterest, cmdX, cmdNext, _busquedas: busquedas, _hazRed: hazRed, _ESPERA_MS: ESPERA_MS };
+module.exports = { cmdTikTok, cmdInstagram, cmdPinterest, cmdX, cmdNext, _busquedas: busquedas, _hazRed: hazRed, _ESPERA_MS: ESPERA_MS, _vistasPrevias: vistasPrevias };
