@@ -27722,6 +27722,124 @@ const r = {};
     if (fallos === antes176) console.log(verde('   ✓ con el bot caído, sin admin o degradado, el guardián devuelve el admin al bot y al tier dueño; con el bot en línea que no puede, se lo devuelve igual'));
   }
 
+  // ── 190. LA ECONOMÍA DEL OTRO BOT, CONTESTADA (9 dic) ─────────────────────
+  // El dueño: «haz como hacía Rockstar Games: tirarle mierda a otras marcas, en
+  // este caso bots. Cuando alguien ponga #bal #d all, haz que el bot le tire
+  // mierda a ese comando del otro bot o usuario y les diga cuál es el comando
+  // de economía del bot (aura)». Por el manejador de verdad, con un WhatsApp
+  // de mentira: contesta a esos dos y a nada más, con la mención y lo de
+  // aquí; no inunda (una vez por persona y por rato); al tier dueño le pega al
+  // otro bot y no a él; y calla con el bot apagado, el aura en pausa o la
+  // persona silenciada. Y lo que nombra existe.
+  {
+    console.log('\n190. LA ECONOMÍA DEL OTRO BOT, CONTESTADA');
+    const antes190 = fallos;
+    const exige = (cond, queja) => { if (!cond) { fallos++; console.log(rojo(`   ✗ ${queja}`)); } };
+    const F190 = require(path.join(R, 'src/data/rivalPhrases'));
+    const reg190 = fs.readFileSync(path.join(R, 'src/handlers/comandos.js'), 'utf8');
+    for (const c of ['aura', 'saldo', 'top', 'lock', 'banco']) {
+      exige(new RegExp(`nombres:\\s*\\[[^\\]]*'${c}'`).test(reg190), `la respuesta nombra *!${c}* y no hay ningún comando que se llame así`);
+    }
+    for (const [k, v] of Object.entries(F190)) exige(Array.isArray(v) && v.length >= 4, `el pool ${k} está vacío o casi`);
+    const caja190 = fs.mkdtempSync(path.join(os.tmpdir(), 'rival190-'));
+    try {
+      fs.writeFileSync(path.join(caja190, 'r.js'), `
+const fs=require('fs'),os=require('os'),path=require('path');
+const ROOT=fs.mkdtempSync(path.join(os.tmpdir(),'rv-'));
+fs.cpSync(${JSON.stringify(path.join(R, 'src'))},path.join(ROOT,'src'),{recursive:true});
+fs.mkdirSync(path.join(ROOT,'data'));
+try{fs.symlinkSync(${JSON.stringify(path.join(R, 'node_modules'))},path.join(ROOT,'node_modules'),'dir');}catch{}
+process.env.OWNER_NUMBER='34600111222';
+const {handleMessage}=require(path.join(ROOT,'src/handlers/messageHandler'));
+const rival=require(path.join(ROOT,'src/utils/rival'));
+const state=require(path.join(ROOT,'src/utils/state'));
+const {muteUser}=require(path.join(ROOT,'src/commands/group'));
+const F=require(path.join(ROOT,'src/data/rivalPhrases'));
+const G='000000190@g.us', BOT='549199@s.whatsapp.net', DUENO='34600111222@s.whatsapp.net';
+const gente=[];for(let i=0;i<8;i++)gente.push('34655190'+(100+i)+'@s.whatsapp.net');
+const partes=[{id:BOT,admin:'admin'},{id:DUENO},...gente.map(id=>({id}))];
+let enviados=[];
+const sock={user:{id:BOT},sendPresenceUpdate:async()=>{},readMessages:async()=>{},
+  sendMessage:async(j,c,o)=>{enviados.push({j,c,o});return {key:{id:'B'+Math.random()}};},
+  groupMetadata:async()=>({id:G,subject:'G',participants:partes}),
+  groupFetchAllParticipating:async()=>({[G]:{id:G,participants:partes}}),
+  onWhatsApp:async(j)=>[{exists:true,jid:j}],sendReaction:async()=>{}};
+// Solo cuentan las respuestas al otro bot: el cartel del día u otro aviso
+// pueden salir con el primer mensaje y no son de esto.
+const DE_AQUI=/Aquí la economía es el aura|Aquí se guarda con/;
+const di=async(quien,texto,fromMe)=>{
+  enviados=[];
+  await handleMessage(sock,{key:{remoteJid:G,participant:quien,fromMe:!!fromMe,id:'R'+Math.random()},
+    message:{conversation:texto},pushName:'x',messageTimestamp:Math.floor(Date.now()/1000)});
+  await new Promise(r=>setTimeout(r,250));
+  return enviados.filter(e=>DE_AQUI.test(String(e.c&&e.c.text||'')));
+};
+const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
+(async()=>{
+  const r={};
+  r.quien=gente[0];
+  let m=await di(gente[0],'#bal');
+  r.bal=m.map(e=>({text:e.c.text,mentions:e.c.mentions,cita:!!(e.o&&e.o.quoted)}));
+  r.balPool=m.length?[...F.BAL_BOT,...F.BAL_TU].includes(frase(m[0])):false;
+  r.balOtraVez=(await di(gente[0],'#bal')).length;
+  r.balOtroEnSeguida=(await di(gente[1],'#bal')).length;
+  rival._reset();
+  m=await di(gente[2],'#d all');
+  r.dep=m.map(e=>e.c.text);
+  r.depPool=m.length?[...F.DEPOSITO_BOT,...F.DEPOSITO_TU].includes(frase(m[0])):false;
+  rival._reset();
+  r.depCifra=(await di(gente[3],'#d 500')).length;
+  rival._reset();
+  r.nada={};
+  for(const t of ['#balon','#d','hola #bal','#dall','#d todo','bal']){ r.nada[t]=(await di(gente[4],t)).length; }
+  rival._reset();
+  r.dueno=[];
+  for(let i=0;i<4;i++){ const x=await di(DUENO,'#bal'); r.dueno.push(x.length?F.BAL_BOT.includes(frase(x[0])):'nada'); }
+  rival._reset();
+  const yo=await di(BOT,'#d all',true);
+  r.desdeElBot=yo.length?F.DEPOSITO_BOT.includes(frase(yo[0])):'nada';
+  rival._reset();
+  await state.toggleGroup(G,false);
+  r.apagado=(await di(gente[5],'#bal')).length;
+  await state.toggleGroup(G,true);
+  rival._reset();
+  await state.toggleAura(G,false);
+  r.auraOff=(await di(gente[5],'#bal')).length;
+  await state.toggleAura(G,true);
+  rival._reset();
+  muteUser(G,gente[6],Date.now()+3600000);
+  r.silenciado=(await di(gente[6],'#bal')).length;
+  console.log('R190'+JSON.stringify(r));
+  process.exit(0);
+})().catch(e=>{console.log('R190'+JSON.stringify({error:String(e&&e.stack||e)}));process.exit(0);});
+`);
+      const out = spawnSync('node', ['r.js'], { cwd: caja190, encoding: 'utf8', timeout: 120000, env: { ...process.env, LOG_LEVEL: 'error' } });
+      const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R190'));
+      const r = linea ? JSON.parse(linea.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
+      if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
+      else {
+        const b = r.bal[0];
+        exige(r.bal.length === 1 && b && b.text.startsWith(`@${r.quien.split('@')[0]} `) && JSON.stringify(b.mentions) === JSON.stringify([r.quien]) && b.cita,
+          `*#bal* no recibe una respuesta con la mención de quien lo escribió y citándolo: ${JSON.stringify(r.bal)}`);
+        exige(b && /!aura/.test(b.text) && /!saldo/.test(b.text) && /!top/.test(b.text) && r.balPool,
+          `la respuesta a *#bal* no lleva una pulla del pool y la economía de aquí (*!aura*, *!saldo*, *!top*): ${JSON.stringify(b && b.text)}`);
+        exige(r.dep.length === 1 && /!lock todo/.test(r.dep[0]) && /!banco/.test(r.dep[0]) && /\d+ %/.test(r.dep[0]) && r.depPool,
+          `*#d all* no recibe la pulla y cómo se guarda aquí (con la comisión): ${JSON.stringify(r.dep)}`);
+        exige(r.depCifra === 1, '*#d 500* (una cantidad en vez de «all») no se contesta');
+        exige(r.balOtraVez === 0 && r.balOtroEnSeguida === 0,
+          `inunda el grupo: la misma persona otra vez (${r.balOtraVez}) u otra justo después (${r.balOtroEnSeguida}) reciben otra respuesta`);
+        for (const [t, n] of Object.entries(r.nada)) exige(n === 0, `«${t}» no es un comando del otro bot y se contesta igual`);
+        exige(r.dueno.length === 4 && r.dueno.every((x) => x === true),
+          `al tier dueño no le sale siempre, o le sale una pulla contra él en vez de contra el otro bot: ${JSON.stringify(r.dueno)}`);
+        exige(r.desdeElBot === true, `escrito desde el número del bot (como lo prueba el dueño) no contesta, o le insulta: ${JSON.stringify(r.desdeElBot)}`);
+        exige(r.apagado === 0, 'con el bot apagado en el grupo, contesta igual');
+        exige(r.auraOff === 0, 'con el aura en pausa en el grupo, manda a jugar al aura igual');
+        exige(r.silenciado === 0, 'a una persona silenciada se le contesta igual');
+      }
+    } finally { fs.rmSync(caja190, { recursive: true, force: true }); }
+    if (fallos === antes190) console.log(verde('   ✓ #bal y #d all del otro bot reciben su pulla y la economía de aquí; nada más, sin inundar, sin insultar al dueño y callado donde el bot calla'));
+  }
+
 
 
 

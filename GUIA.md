@@ -738,7 +738,7 @@ copia legible. Si las dos discrepan, la del código tiene razón.
 | `mog.js` | `%M` / `%L` |
 | `iq.js` | `%IQ` |
 | `topsRandom.js` | `{N}` |
-| `ship.js`, `social.js`, `aura.js`, `cooldownPhrases.js`, `auraCobro.js` | **ninguno** |
+| `ship.js`, `social.js`, `aura.js`, `cooldownPhrases.js`, `auraCobro.js`, `rivalPhrases.js` | **ninguno** |
 
 `[nombre]` es **opcional** en `percentLabels.js`: si la frase no lo lleva, no
 pasa nada. Mézclalo, porque que todas las frases empiecen con el nombre canta.

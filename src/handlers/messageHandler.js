@@ -32,6 +32,7 @@ const { construirListas, cargarComando } = require('./comandos');
 const { dueñoEnPrivado, isOwner, isMainOwner, isGroupAdmin, isAdmin, isBotAdmin, isBotJid, esBotCreador, extractText, getSender, getTarget, canonicalJid, sameUser, indexGroupMeta, resolverLid } = require('../utils/wa');
 const { sinApelativo } = require('../utils/vocativo');
 const logger = require('../utils/logger');
+const rival = require('../utils/rival');
 const bitacoraEstados = require('../utils/bitacoraEstados');
 const { archivarVerUnaVez, esperaArchivo } = require('../utils/verUnaVez');
 
@@ -2229,7 +2230,9 @@ async function handleMessage(sock, msg, opciones = {}) {
 
   // Skip own messages that aren't commands (avoids bot responding to itself)
   // fromMe = true when the owner sends from their linked phone — still allow commands
-  if (msg.key.fromMe && config.prefijoDe(text) === null) return;
+  // El #bal o #d all del otro bot cuenta como comando (ver rival.js): el dueño
+  // lo prueba desde el número del bot. Lo que contesta nunca empieza por #.
+  if (msg.key.fromMe && config.prefijoDe(text) === null && !rival.esComandoRival(text)) return;
 
   // La puerta del privado, y va aqui arriba a proposito: por delante de los
   // comandos, del visto, de la moderacion y de los contadores. Todo lo que
@@ -2887,6 +2890,24 @@ async function handleMessage(sock, msg, opciones = {}) {
   // pasa de esta linea: ya se le han aplicado los guardias, que es para lo
   // unico que se reprocesa.
   if (diferido) return;
+
+  // LA ECONOMÍA DEL OTRO BOT (dueño, 9 dic: «haz como hacía Rockstar Games:
+  // tirarle mierda a otras marcas»). `#bal` y `#d all` son de otro bot del
+  // grupo: se contesta con una pulla y con cómo se hace aquí (rival.js). Pasa
+  // por las mismas puertas que un comando: con el bot apagado ya no se llega
+  // aquí, y el silenciado, el modo solo admins y el aura en pausa lo callan.
+  if (jid.endsWith('@g.us') && rival.esComandoRival(text)) {
+    const metaRival = peekGroupMeta(jid);
+    const esDueño = isOwner(sender, msg.key.fromMe, metaRival);
+    const callado = (isMuted(jid, sender) && !esDueño)
+      || (isSoloAdminsEnabled(jid) && !isGroupAdmin(sender, msg.key.fromMe, metaRival))
+      || auraApagada(jid);
+    if (!callado) {
+      await rival.contestar(sock, msg, text, { jid, sender, esDueño })
+        .catch((e) => logger.unaVez('contestar al otro bot', e));
+    }
+    return;
+  }
 
   // EL PREFIJO QUE SE USO, no el canonico. A partir de aqui todo lo que le
   // conteste a esta persona lleva el suyo: quien escribe */aura* y lee "era

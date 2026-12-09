@@ -140,6 +140,24 @@ Instagram le manda a entrar, antes borra la sesión. Si deja de entrar, `npm
 run estado` lo dice. Probado con una sesión inventada (yt-dlp la lleva y el
 bot ve que no entra); con una de verdad, no.
 
+## La economía de otro bot, contestada
+
+Lo pidió el dueño (9 dic): «haz como hace Rockstar Games o hacía en sus días,
+tirarle mierda a otras marcas, en este caso bots. Cuando alguien ponga #bal
+#d all, haz que el bot le tire mierda a ese comando del otro bot o usuario y
+les diga cuál es el comando de economía del bot (aura). No te contengas».
+`#bal` y `#d` con «all» o una cantidad (la economía de otro bot del grupo, el
+que el dueño llama «el neko bot») reciben la mención, una pulla y debajo cómo
+se hace aquí: `!aura`, `!saldo` y `!top`, o `!lock todo` y `!banco` con la
+comisión de `CAJA`. Solo esos dos: del otro bot no se sabe nada más, y las
+frases no dicen cómo funciona su banco (podría ser mentira delante de quien lo
+usa). Pools en `src/data/rivalPhrases.js`: `*_BOT` le pega al otro bot y es lo
+que le sale al tier dueño; `*_TU` le pega a quien lo escribió. Una vez por
+persona cada 10 minutos y una por grupo cada 30 s; al tier dueño, sin espera y
+también desde el número del bot. Calla donde calla un comando: bot apagado,
+silenciado, modo solo admins y aura en pausa. Vive en `src/utils/rival.js` y
+el gancho va en el manejador justo antes de los comandos. Capa 190.
+
 ## Fotos y vídeos, con su vista previa
 
 Lo pidió el dueño (21 nov): «la mejor calidad posible para lo que es WhatsApp;
