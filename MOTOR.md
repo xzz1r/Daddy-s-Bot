@@ -1085,7 +1085,16 @@ Cómo se decide:
   Facebook y un navegador, sin seguir el salto. El bloqueo se recuerda 30 min
   (`BLOQUEO_ANONIMO_MS`) y mientras tanto, con sesión, los anónimos no se
   prueban. Pasar el enlace por servicios de terceros para saltarse el
-  bloqueo no se hace.
+  bloqueo por proxies no se hace; lo que sí se hace, porque lo pidió el
+  dueño, es preguntar a dónde salta (abajo).
+- **Las páginas que siguen enlaces** (9 dic, el dueño). Si ni la vista previa
+  ni Instagram dan la publicación, `compartidoDeFuera` pregunta a
+  `SALTOS_FUERA`: redirect-checker.net (JSON, `data[].response.info.
+  redirect_url`) y wheregoes.com (POST a `/trace/`, las filas `cell url`).
+  Solo vale lo que `publicacionDeDireccion` acepta. Si las dos contestan y
+  no hay salto (ni a la de entrar), es `NO_PUBLICA`. Medido: con el /share/
+  que la VPS no podía seguir, las dos dan la publicación en ~1,5 s; con un id
+  inventado, «no salta».
 - **La vista previa del mensaje** (9 dic). Antes de preguntarle a Instagram,
   `traer` mira `vistaPrevia` (`vistasPrevias` en `commands/redes.js`: el
   `canonicalUrl` del mensaje, de uno temporal y del citado). Es lo que abrió

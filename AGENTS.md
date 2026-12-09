@@ -182,6 +182,16 @@ previa, `npm run estado` lo dice en el fallo. **kkinstagram no vale**: a
 para cualquier enlace, también uno privado, y ningún otro espejo entiende
 `/share/`. Capa 135.
 
+**Y si no, una página que dice a dónde salta un enlace** (dueño, 9 dic:
+«páginas que funcionan explícitamente para eso. Parece buena opción»). Sin
+vista previa y sin poder preguntar a Instagram, el `/share/` se lo pasa a
+redirect-checker.net y, si no contesta, a wheregoes.com: lo siguen desde su
+IP y dicen a qué publicación salta; lo de bajarla sigue siendo de los
+espejos. Si las dos dicen que no salta a nada, se contesta «esa publicación
+no se puede ver sin cuenta…»; «Instagram no me deja abrir enlaces de
+compartir» queda para cuando ninguna puede. Solo vale una publicación de
+instagram.com. Capa 135.
+
 ## La economía de otro bot, contestada
 
 Lo pidió el dueño (9 dic): «haz como hace Rockstar Games o hacía en sus días,

@@ -23068,8 +23068,19 @@ axios.get=async(url,opc={})=>{
   if(typeof r==='function') return r(opc);
   const [st,tipo,cuerpo]=r; return resp(st,tipo,cuerpo);
 };
+// Las páginas que siguen enlaces: van por POST (wheregoes) o por GET con la
+// dirección en la consulta (redirect-checker, clave con *).
+axios.post=async(url,datos,opc={})=>{
+  pedidos.push(url);
+  const r=red[url];
+  if(r===undefined||r==='cae'){const e=new Error('getaddrinfo ENOTFOUND '+new URL(url).host); e.code='ENOTFOUND'; throw e;}
+  return r(opc,datos);
+};
 const V=[200,'video/mp4',B.video], F=(i)=>[200,'image/jpeg',B.f[i]], NO=[400,'text/plain',Buffer.from('no')];
 const oo=(c,i)=>'https://ooinstagram.com/media/p/'+c+'/?index='+i;
+const RC='https://api.redirect-checker.net/*', WG='https://wheregoes.com/trace/';
+const rcSalta=(...a)=>()=>({status:200,headers:{},data:{result:'success',data:a.map((d)=>({response:{info:{redirect_url:d}}}))}});
+const wgFilas=(...a)=>()=>({status:200,headers:{},data:a.map((d)=>'<div class="cell url"><span class="cookies" title="c">x </span><a href="'+d+'" target="_blank">'+d+'</a></div>').join('')});
 const redes=require(path.join(ROOT,'src/utils/redes'));
 const intento=async(url,opc={})=>{
   pedidos.splice(0); ytdlpLlamado=0;
@@ -23240,6 +23251,21 @@ const intento=async(url,opc={})=>{
   r.p2=await intento('https://www.instagram.com/share/BAvps1/',{vistaPrevia:[{canonica:'https://www.instagram.com/reel/Pv7/',texto:'https://www.instagram.com/share/OTRO99/'}]});
   r.p2vistos=vistos6.splice(0);
   r.p3=redes.ultimosFallos().instagram;
+  // F. Las páginas que dicen a dónde salta un enlace (dueño, 9 dic: «páginas
+  // que funcionan explícitamente para eso»). Con la VPS bloqueada y sin vista
+  // previa: redirect-checker da la publicación; si cae, wheregoes; si las dos
+  // dicen que no salta, no se ve; si le mandan a entrar, no se inventa nada.
+  red={'https://www.instagram.com/share/BAvps1/':vps(()=>false,'x'),[RC]:rcSalta('https://www.instagram.com/p/Fz1/?dmpr=x',''),[oo('Fz1',0)]:V,[oo('Fz1',1)]:NO};
+  r.f1=await intento('https://www.instagram.com/share/BAvps1/');
+  r.f1vistos=vistos6.splice(0);
+  red={'https://www.instagram.com/share/BAvps1/':vps(()=>false,'x'),[RC]:'cae',[WG]:wgFilas('https://www.instagram.com/reel/Fz2/?hvrq=y'),[oo('Fz2',0)]:V,[oo('Fz2',1)]:NO};
+  r.f2=await intento('https://www.instagram.com/share/BAvps1/');
+  r.f2vistos=vistos6.splice(0);
+  red={'https://www.instagram.com/share/BAvps1/':vps(()=>false,'x'),[RC]:rcSalta(''),[WG]:wgFilas('https://www.instagram.com/share/BAvps1/')};
+  r.f3=await intento('https://www.instagram.com/share/BAvps1/');
+  red={'https://www.instagram.com/share/BAvps1/':vps(()=>false,'x'),[RC]:rcSalta('https://www.instagram.com/accounts/login/?next=x'),[WG]:wgFilas('https://www.instagram.com/accounts/login/?next=x')};
+  r.f4=await intento('https://www.instagram.com/share/BAvps1/');
+  vistos6.splice(0);
   process.env.INSTAGRAM_SESSIONID='sessionid=1234567890%3AvpsVPS%3A9';
   red={'https://www.instagram.com/share/BAvps1/':vps((c)=>/sessionid=1234567890%3AvpsVPS%3A9/.test(c),'Vp5'),[oo('Vp5',0)]:V,[oo('Vp5',1)]:NO};
   r.g7=await intento('https://www.instagram.com/share/BAvps1/');
@@ -23376,6 +23402,14 @@ const intento=async(url,opc={})=>{
             && vp({}).length === 0 && vp(null).length === 0,
             `!ig no lee la vista previa del mensaje, de uno temporal o del citado: ${JSON.stringify([propia, temporal, citada])}`);
         }
+        exige(r.f1.medios && r.f1.medios[0] && r.f1.medios[0].tipo === 'video' && r.f1vistos.length === 0 && r.f1.yt === 0,
+          `con la VPS bloqueada, el /share/ no sale por redirect-checker o se le pregunta a Instagram: ${JSON.stringify([r.f1, r.f1vistos])}`);
+        exige(r.f2.medios && r.f2.medios[0] && r.f2.medios[0].tipo === 'video' && r.f2vistos.length === 0,
+          `con redirect-checker caído, el /share/ no sale por wheregoes: ${JSON.stringify([r.f2, r.f2vistos])}`);
+        exige(r.f3.error === 'esa publicación no se puede ver sin cuenta (privada, +18 o ya no está)' && r.f3.yt === 0,
+          `un /share/ que no salta a ninguna parte no se dice como lo que no se ve: ${JSON.stringify(r.f3)}`);
+        exige(r.f4.error === 'Instagram no me deja abrir enlaces de compartir ahora mismo' && r.f4.yt === 0,
+          `si a las páginas también las mandan a entrar, se dice otra cosa que el bloqueo: ${JSON.stringify(r.f4)}`);
         exige(r.p1.medios && r.p1.medios[0] && r.p1.medios[0].tipo === 'video' && r.p1vistos.length === 0 && r.p1.yt === 0,
           `con la vista previa del mensaje apuntando a la publicación, el /share/ no sale o se le pregunta a Instagram: ${JSON.stringify([r.p1, r.p1vistos])}`);
         exige(r.p2.error === 'Instagram no me deja abrir enlaces de compartir ahora mismo' && r.p2vistos.length === 0,

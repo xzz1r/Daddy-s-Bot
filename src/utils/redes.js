@@ -614,6 +614,64 @@ function resumenPrevia(url, previas) {
   return `la vista previa apuntaba a ${donde}`;
 }
 
+// ─── Y SI NO, LO SIGUE UNA PÁGINA QUE DICE A DÓNDE SALTA UN ENLACE ───────
+//
+// Lo pidió el dueño (9 dic): «páginas que funcionan explícitamente para eso».
+// El /share/ es público: lo sigue la página desde su IP y contesta la
+// dirección a la que salta, y lo que se baja sigue siendo cosa de los espejos.
+// Medido ese día: redirect-checker.net (JSON) y wheregoes.com (su tabla de
+// saltos) dan la publicación del /share/ que la VPS no podía seguir, también
+// el `/share/reel/` y sin la barra del final; a un id inventado contestan que
+// no salta, sin inventarse nada (kkinstagram daba una foto cualquiera).
+// Solo vale una dirección que sea una publicación de instagram.com.
+const SALTOS_FUERA = [
+  {
+    host: 'api.redirect-checker.net',
+    async saltos(url) {
+      const r = await axios.get(`https://api.redirect-checker.net/?url=${encodeURIComponent(url)}&timeout=5&maxhops=5&meta-refresh=1&format=json`, {
+        timeout: 15000, headers: { 'User-Agent': UA_ESCRITORIO_IG }, validateStatus: () => true,
+      });
+      if (r.status !== 200 || r.data?.result !== 'success' || !Array.isArray(r.data?.data)) throw new Error(`contesta ${r.status}`);
+      return r.data.data.map((h) => h?.response?.info?.redirect_url).filter(Boolean);
+    },
+  },
+  {
+    host: 'wheregoes.com',
+    async saltos(url) {
+      const r = await axios.post('https://wheregoes.com/trace/', new URLSearchParams({ url }).toString(), {
+        timeout: 20000, responseType: 'text', maxContentLength: 4 * 1024 * 1024, validateStatus: () => true,
+        headers: { 'User-Agent': UA_ESCRITORIO_IG, 'Content-Type': 'application/x-www-form-urlencoded' },
+      });
+      const filas = [...String(r.data || '').matchAll(/class="cell url">(?:\s*<span[^>]*>[^<]*<\/span>)?\s*<a href="([^"]+)"/g)]
+        .map((m) => m[1].replace(/&amp;/g, '&'));
+      if (r.status !== 200 || !filas.length) throw new Error(`contesta ${r.status}`);
+      return filas;
+    },
+  },
+];
+const UA_ESCRITORIO_IG = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+async function compartidoDeFuera(url) {
+  const motivos = [];
+  let noSalta = 0;
+  for (const s of SALTOS_FUERA) {
+    try {
+      const saltos = await s.saltos(url);
+      for (const d of saltos) {
+        const pub = publicacionDeDireccion(d, url);
+        if (pub) return { enlace: pub, por: s.host };
+      }
+      // Sin salto a ninguna parte (ni a una publicación ni a la de entrar):
+      // el enlace no lleva a nada que se vea.
+      const aEntrar = saltos.some((d) => /\/accounts\/login/i.test(String(d)));
+      if (!aEntrar && saltos.every((d) => ID_COMPARTIR.test(String(d)))) noSalta++;
+      motivos.push(`${s.host}: ${aEntrar ? 'le manda a entrar' : 'no salta a una publicación'}`);
+    } catch (e) {
+      motivos.push(`${s.host}: ${String(e.message || e).slice(0, 40)}`);
+    }
+  }
+  return { motivo: motivos.join(' · '), noSalta: noSalta === SALTOS_FUERA.length };
+}
+
 const NO_PUBLICA = 'esa publicación no se puede ver sin cuenta (privada, +18 o ya no está)';
 // Y lo que se dice cuando Instagram no deja seguir un enlace de compartir.
 const SIN_COMPARTIR = 'Instagram no me deja abrir enlaces de compartir ahora mismo';
@@ -3565,10 +3623,15 @@ async function traer(url, plataforma, { avisar = null, vistaPrevia = null } = {}
       const dePrevia = publicacionDePrevia(url, vistaPrevia);
       const seguido = dePrevia ? { enlace: dePrevia } : await enlaceDeCompartido(url);
       if (dePrevia) logger.info('redes: el /share/ sale de la vista previa del mensaje');
-      if (seguido.enlace) url = seguido.enlace;
+      const fuera = seguido.enlace ? null : await compartidoDeFuera(url);
+      if (fuera?.enlace) logger.info(`redes: el /share/ lo sigue ${fuera.por}`);
+      if (seguido.enlace || fuera?.enlace) url = seguido.enlace || fuera.enlace;
       else {
-        compartido = `no pude seguir el enlace de compartir (${seguido.motivo || 'no salta'}; ${resumenPrevia(url, vistaPrevia)})`;
+        compartido = `no pude seguir el enlace de compartir (${seguido.motivo || 'no salta'}; ${fuera.motivo}; ${resumenPrevia(url, vistaPrevia)})`;
         logger.warn(`redes: ${compartido}`);
+        // Las páginas lo siguieron y no lleva a ninguna publicación: privada,
+        // borrada o mal copiada. Eso se dice, no «no he podido».
+        if (fuera.noSalta) throw Object.assign(new Error(NO_PUBLICA), { noPublica: true, detalle: compartido });
         // Sin el código ningún espejo puede, y yt-dlp solo alargaría el
         // bloqueo: se dice en el grupo y no se insiste.
         if (seguido.bloqueado && seguido.sinSesion) {
@@ -3830,5 +3893,5 @@ module.exports = {
   _TOPE_WHATSAPP: TOPE_WHATSAPP,
   _TOPE_BAJADA: TOPE_BAJADA,
   esPerfil, traer, buscar, _aTandasDe: aTandasDe, _fotoEnteraPorBordes: fotoEnteraPorBordes, _tokenDeX: tokenDeX, buscarVarios, datosDeGif, prepararGif, _porFotosSueltas: porFotosSueltas, esAnimado, _porX: porX, _textoDeTuit: textoDeTuit, _textoCompletoDeTuit: textoCompletoDeTuit, _mejorVariante: mejorVariante, _variantesMp4: variantesMp4, _varianteQueCabe: varianteQueCabe, _pinesDe: pinesDe, _pinesDeResultados: pinesDeResultados, _huellaDe: huellaDe, _PIN: PIN, _olvidarGalletas: () => { galletasGuardadas = null; }, _ordenarPines: ordenarPines, _siguientePin: siguientePin, _puntuar: puntuar, _textoDePin: textoDePin, _olvidarVistos: () => { vistosPorClave.clear(); }, _marcarVisto: marcarVisto, enlaceDe, plataformaDe, hayApi, hayComoTraer, ultimosFallos, PLATAFORMAS, _porYtDlp: porYtDlp, _porApi: porApi, _porPinterest: porPinterest, _conAudioNivelado: conAudioNivelado, _medirAudio: medirAudio, _analizarMedio: analizarMedio, _API_DE: API_DE,
-  _porEspejoIg: porEspejoIg, _codigoIg: codigoIg, _codigoDeCompartido: codigoDeCompartido, _publicacionDePrevia: publicacionDePrevia, haySesionIg, estadoSesionIg, formaSesionIg, estadoBloqueoIg, _sesionIgDelEnv: sesionIgDelEnv, _olvidarBloqueoIg: () => { anonimoBloqueadoHasta = 0; ultimaSondaIg = 0; bloqueoLeido = true; try { require('fs').rmSync(BLOQUEO_IG, { force: true }); } catch {} }, _tocaSondaIg: () => { ultimaSondaIg = 0; }, _olvidarEspejosCaidos: () => { espejoCaidoHasta.clear(); }, ESPEJOS_IG, TOPE_CARRUSEL_IG,
+  _porEspejoIg: porEspejoIg, _codigoIg: codigoIg, _codigoDeCompartido: codigoDeCompartido, _publicacionDePrevia: publicacionDePrevia, _compartidoDeFuera: compartidoDeFuera, haySesionIg, estadoSesionIg, formaSesionIg, estadoBloqueoIg, _sesionIgDelEnv: sesionIgDelEnv, _olvidarBloqueoIg: () => { anonimoBloqueadoHasta = 0; ultimaSondaIg = 0; bloqueoLeido = true; try { require('fs').rmSync(BLOQUEO_IG, { force: true }); } catch {} }, _tocaSondaIg: () => { ultimaSondaIg = 0; }, _olvidarEspejosCaidos: () => { espejoCaidoHasta.clear(); }, ESPEJOS_IG, TOPE_CARRUSEL_IG,
   _montarPase: montarPase, _comoEnlaces: comoEnlaces, _porYtDlpFotos: porYtDlpFotos, _fotosDeFicha: fotosDeFicha, _esSinVideo: esSinVideo, _extensionDe: extensionDe, _imagenesDe: imagenesDe, _musicaDe: musicaDe, _medirFichero: medirFichero };
