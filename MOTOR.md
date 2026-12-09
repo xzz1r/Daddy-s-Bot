@@ -1076,6 +1076,16 @@ Cómo se decide:
   lo reintentaba. Sin sesión de Instagram no se espera a yt-dlp (eran 19 s
   para decir lo mismo); con ella, sí.
 
+- **La VPS bloqueada para los anónimos** (9 dic). Desde la VPS del dueño
+  (Oracle), a cualquier forma de preguntar sin sesión Instagram contesta 302 a
+  `/accounts/login/?…&is_from_rle`; desde otra máquina, el mismo enlace salta
+  a la publicación (con `curl/8.5.0` también). Si los tres anónimos acaban en
+  la página de entrar, se pregunta con la sesión (`galletasIg`: la del `.env`,
+  o las de instagram.com del fichero Netscape) con `curl`, la vista previa de
+  Facebook y un navegador, sin seguir el salto. El bloqueo se recuerda 30 min
+  (`BLOQUEO_ANONIMO_MS`) y mientras tanto, con sesión, los anónimos no se
+  prueban. Sin sesión no hay otra vía: pasar el enlace por servicios de
+  terceros para saltarse el bloqueo no se hace.
 - **Un `/share/X` sin la barra del final** (4 dic) da primero un 302 a
   `/share/X/` (a la vista previa de Facebook y a la de Telegram) y solo de
   ahí a la publicación: un salto que sigue en `/share/` se sigue, hasta tres.

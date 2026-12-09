@@ -389,32 +389,94 @@ function otroCompartir(direccion, base) {
     return /(?:^|\.)instagram\.com$/i.test(u.hostname) && /^\/share\//i.test(u.pathname) && u.href !== base ? u.href : null;
   } catch { return null; }
 }
+// UN INTENTO: con una forma de preguntar (y la sesión, si va), siguiendo los
+// saltos que se quedan en /share/. { enlace } o { motivo, entrar }.
+async function seguirCompartido(url, ua, galletas = null) {
+  let dir = url;
+  try {
+    for (let salto = 0; salto <= SALTOS_COMPARTIR; salto++) {
+      const r = await axios.get(dir, {
+        timeout: 10000, maxRedirects: 0, responseType: 'text',
+        headers: { 'User-Agent': ua, ...(galletas ? { Cookie: galletas } : {}) },
+        validateStatus: () => true,
+      });
+      const donde = String(r?.headers?.location || '');
+      const pub = publicacionDeDireccion(donde, dir);
+      if (pub) return { enlace: pub };
+      const siguiente = salto < SALTOS_COMPARTIR && otroCompartir(donde, dir);
+      if (siguiente) { dir = siguiente; continue; }
+      // Si contesta con la página en vez del salto, la publicación va en su
+      // og:url o en su canónica, no en cualquier enlace de la página.
+      const m = /(?:og:url|canonical)"[^>]*?content="([^"]+)"|rel="canonical"[^>]*?href="([^"]+)"/i.exec(String(r?.data || ''));
+      const dePagina = m && publicacionDeDireccion(m[1] || m[2], dir);
+      if (dePagina) return { enlace: dePagina };
+      const entrar = /\/accounts\/login/i.test(donde);
+      return { motivo: entrar ? 'pide sesión' : `contesta ${r?.status}`, entrar };
+    }
+    return { motivo: 'demasiados saltos' };
+  } catch (e) {
+    return { motivo: String(e.message || e).slice(0, 40) };
+  }
+}
+
+// LA VPS, BLOQUEADA PARA LOS ANÓNIMOS (9 dic: «no funciona con ningún vídeo»).
+// Desde la VPS del dueño, a TODA forma de preguntar sin sesión (las tres
+// vistas previas, curl, Twitterbot) Instagram contesta lo mismo: a la página
+// de entrar con `is_from_rle`, el límite de visitas anónimas pasado. Desde
+// otra máquina, el mismo enlace salta a la publicación. Como los enlaces que
+// se pegan en el grupo son casi todos de compartir, no salía ningún vídeo.
+// Con sesión, Instagram no mira ese límite: se pregunta con la galleta de la
+// cuenta del dueño (INSTAGRAM_SESSIONID o data/instagram_cookies.txt), y solo
+// cuando los anónimos no pueden. Que la IP está bloqueada se recuerda media
+// hora, para no pedir en balde y alargar el bloqueo.
+const UA_CON_SESION = [
+  'curl/8.5.0',
+  'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
+];
+const BLOQUEO_ANONIMO_MS = 30 * 60 * 1000;
+let anonimoBloqueadoHasta = 0;
+
+// Las galletas de Instagram en una cabecera: la del .env, o las de
+// instagram.com del fichero Netscape. Nunca van al log.
+function galletasIg() {
+  const v = sesionIgDelEnv();
+  if (v) return `sessionid=${v}`;
+  if (!hayFicheroIg()) return null;
+  try {
+    const pares = require('fs').readFileSync(COOKIES_IG, 'utf8').split('\n')
+      .filter((l) => l.trim() && (!l.startsWith('#') || l.startsWith('#HttpOnly_')))
+      .map((l) => l.replace(/^#HttpOnly_/, '').split('\t'))
+      .filter((c) => c.length >= 7 && /(?:^|\.)instagram\.com$/i.test(c[0].replace(/^\./, '')))
+      .map((c) => `${c[5]}=${c[6].trim()}`);
+    return pares.length ? pares.join('; ') : null;
+  } catch { return null; }
+}
+
 async function enlaceDeCompartido(url) {
   const motivos = [];
-  for (const ua of UA_VISTA_PREVIA) {
-    let dir = url;
-    try {
-      for (let salto = 0; salto <= SALTOS_COMPARTIR; salto++) {
-        const r = await axios.get(dir, {
-          timeout: 10000, maxRedirects: 0, responseType: 'text',
-          headers: { 'User-Agent': ua }, validateStatus: () => true,
-        });
-        const donde = String(r?.headers?.location || '');
-        const pub = publicacionDeDireccion(donde, dir);
-        if (pub) return { enlace: pub };
-        const siguiente = salto < SALTOS_COMPARTIR && otroCompartir(donde, dir);
-        if (siguiente) { dir = siguiente; continue; }
-        // Si contesta con la página en vez del salto, la publicación va en su
-        // og:url o en su canónica, no en cualquier enlace de la página.
-        const m = /(?:og:url|canonical)"[^>]*?content="([^"]+)"|rel="canonical"[^>]*?href="([^"]+)"/i.exec(String(r?.data || ''));
-        const dePagina = m && publicacionDeDireccion(m[1] || m[2], dir);
-        if (dePagina) return { enlace: dePagina };
-        motivos.push(/\/accounts\/login/i.test(donde) ? 'pide sesión' : `contesta ${r?.status}`);
-        break;
-      }
-    } catch (e) {
-      motivos.push(String(e.message || e).slice(0, 40));
+  const galletas = galletasIg();
+  // Sin sesión se prueba siempre: no hay otra cosa que hacer.
+  const saltarAnonimos = galletas && Date.now() < anonimoBloqueadoHasta;
+  if (saltarAnonimos) motivos.push('sin sesión, bloqueado');
+  else {
+    let todosAEntrar = true;
+    for (const ua of UA_VISTA_PREVIA) {
+      const r = await seguirCompartido(url, ua);
+      if (r.enlace) { anonimoBloqueadoHasta = 0; return { enlace: r.enlace }; }
+      if (!r.entrar) todosAEntrar = false;
+      motivos.push(r.motivo);
     }
+    if (todosAEntrar) anonimoBloqueadoHasta = Date.now() + BLOQUEO_ANONIMO_MS;
+  }
+  if (!galletas) {
+    motivos.push('y no hay sesión de Instagram');
+    return { motivo: [...new Set(motivos)].join(', '), sinSesion: true };
+  }
+  for (const ua of UA_CON_SESION) {
+    const r = await seguirCompartido(url, ua, galletas);
+    if (r.enlace) return { enlace: r.enlace, conSesion: true };
+    motivos.push(`con sesión: ${r.motivo}`);
   }
   return { motivo: [...new Set(motivos)].join(', ') };
 }
@@ -3619,5 +3681,5 @@ module.exports = {
   _TOPE_WHATSAPP: TOPE_WHATSAPP,
   _TOPE_BAJADA: TOPE_BAJADA,
   esPerfil, traer, buscar, _aTandasDe: aTandasDe, _fotoEnteraPorBordes: fotoEnteraPorBordes, _tokenDeX: tokenDeX, buscarVarios, datosDeGif, prepararGif, _porFotosSueltas: porFotosSueltas, esAnimado, _porX: porX, _textoDeTuit: textoDeTuit, _textoCompletoDeTuit: textoCompletoDeTuit, _mejorVariante: mejorVariante, _variantesMp4: variantesMp4, _varianteQueCabe: varianteQueCabe, _pinesDe: pinesDe, _pinesDeResultados: pinesDeResultados, _huellaDe: huellaDe, _PIN: PIN, _olvidarGalletas: () => { galletasGuardadas = null; }, _ordenarPines: ordenarPines, _siguientePin: siguientePin, _puntuar: puntuar, _textoDePin: textoDePin, _olvidarVistos: () => { vistosPorClave.clear(); }, _marcarVisto: marcarVisto, enlaceDe, plataformaDe, hayApi, hayComoTraer, ultimosFallos, PLATAFORMAS, _porYtDlp: porYtDlp, _porApi: porApi, _porPinterest: porPinterest, _conAudioNivelado: conAudioNivelado, _medirAudio: medirAudio, _analizarMedio: analizarMedio, _API_DE: API_DE,
-  _porEspejoIg: porEspejoIg, _codigoIg: codigoIg, _codigoDeCompartido: codigoDeCompartido, haySesionIg, estadoSesionIg, _sesionIgDelEnv: sesionIgDelEnv, _olvidarEspejosCaidos: () => { espejoCaidoHasta.clear(); }, ESPEJOS_IG, TOPE_CARRUSEL_IG,
+  _porEspejoIg: porEspejoIg, _codigoIg: codigoIg, _codigoDeCompartido: codigoDeCompartido, haySesionIg, estadoSesionIg, _sesionIgDelEnv: sesionIgDelEnv, _olvidarBloqueoIg: () => { anonimoBloqueadoHasta = 0; }, _olvidarEspejosCaidos: () => { espejoCaidoHasta.clear(); }, ESPEJOS_IG, TOPE_CARRUSEL_IG,
   _montarPase: montarPase, _comoEnlaces: comoEnlaces, _porYtDlpFotos: porYtDlpFotos, _fotosDeFicha: fotosDeFicha, _esSinVideo: esSinVideo, _extensionDe: extensionDe, _imagenesDe: imagenesDe, _musicaDe: musicaDe, _medirFichero: medirFichero };

@@ -489,6 +489,19 @@ if (!bot) {
     // LO QUE NO SE VE SIN CUENTA NO ES UN FALLO DEL BOT (3 dic): privada, +18
     // o borrada. No se arregla con una API ni cambiando espejos, y en el grupo
     // ya se dijo así. Clave, para que salga sin -v.
+    // LOS ENLACES DE COMPARTIR (9 dic). Desde la VPS del dueño Instagram no
+    // le dice a ninguna visita anónima a dónde salta un /share/, y casi todo
+    // lo que se pega en el grupo es eso: sin sesión, !ig no saca casi nada.
+    if (red === 'instagram' && /no pude seguir el enlace de compartir/.test(f.motivo || '')) {
+      if (!haySesionIg()) {
+        mal(`!ig no puede seguir los enlaces de compartir de Instagram (${cuando}): a esta máquina no se lo dice sin sesión`,
+          'pon INSTAGRAM_SESSIONID en el .env (la galleta sessionid de instagram.com, de la cuenta secundaria) y ejecuta npm run update');
+      } else {
+        mal(`!ig: ni con la sesión de Instagram se pudo seguir un enlace de compartir (${cuando}): ${f.motivo}`,
+          'puede que Instagram haya cerrado esa sesión: entra en la cuenta, copia la galleta sessionid otra vez y ponla en INSTAGRAM_SESSIONID');
+      }
+      continue;
+    }
     // Sin sesión, lo +18 tiene arreglo y se dice cuál (4 dic).
     if (/no se ve sin cuenta/.test(f.motivo || '')) {
       if (red === 'instagram' && !haySesionIg()) {

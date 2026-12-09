@@ -140,6 +140,16 @@ Instagram le manda a entrar, antes borra la sesión. Si deja de entrar, `npm
 run estado` lo dice. Probado con una sesión inventada (yt-dlp la lleva y el
 bot ve que no entra); con una de verdad, no.
 
+**Y los `/share/`, con la sesión cuando la VPS está bloqueada** (dueño, 9 dic:
+«no funciona con ningún vídeo»). Desde la VPS del dueño, a TODA visita
+anónima (vistas previas, curl, Twitterbot) Instagram la manda a entrar con
+`is_from_rle`, y casi todo lo que se pega en el grupo es un enlace de
+compartir: no salía nada. Los enlaces normales (`/reel/…`) sí salían. Ahora,
+si los anónimos no pueden, el `/share/` se sigue con la galleta de la sesión
+(`INSTAGRAM_SESSIONID` o `data/instagram_cookies.txt`), y el bloqueo se
+recuerda media hora para no insistir. Sin sesión, `npm run estado` lo dice en
+rojo. Capa 135.
+
 ## La economía de otro bot, contestada
 
 Lo pidió el dueño (9 dic): «haz como hace Rockstar Games o hacía en sus días,

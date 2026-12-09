@@ -23214,6 +23214,32 @@ const intento=async(url)=>{
   fs.rmSync(tarro,{force:true});
   alYtdlp=null;
   redes._olvidarEspejosCaidos();
+  // G6-G8. La VPS bloqueada para los anónimos (9 dic: «no funciona con ningún
+  // vídeo»): a toda vista previa Instagram la manda a entrar con is_from_rle.
+  // Sin sesión, el motivo lo dice; con la del .env se pregunta con la galleta
+  // (y el bloqueo recordado se salta a los anónimos); con el fichero de
+  // galletas, van las de instagram.com y ninguna otra.
+  redes._olvidarBloqueoIg(); redes._olvidarEspejosCaidos();
+  const LOGIN6='https://www.instagram.com/accounts/login/?next=https%3A%2F%2Fwww.instagram.com%2Fshare%2FBAvps1%2F&is_from_rle';
+  const vistos6=[];
+  const vps=(clave,codigo)=>(o)=>{o=o||{};const h=o.headers||{};vistos6.push({ua:String(h['User-Agent']||''),galleta:h.Cookie||null});
+    return h.Cookie&&clave(h.Cookie)?{status:302,headers:{location:'https://www.instagram.com/reel/'+codigo+'/?igsh=x'},data:''}:{status:302,headers:{location:LOGIN6},data:''};};
+  red={'https://www.instagram.com/share/BAvps1/':vps((c)=>/sessionid=1234567890%3AvpsVPS%3A9/.test(c),'Vp5')};
+  r.g6=await intento('https://www.instagram.com/share/BAvps1/');
+  r.g6vistos=vistos6.splice(0);
+  process.env.INSTAGRAM_SESSIONID='sessionid=1234567890%3AvpsVPS%3A9';
+  red={'https://www.instagram.com/share/BAvps1/':vps((c)=>/sessionid=1234567890%3AvpsVPS%3A9/.test(c),'Vp5'),[oo('Vp5',0)]:V,[oo('Vp5',1)]:NO};
+  r.g7=await intento('https://www.instagram.com/share/BAvps1/');
+  r.g7vistos=vistos6.splice(0);
+  delete process.env.INSTAGRAM_SESSIONID;
+  redes._olvidarBloqueoIg();
+  const tarro8=path.join(ROOT,'data','instagram_cookies.txt');
+  fs.writeFileSync(tarro8,'# Netscape HTTP Cookie File\\n.instagram.com\\tTRUE\\t/\\tTRUE\\t1999999999\\tcsrftoken\\tabc\\n#HttpOnly_.instagram.com\\tTRUE\\t/\\tTRUE\\t1999999999\\tsessionid\\tFICH%3A1\\n.otra.com\\tTRUE\\t/\\tTRUE\\t1999999999\\totra\\tno\\n');
+  red={'https://www.instagram.com/share/BAvps1/':vps((c)=>/sessionid=FICH%3A1/.test(c)&&/csrftoken=abc/.test(c)&&!/otra=/.test(c),'Fc1')};
+  r.g8=await redes._codigoDeCompartido('https://www.instagram.com/share/BAvps1/');
+  r.g8vistos=vistos6.splice(0);
+  fs.rmSync(tarro8,{force:true});
+  redes._olvidarBloqueoIg(); redes._olvidarEspejosCaidos();
   console.log(JSON.stringify(r));
   try{fs.rmSync(ROOT,{recursive:true,force:true});}catch{}
   process.exit(0);
@@ -23298,6 +23324,14 @@ const intento=async(url)=>{
           `una sesión que Instagram ya no acepta no queda apuntada para npm run estado: ${JSON.stringify(r.s1sesion)}`);
         exige(r.s1.error === 'esa publicación no se puede ver sin cuenta (privada, +18 o ya no está)',
           `con sesión y sin poder sacarla, el grupo no recibe el mismo aviso: ${JSON.stringify(r.s1.error)}`);
+        exige(r.g6.error && /no pude seguir el enlace de compartir/.test(r.g6.error) && /no hay sesión/.test(r.g6.error)
+          && r.g6vistos.length === 3 && r.g6vistos.every((v) => !v.galleta),
+          `con la VPS bloqueada y sin sesión, el motivo no dice que falta la sesión, o se manda una galleta que no hay: ${JSON.stringify([r.g6.error, r.g6vistos])}`);
+        exige(r.g7.medios && r.g7.medios[0] && r.g7.medios[0].tipo === 'video' && r.g7vistos.length >= 1 && r.g7vistos.every((v) => v.galleta)
+          && /^curl\//.test(r.g7vistos[0].ua),
+          `con la VPS bloqueada y la sesión en el .env, el enlace de compartir no sale (o se sigue insistiendo sin sesión con el bloqueo recordado): ${JSON.stringify([r.g7.error || r.g7.medios, r.g7vistos])}`);
+        exige(r.g8 === 'Fc1' && r.g8vistos.filter((v) => !v.galleta).length === 3 && r.g8vistos.some((v) => v.galleta),
+          `con data/instagram_cookies.txt no se sigue el enlace de compartir con sus galletas de instagram.com (y solo esas): ${JSON.stringify([r.g8, r.g8vistos])}`);
         exige(r.s2vistos.length === 1 && r.s2vistos[0].igual && !r.s2vistos[0].esElBueno && r.s2intacto,
           `con data/instagram_cookies.txt, a yt-dlp va el fichero bueno (y lo devuelve sin la sesión) en vez de una copia: ${JSON.stringify([r.s2vistos, r.s2intacto])}`);
       }
