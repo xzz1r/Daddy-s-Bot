@@ -214,12 +214,59 @@ function sinRastro(enlace) {
 // repositorio. Solo se usa cuando los espejos no lo dan.
 const COOKIES_IG = path.join(__dirname, '../../data/instagram_cookies.txt');
 const SESION_IG_ESTADO = path.join(__dirname, '../../data/igSesion.json');
+// LO QUE HAY ESCRITO, TAL CUAL. 9 dic, en la VPS: la sesión estaba en el
+// .env y el bot no la leía («sesión leída: NO»), y con ella sin leer ningún
+// /share/ salía. dotenv se queda con la ÚLTIMA línea que nombra la variable,
+// así que una `INSTAGRAM_SESSIONID=` vacía detrás de la buena la borraba (y el
+// conteo de `grep '=.'` no la ve). Si del entorno llega vacía, se lee el .env
+// y vale la última línea con algo dentro.
+const ENV_BOT = path.join(__dirname, '../../.env');
+function lineasSesionIg() {
+  try {
+    return require('fs').readFileSync(ENV_BOT, 'utf8').split(/\r?\n/)
+      .map((l) => /^\s*(?:export\s+)?INSTAGRAM_SESSIONID\s*=(.*)$/.exec(l))
+      .filter(Boolean).map((m) => m[1].trim());
+  } catch { return []; }
+}
+function valorCrudoSesionIg() {
+  const delEntorno = String(process.env.INSTAGRAM_SESSIONID || '');
+  if (delEntorno.trim()) return delEntorno;
+  const conAlgo = lineasSesionIg().filter(Boolean);
+  return conAlgo.length ? conAlgo[conAlgo.length - 1] : '';
+}
+
+// EL VALOR, VENGA COMO VENGA. Lo copia una persona de un navegador o de una
+// extensión, a veces desde el móvil: comillas, espacios, caracteres
+// invisibles, el «sessionid=» delante, la cabecera de galletas entera, el JSON
+// que exporta Cookie-Editor o los dos puntos sin codificar (en el navegador
+// van como %3A). Lo que queda tiene que parecer una galleta.
+const INVISIBLES = /[\u00A0\u200B-\u200D\u2060\uFEFF]/g;
 function sesionIgDelEnv() {
-  let v = String(process.env.INSTAGRAM_SESSIONID || '').trim().replace(/^['"]|['"]$/g, '');
-  // Pegada con el nombre delante («sessionid=…») o con el resto de la línea de
-  // galletas detrás, vale igual.
-  v = v.replace(/^sessionid\s*[=:]\s*/i, '').replace(/;.*$/s, '').trim();
-  return /^[\w%.:-]{10,}$/.test(v) ? v : '';
+  let v = String(valorCrudoSesionIg()).replace(INVISIBLES, '').trim();
+  const json = /"name"\s*:\s*"sessionid"[^}]*?"value"\s*:\s*"([^"]+)"/i.exec(v)
+    || /"value"\s*:\s*"([^"]+)"[^}]*?"name"\s*:\s*"sessionid"/i.exec(v);
+  if (json) v = json[1];
+  v = v.replace(/^['"`]+|['"`]+$/g, '').trim();
+  const enCabecera = /(?:^|[;\s])sessionid\s*[=:]\s*([^;\s]+)/i.exec(v);
+  if (enCabecera) v = enCabecera[1];
+  v = v.replace(/;.*$/s, '').replace(/\s+/g, '').replace(/^['"`]+|['"`]+$/g, '');
+  if (v.includes(':') && !/%3A/i.test(v)) v = v.replace(/:/g, '%3A');
+  return /^[^\s;,"'`\\]{10,}$/.test(v) ? v : '';
+}
+
+// Para `npm run estado`: cómo es lo que hay escrito, sin enseñarlo.
+function formaSesionIg() {
+  const lineas = lineasSesionIg();
+  const crudo = valorCrudoSesionIg();
+  if (!crudo && !lineas.length) return null;
+  const raros = [...new Set(String(crudo).replace(/[\w%.:\-]/g, ''))]
+    .map((c) => (/\s/.test(c) ? 'espacios' : c === '"' || c === "'" || c === '`' ? 'comillas'
+      : INVISIBLES.test(c) ? 'invisibles' : `«${c}»`));
+  INVISIBLES.lastIndex = 0;
+  return {
+    lineas: lineas.length, conValor: lineas.filter(Boolean).length, largo: String(crudo).length,
+    raros: [...new Set(raros)], entendida: !!sesionIgDelEnv(),
+  };
 }
 const hayFicheroIg = () => { try { require('fs').accessSync(COOKIES_IG); return true; } catch { return false; } };
 const haySesionIg = () => !!sesionIgDelEnv() || hayFicheroIg();
@@ -3681,5 +3728,5 @@ module.exports = {
   _TOPE_WHATSAPP: TOPE_WHATSAPP,
   _TOPE_BAJADA: TOPE_BAJADA,
   esPerfil, traer, buscar, _aTandasDe: aTandasDe, _fotoEnteraPorBordes: fotoEnteraPorBordes, _tokenDeX: tokenDeX, buscarVarios, datosDeGif, prepararGif, _porFotosSueltas: porFotosSueltas, esAnimado, _porX: porX, _textoDeTuit: textoDeTuit, _textoCompletoDeTuit: textoCompletoDeTuit, _mejorVariante: mejorVariante, _variantesMp4: variantesMp4, _varianteQueCabe: varianteQueCabe, _pinesDe: pinesDe, _pinesDeResultados: pinesDeResultados, _huellaDe: huellaDe, _PIN: PIN, _olvidarGalletas: () => { galletasGuardadas = null; }, _ordenarPines: ordenarPines, _siguientePin: siguientePin, _puntuar: puntuar, _textoDePin: textoDePin, _olvidarVistos: () => { vistosPorClave.clear(); }, _marcarVisto: marcarVisto, enlaceDe, plataformaDe, hayApi, hayComoTraer, ultimosFallos, PLATAFORMAS, _porYtDlp: porYtDlp, _porApi: porApi, _porPinterest: porPinterest, _conAudioNivelado: conAudioNivelado, _medirAudio: medirAudio, _analizarMedio: analizarMedio, _API_DE: API_DE,
-  _porEspejoIg: porEspejoIg, _codigoIg: codigoIg, _codigoDeCompartido: codigoDeCompartido, haySesionIg, estadoSesionIg, _sesionIgDelEnv: sesionIgDelEnv, _olvidarBloqueoIg: () => { anonimoBloqueadoHasta = 0; }, _olvidarEspejosCaidos: () => { espejoCaidoHasta.clear(); }, ESPEJOS_IG, TOPE_CARRUSEL_IG,
+  _porEspejoIg: porEspejoIg, _codigoIg: codigoIg, _codigoDeCompartido: codigoDeCompartido, haySesionIg, estadoSesionIg, formaSesionIg, _sesionIgDelEnv: sesionIgDelEnv, _olvidarBloqueoIg: () => { anonimoBloqueadoHasta = 0; }, _olvidarEspejosCaidos: () => { espejoCaidoHasta.clear(); }, ESPEJOS_IG, TOPE_CARRUSEL_IG,
   _montarPase: montarPase, _comoEnlaces: comoEnlaces, _porYtDlpFotos: porYtDlpFotos, _fotosDeFicha: fotosDeFicha, _esSinVideo: esSinVideo, _extensionDe: extensionDe, _imagenesDe: imagenesDe, _musicaDe: musicaDe, _medirFichero: medirFichero };

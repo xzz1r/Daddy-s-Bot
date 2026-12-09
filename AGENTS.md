@@ -150,6 +150,15 @@ si los anónimos no pueden, el `/share/` se sigue con la galleta de la sesión
 recuerda media hora para no insistir. Sin sesión, `npm run estado` lo dice en
 rojo. Capa 135.
 
+**La sesión, leída venga como venga** (9 dic: estaba en el `.env` y el bot no
+la leía, «sesión leída: NO»). dotenv se queda con la última línea que nombra la
+variable, y una `INSTAGRAM_SESSIONID=` vacía detrás de la buena la borraba: si
+del entorno llega vacía, se lee el `.env` y vale la última con algo. Y el valor
+se limpia de comillas, espacios, invisibles, el `sessionid=` delante, la
+cabecera entera, el JSON de Cookie-Editor y los dos puntos sin codificar. Si
+aun así no se entiende, `npm run estado` dice cómo es (largo y qué lleva) sin
+enseñarlo, y avisa si hay más de una línea. Capa 135.
+
 ## La economía de otro bot, contestada
 
 Lo pidió el dueño (9 dic): «haz como hace Rockstar Games o hacía en sus días,

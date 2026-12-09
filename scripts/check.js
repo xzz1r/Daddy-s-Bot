@@ -23240,6 +23240,21 @@ const intento=async(url)=>{
   r.g8vistos=vistos6.splice(0);
   fs.rmSync(tarro8,{force:true});
   redes._olvidarBloqueoIg(); redes._olvidarEspejosCaidos();
+  // H. La sesión escrita y no leída (9 dic, en la VPS: «sesión leída: NO»).
+  // Una línea vacía detrás de la buena (dotenv se queda con la última), y el
+  // valor con comillas, invisibles, la cabecera entera, el JSON de
+  // Cookie-Editor o los dos puntos sin codificar.
+  delete process.env.INSTAGRAM_SESSIONID;
+  const envH=path.join(ROOT,'.env');
+  fs.writeFileSync(envH,'OTRA=1\\nINSTAGRAM_SESSIONID="5551234567%3AdupDUP%3A3%3AAYx\\u200b"\\nINSTAGRAM_SESSIONID=\\n');
+  r.hDup=redes._sesionIgDelEnv(); r.hDupHay=redes.haySesionIg(); r.hForma=redes.formaSesionIg();
+  fs.rmSync(envH,{force:true});
+  const forma=(v)=>{process.env.INSTAGRAM_SESSIONID=v;const x=redes._sesionIgDelEnv();delete process.env.INSTAGRAM_SESSIONID;return x;};
+  r.hFormas=[forma('csrftoken=abc; sessionid=5551234567%3AdupDUP%3A3%3AAYx; ds_user_id=1'),forma('5551234567:dupDUP:3:AYx'),
+    forma('[{"domain":".instagram.com","name":"sessionid","value":"5551234567%3AdupDUP%3A3%3AAYx"}]'),forma(' 5551234567%3AdupDUP%3A3%3AAYx\\r ')];
+  fs.writeFileSync(envH,'INSTAGRAM_SESSIONID=a b\\n');
+  r.hMala=redes.formaSesionIg();
+  fs.rmSync(envH,{force:true});
   console.log(JSON.stringify(r));
   try{fs.rmSync(ROOT,{recursive:true,force:true});}catch{}
   process.exit(0);
@@ -23332,6 +23347,12 @@ const intento=async(url)=>{
           `con la VPS bloqueada y la sesión en el .env, el enlace de compartir no sale (o se sigue insistiendo sin sesión con el bloqueo recordado): ${JSON.stringify([r.g7.error || r.g7.medios, r.g7vistos])}`);
         exige(r.g8 === 'Fc1' && r.g8vistos.filter((v) => !v.galleta).length === 3 && r.g8vistos.some((v) => v.galleta),
           `con data/instagram_cookies.txt no se sigue el enlace de compartir con sus galletas de instagram.com (y solo esas): ${JSON.stringify([r.g8, r.g8vistos])}`);
+        exige(r.hDup === '5551234567%3AdupDUP%3A3%3AAYx' && r.hDupHay === true && r.hForma && r.hForma.lineas === 2 && r.hForma.conValor === 1 && r.hForma.entendida,
+          `la sesión del .env no se lee con una línea vacía detrás, o con comillas e invisibles: ${JSON.stringify([r.hDup, r.hDupHay, r.hForma])}`);
+        exige(r.hFormas.every((x) => x === '5551234567%3AdupDUP%3A3%3AAYx'),
+          `la sesión no se saca de la cabecera entera, de los dos puntos sin codificar, del JSON de Cookie-Editor o con espacios alrededor: ${JSON.stringify(r.hFormas)}`);
+        exige(r.hMala && r.hMala.entendida === false && r.hMala.largo === 3 && r.hMala.raros.includes('espacios'),
+          `con un valor que no es una galleta, npm run estado no puede decir cómo es: ${JSON.stringify(r.hMala)}`);
         exige(r.s2vistos.length === 1 && r.s2vistos[0].igual && !r.s2vistos[0].esElBueno && r.s2intacto,
           `con data/instagram_cookies.txt, a yt-dlp va el fichero bueno (y lo devuelve sin la sesión) en vez de una copia: ${JSON.stringify([r.s2vistos, r.s2intacto])}`);
       }

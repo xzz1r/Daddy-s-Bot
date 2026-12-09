@@ -450,13 +450,23 @@ if (!bot) {
   let hayApi = () => false;
   let haySesionIg = () => false;
   let estadoSesionIg = () => null;
+  let formaSesionIg = () => null;
   try {
-    ({ ultimosFallos: fallos, hayApi, haySesionIg = haySesionIg, estadoSesionIg = estadoSesionIg } = require(path.join(RAIZ, 'src/utils/redes')));
+    ({ ultimosFallos: fallos, hayApi, haySesionIg = haySesionIg, estadoSesionIg = estadoSesionIg, formaSesionIg = formaSesionIg } = require(path.join(RAIZ, 'src/utils/redes')));
     fallos = fallos();
   } catch { fallos = {}; }
   // LA SESIÓN DE INSTAGRAM (4 dic): lo +18 y lo restringido solo sale con ella.
   // Si la última vez que se usó Instagram no la aceptó, se dice aquí: en el
   // grupo solo se ve que «no se puede ver sin cuenta».
+  // LA SESIÓN ESCRITA Y NO LEÍDA (9 dic: estaba en el .env y el bot no la
+  // usaba). Se dice cómo es lo que hay, sin enseñarlo.
+  const forma = formaSesionIg();
+  if (forma && !forma.entendida) {
+    mal(`INSTAGRAM_SESSIONID está en el .env, pero el bot no entiende el valor (${forma.largo} caracteres${forma.raros.length ? `; lleva ${forma.raros.join(', ')}` : ''})`,
+      'pon solo el valor de la galleta sessionid, tal cual lo da Cookie-Editor: empieza por números y lleva %3A');
+  } else if (forma && forma.lineas > 1) {
+    aviso(`hay ${forma.lineas} líneas INSTAGRAM_SESSIONID en el .env (${forma.conValor} con valor): el bot usa la última que tiene algo`, 'deja una sola');
+  }
   let sesion = haySesionIg() ? estadoSesionIg() : null;
   // LO DE ANTES DEL ARRANQUE NO VALE: con una galleta nueva y el bot
   // reiniciado, el rojo de la vieja se quedaba hasta el siguiente !ig +18.
