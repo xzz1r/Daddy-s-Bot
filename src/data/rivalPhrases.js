@@ -19,48 +19,48 @@
 
 // #bal: mirar el saldo en el otro bot.
 const BAL_BOT = [
-  'Le preguntas el saldo a la competencia en mi propio grupo. Esas monedas aquí no te compran ni un segundo de respeto.',
-  'Ese número que te va a soltar no lo puede robar nadie, ni apostar, ni envidiar. Aquí el aura tiene enemigos, y por eso vale.',
-  'Miras tu cartera con una almohadilla delante, como si tu dinero fuera tendencia en 2012.',
-  'Puedes tener millones en ese bot. En el top de aquí no sales ni de relleno.',
-  'Tu fortuna de allí, aquí dentro, pesa exactamente lo que vale: nada. No te llega ni para la comisión de un banco de verdad.',
-  'Le pides las cuentas a un bot que no te ha robado nunca. Claro que te parece un buen banco.',
-  'Tu saldo de allí no sale en ninguna lista de buscados, en ningún bote ni en ningún atraco. Dinero que no persigue nadie no es dinero.',
-  'Escribes #bal como quien abre la app de un banco de juguete. Aquí lo que tienes se juega, se roba y se pierde de verdad.',
+  'Ese bot de mierda no está en este grupo. Le estás pidiendo el saldo a la pared.',
+  'Tus monedas de ese bot aquí valen una mierda. Aquí se juega con aura.',
+  'Ese bot es una basura y su dinero también. Aquí tu saldo se mira como toca.',
+  'Le pides el saldo a un bot de mierda delante de mí. Aquí eso no existe.',
+  'Lo que te diga ese trasto me la suda: aquí no vale ni para empezar.',
+  'Aquí no hay #bal que valga. Ese bot es basura y lo sabes.',
+  'Ni con almohadilla delante se arregla esa porquería de bot. Tu dinero de allí, aquí, es cero.',
+  'Tu bot de confianza es una puta mierda. Aquí el aura es lo único que cuenta.',
 ];
 
 const BAL_TU = [
-  'Miras ese saldo con la ilusión de quien rasca un cupón, y te toca lo de siempre: una cifra que fuera de ese chat no vale una mierda.',
-  'Revisas tu dinero de mentira cada dos por tres y en el ranking de verdad no existes. Prioridades de muerto de hambre.',
-  'Tanto #bal para ver la misma mierda de ayer. Tu riqueza no sale de ese bot ni aunque la empujes.',
-  'Te pasas el día contando monedas que no existen. Al menos aquí, cuando eres pobre, te lo digo a la cara.',
-  'Cuentas tu dinero de juguete delante de todos. Rico en un bot que no es el mío: lo más triste que voy a leer hoy.',
-  '¿Cuánto tienes? Da igual la cifra. Con la mano que tienes para el dinero, aquí ya lo habrías perdido en la primera apuesta.',
-  'Miras el saldo de otro bot delante de mí, sin vergüenza ninguna. Para no tener dinero, de cara vas sobrado.',
-  'Te sabes de memoria cuánto tienes en ese bot y no sabes ni cómo se tira el aura. Así te luce el pelo.',
+  'Miras tu saldo en un bot de pena porque en el de verdad no tienes nada.',
+  'Pides tu saldo a la competencia y en mi top no existes. Das pena.',
+  'Tanto #bal y sigues siendo pobre aquí. Menos almohadilla y más jugar.',
+  'Te crees rico en ese bot cutre. Aquí no tienes ni para empezar.',
+  'Usas #bal en mi grupo. Me estás poniendo los cuernos, y encima con un bot feo.',
+  'Eres pobre aquí y rico en un bot que no vale nada. Lo segundo no le importa a nadie.',
+  'Cuentas monedas falsas delante de todos. Poca vergüenza tienes.',
+  'Tu saldo de allí es una mierda y el de aquí también. Ponte a jugar de una vez.',
 ];
 
 // #d all: guardarlo todo en el banco del otro bot.
 const DEPOSITO_BOT = [
-  'Lo metes todo con una letra y un «all» en inglés. Aquí guardar te cuesta, porque lo que se guarda vale algo.',
-  'Te llevas hasta la última moneda al banco de la competencia, y en mi grupo. Eso son cuernos con extracto bancario.',
-  'Escondes tu fortuna donde no la quiere robar nadie. Muy seguro todo, sobre todo porque no le interesa a nadie.',
-  'Proteges tus monedas de un atraco que no va a llegar nunca. Para robarte ahí, alguien tendría que querer lo que tienes.',
-  'Tu banco de allí no sale en ningún ranking de aquí. Lo que guardas ahí no lo ve ni quien te lo guarda.',
-  'Le confías todo a un bot que se maneja con almohadillas. Tus ahorros, metidos en un hashtag.',
-  'Guardas con un «#d all» lo que aquí no te daría ni para entrar en el top. Muy bien protegida tu miseria.',
-  'Te fías de un banco al que se le habla con una letra. Aquí la caja tiene comisión, fondo y espera, y por eso alguien quiere robarla.',
+  'Ese bot de mierda no está en este grupo. Estás guardando el dinero en el aire.',
+  'Lo metes todo en el banco de un bot basura. Aquí guardar te cuesta, porque vale algo.',
+  'El banco de ese bot es de mentira, igual que el bot. Aquí lo que tienes guardado vale algo.',
+  'Tus ahorros, en un bot que es pura porquería. Aquí sí te los pueden robar.',
+  'Le confías tu dinero a un trasto que no pinta nada. Aquí ese banco no existe.',
+  'Escribes «#d all» en mi grupo. Ese bot es basura y su banco, otra.',
+  'Tu dinero de allí no lo quiere ni el bote de aquí.',
+  'Ese bot no pinta nada aquí, y tu dinero en él tampoco.',
 ];
 
 const DEPOSITO_TU = [
-  'Lo guardas todo de golpe por si alguien te lo quita. Tranquilidad: con lo que tienes, no merece la pena ni atracarte.',
-  'Dices «all» con la cara de quien ingresa la nómina. Tu nómina es una cifra inventada y la guardas con miedo de verdad.',
-  'Tienes las prioridades donde tienes el dinero: en un bot que no es este, y en el aura de aquí sin un mísero punto.',
-  'Te veo meterlo todo en ese banco con una prisa que da pena. Nadie viene a por tu dinero de juguete.',
-  'Ahorras en un bot ajeno como si fueras a jubilarte con eso. Con tu cabeza, aquí durarías dos apuestas.',
-  'Lo mandas todo al banco con una sola letra porque escribir más te agota. Así te va con el dinero y con todo lo demás.',
-  'Lo metes todo a la primera porque sabes que lo perderías en cuanto te descuides. Conocerte tanto debe de doler.',
-  'Has escrito «all» con una seguridad que no has puesto en nada en tu vida. Lástima que fuera para esconder calderilla.',
+  'Lo guardas todo en un bot cutre porque aquí no tienes nada que guardar.',
+  'Tanto miedo a que te roben y lo que tienes no vale una mierda.',
+  'Escondes calderilla en el bot de otro. Aquí no te da ni para entrar en el top.',
+  'Te veo meterlo todo en ese bot con prisa. Nadie va a por tu dinero de juguete.',
+  'Pones «all» como si tuvieras algo. No tienes nada, ni allí ni aquí.',
+  'Una letra para guardarlo todo. Escribir más se te hace cuesta arriba, se nota.',
+  'Ahorras en el bot de otro y aquí sigues sin un punto de aura. Das lástima.',
+  'Guardas tu dinero falso con miedo de verdad. Lo más triste que he leído hoy.',
 ];
 
 module.exports = { BAL_BOT, BAL_TU, DEPOSITO_BOT, DEPOSITO_TU };
