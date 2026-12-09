@@ -451,8 +451,9 @@ if (!bot) {
   let haySesionIg = () => false;
   let estadoSesionIg = () => null;
   let formaSesionIg = () => null;
+  let estadoBloqueoIg = () => null;
   try {
-    ({ ultimosFallos: fallos, hayApi, haySesionIg = haySesionIg, estadoSesionIg = estadoSesionIg, formaSesionIg = formaSesionIg } = require(path.join(RAIZ, 'src/utils/redes')));
+    ({ ultimosFallos: fallos, hayApi, haySesionIg = haySesionIg, estadoSesionIg = estadoSesionIg, formaSesionIg = formaSesionIg, estadoBloqueoIg = estadoBloqueoIg } = require(path.join(RAIZ, 'src/utils/redes')));
     fallos = fallos();
   } catch { fallos = {}; }
   // LA SESIÓN DE INSTAGRAM (4 dic): lo +18 y lo restringido solo sale con ella.
@@ -466,6 +467,16 @@ if (!bot) {
       'pon solo el valor de la galleta sessionid, tal cual lo da Cookie-Editor: empieza por números y lleva %3A');
   } else if (forma && forma.lineas > 1) {
     aviso(`hay ${forma.lineas} líneas INSTAGRAM_SESSIONID en el .env (${forma.conValor} con valor): el bot usa la última que tiene algo`, 'deja una sola');
+  }
+  // EL BLOQUEO DE INSTAGRAM A ESTA MÁQUINA (9 dic). Mientras dura, el bot no le
+  // pregunta sin sesión (solo una prueba cada media hora): los /reel/ siguen
+  // saliendo por los espejos, los enlaces de compartir no.
+  const bloqueoIg = estadoBloqueoIg();
+  if (bloqueoIg && bloqueoIg.hasta > Date.now()) {
+    aviso(`Instagram bloquea a esta máquina las visitas sin sesión${bloqueoIg.desde ? ` desde ${new Date(bloqueoIg.desde).toLocaleString('es-ES')}` : ''}: los enlaces de compartir de !ig no se abren, los /reel/ sí`,
+      'el bot no le pregunta hasta que se levante (prueba una vez cada media hora); con INSTAGRAM_SESSIONID en el .env se abren igual');
+  } else if (bloqueoIg && bloqueoIg.levantado && Date.now() - bloqueoIg.levantado < 24 * 3600000) {
+    bien(`Instagram volvió a contestar a esta máquina sin sesión (${new Date(bloqueoIg.levantado).toLocaleString('es-ES')})`, true);
   }
   let sesion = haySesionIg() ? estadoSesionIg() : null;
   // LO DE ANTES DEL ARRANQUE NO VALE: con una galleta nueva y el bot
@@ -502,7 +513,7 @@ if (!bot) {
     // LOS ENLACES DE COMPARTIR (9 dic). Desde la VPS del dueño Instagram no
     // le dice a ninguna visita anónima a dónde salta un /share/, y casi todo
     // lo que se pega en el grupo es eso: sin sesión, !ig no saca casi nada.
-    if (red === 'instagram' && /no pude seguir el enlace de compartir/.test(f.motivo || '')) {
+    if (red === 'instagram' && /no pude seguir el enlace de compartir|no me deja abrir enlaces de compartir/.test(f.motivo || '')) {
       if (!haySesionIg()) {
         mal(`!ig no puede seguir los enlaces de compartir de Instagram (${cuando}): a esta máquina no se lo dice sin sesión`,
           'pon INSTAGRAM_SESSIONID en el .env (la galleta sessionid de instagram.com, de la cuenta secundaria) y ejecuta npm run update');

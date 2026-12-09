@@ -481,8 +481,54 @@ const UA_CON_SESION = [
   'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
 ];
-const BLOQUEO_ANONIMO_MS = 30 * 60 * 1000;
+// EL BOT NO ALARGA SU PROPIO BLOQUEO (9 dic, el dueño: «el problema es
+// interno, de la VPS»). Cada !ig con /share/ que fallaba le hacía a Instagram
+// unas siete peticiones sin sesión desde la VPS (tres para seguir el enlace,
+// hasta tres yt-dlp y uno más buscando fotos), y en el grupo se reintenta: el
+// límite de visitas anónimas (`is_from_rle`) no se iba nunca. Ahora, en cuanto
+// Instagram manda a entrar, el bot deja de preguntarle sin sesión dos horas, y
+// solo prueba UNA vez cada media hora si ya se ha levantado. Se guarda en
+// data/, que un reinicio no vuelva a empezar a insistir. Los espejos no tocan
+// instagram.com desde la VPS: los /reel/ siguen saliendo igual.
+const BLOQUEO_ANONIMO_MS = 2 * 60 * 60 * 1000;
+const SONDA_IG_MS = 30 * 60 * 1000;
+const BLOQUEO_IG = path.join(__dirname, '../../data/igBloqueo.json');
 let anonimoBloqueadoHasta = 0;
+let ultimaSondaIg = 0;
+let bloqueoLeido = false;
+function leerBloqueoIg() {
+  if (bloqueoLeido) return;
+  bloqueoLeido = true;
+  try {
+    const b = JSON.parse(require('fs').readFileSync(BLOQUEO_IG, 'utf8'));
+    anonimoBloqueadoHasta = Number(b.hasta) || 0;
+    ultimaSondaIg = Number(b.sonda) || 0;
+  } catch { /* sin bloqueo apuntado */ }
+}
+function guardarBloqueoIg(extra = {}) {
+  try {
+    require('fs').writeFileSync(BLOQUEO_IG, JSON.stringify({ hasta: anonimoBloqueadoHasta, sonda: ultimaSondaIg, ...extra }));
+  } catch { /* un cuaderno no tumba nada */ }
+}
+function igBloqueado() { leerBloqueoIg(); return Date.now() < anonimoBloqueadoHasta; }
+function marcarBloqueoIg(porque) {
+  leerBloqueoIg();
+  const nuevo = !igBloqueado();
+  anonimoBloqueadoHasta = Date.now() + BLOQUEO_ANONIMO_MS;
+  if (!ultimaSondaIg || nuevo) ultimaSondaIg = Date.now();
+  guardarBloqueoIg({ desde: nuevo ? Date.now() : undefined, porque });
+  if (nuevo) logger.warn(`redes: Instagram bloquea al servidor sin sesión (${porque}); no se le pregunta en dos horas`);
+}
+function levantarBloqueoIg() {
+  leerBloqueoIg();
+  if (!anonimoBloqueadoHasta) return;
+  anonimoBloqueadoHasta = 0;
+  guardarBloqueoIg({ levantado: Date.now() });
+  logger.info('redes: Instagram vuelve a contestar al servidor sin sesión');
+}
+function estadoBloqueoIg() {
+  try { return JSON.parse(require('fs').readFileSync(BLOQUEO_IG, 'utf8')); } catch { return null; }
+}
 
 // Las galletas de Instagram en una cabecera: la del .env, o las de
 // instagram.com del fichero Netscape. Nunca van al log.
@@ -503,22 +549,25 @@ function galletasIg() {
 async function enlaceDeCompartido(url) {
   const motivos = [];
   const galletas = galletasIg();
-  // Sin sesión se prueba siempre: no hay otra cosa que hacer.
-  const saltarAnonimos = galletas && Date.now() < anonimoBloqueadoHasta;
-  if (saltarAnonimos) motivos.push('sin sesión, bloqueado');
-  else {
-    let todosAEntrar = true;
-    for (const ua of UA_VISTA_PREVIA) {
-      const r = await seguirCompartido(url, ua);
-      if (r.enlace) { anonimoBloqueadoHasta = 0; return { enlace: r.enlace }; }
-      if (!r.entrar) todosAEntrar = false;
-      motivos.push(r.motivo);
-    }
-    if (todosAEntrar) anonimoBloqueadoHasta = Date.now() + BLOQUEO_ANONIMO_MS;
+  // Bloqueado: sin sesión no se pregunta, salvo la sonda de cada media hora,
+  // con una sola forma de preguntar.
+  const bloqueado = igBloqueado();
+  const tocaSonda = bloqueado && Date.now() - ultimaSondaIg >= SONDA_IG_MS;
+  const formas = !bloqueado ? UA_VISTA_PREVIA : tocaSonda ? UA_VISTA_PREVIA.slice(0, 1) : [];
+  if (tocaSonda) { ultimaSondaIg = Date.now(); guardarBloqueoIg(); }
+  if (!formas.length) motivos.push('Instagram bloquea al servidor sin sesión');
+  let todosAEntrar = formas.length > 0;
+  for (const ua of formas) {
+    const r = await seguirCompartido(url, ua);
+    if (r.enlace) { levantarBloqueoIg(); return { enlace: r.enlace }; }
+    if (!r.entrar) todosAEntrar = false;
+    motivos.push(r.motivo);
   }
+  if (todosAEntrar) marcarBloqueoIg('un enlace de compartir manda a entrar');
+  const sigueBloqueado = igBloqueado();
   if (!galletas) {
     motivos.push('y no hay sesión de Instagram');
-    return { motivo: [...new Set(motivos)].join(', '), sinSesion: true };
+    return { motivo: [...new Set(motivos)].join(', '), sinSesion: true, bloqueado: sigueBloqueado };
   }
   for (const ua of UA_CON_SESION) {
     const r = await seguirCompartido(url, ua, galletas);
@@ -532,6 +581,8 @@ const codigoDeCompartido = async (url) => codigoIg((await enlaceDeCompartido(url
 // Lo que se dice en el grupo de lo que ningún espejo ve. «ya no está» es lo
 // que el comando reconoce para decirlo tal cual.
 const NO_PUBLICA = 'esa publicación no se puede ver sin cuenta (privada, +18 o ya no está)';
+// Y lo que se dice cuando Instagram no deja seguir un enlace de compartir.
+const SIN_COMPARTIR = 'Instagram no me deja abrir enlaces de compartir ahora mismo';
 
 // Lo que dice un espejo cuando no da nada: unos KB bastan, que hay páginas de
 // medio mega. Nunca lanza.
@@ -3482,6 +3533,11 @@ async function traer(url, plataforma, { avisar = null } = {}) {
       else {
         compartido = `no pude seguir el enlace de compartir (${seguido.motivo || 'no salta'})`;
         logger.warn(`redes: ${compartido}`);
+        // Sin el código ningún espejo puede, y yt-dlp solo alargaría el
+        // bloqueo: se dice en el grupo y no se insiste.
+        if (seguido.bloqueado && seguido.sinSesion) {
+          throw Object.assign(new Error(SIN_COMPARTIR), { compartidoBloqueado: true, detalle: compartido });
+        }
       }
     }
     let fallaApi = null;
@@ -3575,9 +3631,19 @@ async function traer(url, plataforma, { avisar = null } = {}) {
     // bloqueado, asi que contar SOLO su mensaje decia «la web bloquea al
     // servidor» cuando lo que habia pasado era otra cosa, y mandaba a arreglar
     // donde no era.
+    // Con Instagram bloqueando al servidor y sin sesión, yt-dlp no se lanza:
+    // le preguntaría a instagram.com y alargaría el bloqueo.
+    if (!fichero && plataforma === 'instagram' && !haySesionIg() && igBloqueado()) {
+      const antes = [compartido, fallaApi, fallaEspejos && `los espejos: ${fallaEspejos}`].filter(Boolean).join(' · ');
+      throw new Error(`${antes ? `${antes} · ` : ''}y yt-dlp no se prueba: Instagram bloquea al servidor sin sesión`);
+    }
     try {
       if (!fichero) fichero = await porYtDlp(url, plataforma, soltarHueco);
     } catch (e) {
+      // Si Instagram le manda a entrar o le corta por exceso, queda apuntado.
+      if (plataforma === 'instagram' && !haySesionIg() && /login page|rate.?limit|HTTP Error 429|Too Many Requests/i.test(String(e.message || ''))) {
+        marcarBloqueoIg('yt-dlp: ' + String(e.message).slice(0, 60));
+      }
       // UN TUIT DE FOTOS NO ES UN FALLO. yt-dlp contesta «No video formats
       // found» y hasta aqui eso moria como error, asi que *!x* con un tuit de
       // fotos —la mitad de lo que se comparte— decia «no he podido traerlo».
@@ -3728,5 +3794,5 @@ module.exports = {
   _TOPE_WHATSAPP: TOPE_WHATSAPP,
   _TOPE_BAJADA: TOPE_BAJADA,
   esPerfil, traer, buscar, _aTandasDe: aTandasDe, _fotoEnteraPorBordes: fotoEnteraPorBordes, _tokenDeX: tokenDeX, buscarVarios, datosDeGif, prepararGif, _porFotosSueltas: porFotosSueltas, esAnimado, _porX: porX, _textoDeTuit: textoDeTuit, _textoCompletoDeTuit: textoCompletoDeTuit, _mejorVariante: mejorVariante, _variantesMp4: variantesMp4, _varianteQueCabe: varianteQueCabe, _pinesDe: pinesDe, _pinesDeResultados: pinesDeResultados, _huellaDe: huellaDe, _PIN: PIN, _olvidarGalletas: () => { galletasGuardadas = null; }, _ordenarPines: ordenarPines, _siguientePin: siguientePin, _puntuar: puntuar, _textoDePin: textoDePin, _olvidarVistos: () => { vistosPorClave.clear(); }, _marcarVisto: marcarVisto, enlaceDe, plataformaDe, hayApi, hayComoTraer, ultimosFallos, PLATAFORMAS, _porYtDlp: porYtDlp, _porApi: porApi, _porPinterest: porPinterest, _conAudioNivelado: conAudioNivelado, _medirAudio: medirAudio, _analizarMedio: analizarMedio, _API_DE: API_DE,
-  _porEspejoIg: porEspejoIg, _codigoIg: codigoIg, _codigoDeCompartido: codigoDeCompartido, haySesionIg, estadoSesionIg, formaSesionIg, _sesionIgDelEnv: sesionIgDelEnv, _olvidarBloqueoIg: () => { anonimoBloqueadoHasta = 0; }, _olvidarEspejosCaidos: () => { espejoCaidoHasta.clear(); }, ESPEJOS_IG, TOPE_CARRUSEL_IG,
+  _porEspejoIg: porEspejoIg, _codigoIg: codigoIg, _codigoDeCompartido: codigoDeCompartido, haySesionIg, estadoSesionIg, formaSesionIg, estadoBloqueoIg, _sesionIgDelEnv: sesionIgDelEnv, _olvidarBloqueoIg: () => { anonimoBloqueadoHasta = 0; ultimaSondaIg = 0; bloqueoLeido = true; try { require('fs').rmSync(BLOQUEO_IG, { force: true }); } catch {} }, _tocaSondaIg: () => { ultimaSondaIg = 0; }, _olvidarEspejosCaidos: () => { espejoCaidoHasta.clear(); }, ESPEJOS_IG, TOPE_CARRUSEL_IG,
   _montarPase: montarPase, _comoEnlaces: comoEnlaces, _porYtDlpFotos: porYtDlpFotos, _fotosDeFicha: fotosDeFicha, _esSinVideo: esSinVideo, _extensionDe: extensionDe, _imagenesDe: imagenesDe, _musicaDe: musicaDe, _medirFichero: medirFichero };

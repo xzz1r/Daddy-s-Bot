@@ -289,7 +289,7 @@ async function hazRed(sock, msg, args, groupMeta, plataforma, consultaDada = nul
     // «ya no está» es el tuit borrado o de cuenta privada: X lo dice con todas
     // las letras y se repite tal cual. Echarle la culpa al bot de un tuit que
     // no existe hace que quien lo pego lo reintente tres veces.
-    const sinVideo = /no es un vídeo|no trae vídeo|no trae ni fotos|ya no está/.test(e.message);
+    const sinVideo = /no es un vídeo|no trae vídeo|no trae ni fotos|ya no está|no me deja abrir enlaces/.test(e.message);
     // Y el tercero: no hay nada con ese nombre. Es el unico motivo de una
     // busqueda que quien la escribio puede arreglar — escribiendo otra cosa.
     const sinResultados = /no encontré nada/.test(e.message);

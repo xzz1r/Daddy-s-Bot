@@ -150,6 +150,18 @@ si los anónimos no pueden, el `/share/` se sigue con la galleta de la sesión
 recuerda media hora para no insistir. Sin sesión, `npm run estado` lo dice en
 rojo. Capa 135.
 
+**Y el bot no alarga su propio bloqueo** (dueño, 9 dic: «se supone que no
+íbamos a utilizar una cuenta… el problema es interno, de la VPS»). La descarga
+no toca instagram.com (la hacen los espejos, desde su IP); lo que sí lo tocaba
+era cada `!ig` fallido: unas siete peticiones sin sesión desde la VPS (tres para
+seguir el `/share/`, hasta tres yt-dlp y otro buscando fotos), con la gente
+reintentando. Ahora, en cuanto Instagram manda a entrar, el bot no le pregunta
+sin sesión en dos horas (yt-dlp tampoco) y solo prueba una vez cada media hora
+si se ha levantado; se guarda en `data/igBloqueo.json`. En el grupo se dice
+«Instagram no me deja abrir enlaces de compartir ahora mismo» y los `/reel/`
+siguen saliendo. `npm run estado` dice desde cuándo y cuándo se levantó. La
+sesión es opcional: con ella los `/share/` se abren aunque haya bloqueo. Capa 135.
+
 **La sesión, leída venga como venga** (9 dic: estaba en el `.env` y el bot no
 la leía, «sesión leída: NO»). dotenv se queda con la última línea que nombra la
 variable, y una `INSTAGRAM_SESSIONID=` vacía detrás de la buena la borraba: si

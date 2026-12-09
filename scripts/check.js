@@ -23155,7 +23155,7 @@ const intento=async(url)=>{
   // G4. Ninguna vista previa consigue el salto: se dice en el motivo.
   red={[COMP]:()=>({status:302,headers:{location:'https://www.instagram.com/accounts/login/?next=x'},data:''})};
   r.g4=await intento(COMP);
-  redes._olvidarEspejosCaidos();
+  redes._olvidarEspejosCaidos(); redes._olvidarBloqueoIg();
   // I. Privada o borrada: oo dice 429 «could not supply this public link» y hh
   // 404. Eso se dice tal cual en el grupo, sin esperar a yt-dlp (sin sesión).
   const NOPUB=[429,'text/plain; charset=utf-8',Buffer.from('Instagram could not supply this public link. Only public posts, profiles, and active public stories are supported.')];
@@ -23227,11 +23227,21 @@ const intento=async(url)=>{
   red={'https://www.instagram.com/share/BAvps1/':vps((c)=>/sessionid=1234567890%3AvpsVPS%3A9/.test(c),'Vp5')};
   r.g6=await intento('https://www.instagram.com/share/BAvps1/');
   r.g6vistos=vistos6.splice(0);
+  // G6b. Ya bloqueado y sin sesión: ni una petición más a Instagram.
+  r.g6b=await intento('https://www.instagram.com/share/BAvps1/');
+  r.g6bvistos=vistos6.splice(0);
   process.env.INSTAGRAM_SESSIONID='sessionid=1234567890%3AvpsVPS%3A9';
   red={'https://www.instagram.com/share/BAvps1/':vps((c)=>/sessionid=1234567890%3AvpsVPS%3A9/.test(c),'Vp5'),[oo('Vp5',0)]:V,[oo('Vp5',1)]:NO};
   r.g7=await intento('https://www.instagram.com/share/BAvps1/');
   r.g7vistos=vistos6.splice(0);
   delete process.env.INSTAGRAM_SESSIONID;
+  // G9. La sonda de cada media hora: una sola pregunta sin sesión y, si
+  // Instagram ya contesta, el bloqueo se levanta.
+  redes._tocaSondaIg();
+  red={'https://www.instagram.com/share/BAvps1/':(o)=>{o=o||{};vistos6.push({ua:String((o.headers||{})['User-Agent']||''),galleta:(o.headers||{}).Cookie||null});return {status:302,headers:{location:'https://www.instagram.com/p/Sd9/'},data:''};}};
+  r.g9=await redes._codigoDeCompartido('https://www.instagram.com/share/BAvps1/');
+  r.g9vistos=vistos6.splice(0);
+  r.g9bloqueo=redes.estadoBloqueoIg();
   redes._olvidarBloqueoIg();
   const tarro8=path.join(ROOT,'data','instagram_cookies.txt');
   fs.writeFileSync(tarro8,'# Netscape HTTP Cookie File\\n.instagram.com\\tTRUE\\t/\\tTRUE\\t1999999999\\tcsrftoken\\tabc\\n#HttpOnly_.instagram.com\\tTRUE\\t/\\tTRUE\\t1999999999\\tsessionid\\tFICH%3A1\\n.otra.com\\tTRUE\\t/\\tTRUE\\t1999999999\\totra\\tno\\n');
@@ -23317,8 +23327,8 @@ const intento=async(url)=>{
           `un enlace de compartir no llega al espejo con el código de su publicación: ${JSON.stringify(r.g2)}`);
         exige(r.g3.error && r.g3.yt === 1 && r.g3.enlaces[0] === 'https://www.instagram.com/reel/Sh4r3/',
           `a yt-dlp le llega el /share/ y no la publicación: ${JSON.stringify(r.g3.enlaces)} (${r.g3.error || ''})`);
-        exige(r.g4.error && /no pude seguir el enlace de compartir/.test(r.g4.error),
-          `si no se puede seguir el enlace de compartir, el motivo no lo dice: ${r.g4.error || JSON.stringify(r.g4)}`);
+        exige(r.g4.error === 'Instagram no me deja abrir enlaces de compartir ahora mismo' && r.g4.yt === 0,
+          `si Instagram no deja seguir el enlace de compartir (y no hay sesión), no se dice así en el grupo o se lanza yt-dlp igual: ${JSON.stringify(r.g4)}`);
         // I, J, K
         exige(r.i.error === 'esa publicación no se puede ver sin cuenta (privada, +18 o ya no está)' && r.i.yt === 0,
           `una publicación que ningún espejo ve no se dice así (o se espera a yt-dlp sin sesión): ${JSON.stringify(r.i)}`);
@@ -23339,9 +23349,13 @@ const intento=async(url)=>{
           `una sesión que Instagram ya no acepta no queda apuntada para npm run estado: ${JSON.stringify(r.s1sesion)}`);
         exige(r.s1.error === 'esa publicación no se puede ver sin cuenta (privada, +18 o ya no está)',
           `con sesión y sin poder sacarla, el grupo no recibe el mismo aviso: ${JSON.stringify(r.s1.error)}`);
-        exige(r.g6.error && /no pude seguir el enlace de compartir/.test(r.g6.error) && /no hay sesión/.test(r.g6.error)
+        exige(r.g6.error === 'Instagram no me deja abrir enlaces de compartir ahora mismo' && r.g6.yt === 0
           && r.g6vistos.length === 3 && r.g6vistos.every((v) => !v.galleta),
-          `con la VPS bloqueada y sin sesión, el motivo no dice que falta la sesión, o se manda una galleta que no hay: ${JSON.stringify([r.g6.error, r.g6vistos])}`);
+          `con la VPS bloqueada y sin sesión, no se dice así, se lanza yt-dlp o se manda una galleta que no hay: ${JSON.stringify([r.g6.error, r.g6.yt, r.g6vistos])}`);
+        exige(r.g6b.error === 'Instagram no me deja abrir enlaces de compartir ahora mismo' && r.g6bvistos.length === 0 && r.g6b.yt === 0,
+          `con Instagram ya bloqueando, el bot le sigue preguntando sin sesión y alarga su propio bloqueo: ${JSON.stringify([r.g6bvistos, r.g6b.yt])}`);
+        exige(r.g9 === 'Sd9' && r.g9vistos.length === 1 && !r.g9vistos[0].galleta && r.g9bloqueo && !r.g9bloqueo.hasta,
+          `la sonda de cada media hora no pregunta una sola vez sin sesión, o no levanta el bloqueo cuando Instagram ya contesta: ${JSON.stringify([r.g9, r.g9vistos, r.g9bloqueo])}`);
         exige(r.g7.medios && r.g7.medios[0] && r.g7.medios[0].tipo === 'video' && r.g7vistos.length >= 1 && r.g7vistos.every((v) => v.galleta)
           && /^curl\//.test(r.g7vistos[0].ua),
           `con la VPS bloqueada y la sesión en el .env, el enlace de compartir no sale (o se sigue insistiendo sin sesión con el bloqueo recordado): ${JSON.stringify([r.g7.error || r.g7.medios, r.g7vistos])}`);
