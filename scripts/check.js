@@ -1649,9 +1649,11 @@ const di=async(quien,texto,extra)=>{
       'desaparecio el freno de anuncios: una rafaga de enlaces duplica el ruido en el grupo');
     // Los tres anuncios de moderacion tienen que pasar por el.
     for (const [etq, re] of [
-      ['la expulsion por enlace', /puedeAnunciar\(jid, sender\)\) \{\s*\n\s*sock\.sendMessage\(jid, \{\s*\n\s*text: fuera/],
-      ['el ban por enlaces',      /if \(puedeAnunciar\(jid, sender\)\) sock\.sendMessage\(jid, \{/],
-      ['el aviso de antiempresa', /if \(puedeAnunciar\(jid, sender\)\) \{\s*\n\s*sock\.sendMessage\(jid, \{\s*\n\s*text: `\*Anti-empresa:/],
+      // El aviso va antes de echar, como en !kick (dueño, 13 dic): sin freno, se
+      // echa callado; con freno, avisarYEchar.
+      ['la expulsion por enlace', /puedeAnunciar\(jid, sender\)\s*\n\s*\? await avisarYEchar\(sock, jid, sender, \{\s*\n\s*text: `@\$\{sender\.split\('@'\)\[0\]\} expulsado por enviar enlaces/],
+      ['el ban por enlaces',      /if \(puedeAnunciar\(jid, sender\)\) \{\s*\n\s*await avisarYEchar\(sock, jid, sender, \{/],
+      ['el aviso de antiempresa', /puedeAnunciar\(jid, sender\)\s*\n\s*\? await avisarYEchar\(sock, jid, sender, \{\s*\n\s*text: `\*Anti-empresa:/],
     ]) {
       exige(re.test(mh), `${etq} anuncia sin pasar por el freno: una rafaga inunda el grupo`);
     }
