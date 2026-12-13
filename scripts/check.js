@@ -28052,7 +28052,7 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
       const todas = Object.values(F191).flat().map((f) => f.replace(/%Y/g, anyo));
       let colada = null;
       for (let i = 0; i < 30 && !colada; i++) {
-        for (const quien of [['34600191001@s.whatsapp.net'], ['34600191001@s.whatsapp.net', '34600191002@s.whatsapp.net']]) {
+        for (const quien of [['34600009101@s.whatsapp.net'], ['34600009101@s.whatsapp.net', '34600009102@s.whatsapp.net']]) {
           const t = String(avisoDeKick(quien, '120363000000000191@g.us') || '');
           if (todas.some((f) => t.includes(f)) || /\)\s*$/.test(t) && / \([^()]{25,}\)\s*$/.test(t)) colada = t;
         }
@@ -28081,24 +28081,24 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
         await BL.unbanAccount([quien]).catch(() => {});
         return String((dicho.filter((c) => /lista negra/i.test(c.text || '')).pop() || {}).text || '');
       };
-      const echado = await prueba('34600191011@s.whatsapp.net', true, false);
+      const echado = await prueba('34600009111@s.whatsapp.net', true, false);
       const m = / Expulsado\. \(([^()]+)\)\n/.exec(echado);
       exige(m && F191.BAN.includes(m[1]) && /\nCon \*!antifake on\*/.test(echado),
         `*!fkban* echando no lleva la pulla de BAN entre «Expulsado.» y la línea del antifake: ${JSON.stringify(echado)}`);
-      const fueraDelGrupo = await prueba('34600191012@s.whatsapp.net', false, false);
+      const fueraDelGrupo = await prueba('34600009112@s.whatsapp.net', false, false);
       const llevaBan = (t) => F191.BAN.some((f) => t.includes(`(${f})`));
       exige(fueraDelGrupo && !llevaBan(fueraDelGrupo), `*!fkban* a quien no está en el grupo lleva pulla: ${JSON.stringify(fueraDelGrupo)}`);
-      const noSale = await prueba('34600191013@s.whatsapp.net', true, true);
+      const noSale = await prueba('34600009113@s.whatsapp.net', true, true);
       exige(noSale && !/Expulsado/.test(noSale) && !llevaBan(noSale), `*!fkban* sin poder echar lleva pulla o dice «Expulsado»: ${JSON.stringify(noSale)}`);
     }
 
     // El ban del spam de texto: con «fuera», la pulla de SPAM; sin, nada.
     {
       const ST = require(path.join(R, 'src/utils/spamTexto'));
-      const si = ST.textoBan('120363000000000191@g.us', '34600191021@s.whatsapp.net', { fuera: true });
+      const si = ST.textoBan('120363000000000191@g.us', '34600009121@s.whatsapp.net', { fuera: true });
       const m = / \(([^()]+)\)$/.exec(si);
       exige(m && F191.SPAM.includes(m[1]), `el ban del spam de texto no lleva detrás la pulla de SPAM: ${JSON.stringify(si)}`);
-      const no = ST.textoBan('120363000000000191@g.us', '34600191021@s.whatsapp.net', { fuera: false });
+      const no = ST.textoBan('120363000000000191@g.us', '34600009121@s.whatsapp.net', { fuera: false });
       exige(!/ \(/.test(no), `el ban del spam de texto sin poder echar lleva pulla: ${JSON.stringify(no)}`);
     }
 
@@ -28118,7 +28118,7 @@ const {handleMessage}=require(path.join(ROOT,'src/handlers/messageHandler'));
 const BOT='549191@s.whatsapp.net';
 let n=0,gr=0;
 const caso=async(echaFalla)=>{
-  const G='1203630191'+String(++gr).padStart(4,'0')+'@g.us', quien='3465519'+String(1000+gr)+'@s.whatsapp.net';
+  const G='1203630000'+String(++gr).padStart(4,'0')+'@g.us', quien='3465519'+String(1000+gr)+'@s.whatsapp.net';
   const textos=[],echados=[];
   const sock={user:{id:BOT},readMessages:async()=>{},sendPresenceUpdate:async()=>{},sendReaction:async()=>{},
     sendMessage:async(j,c)=>{if(c&&c.text)textos.push(c.text);return {key:{id:'K'+(++n)}};},
