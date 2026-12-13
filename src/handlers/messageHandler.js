@@ -11,7 +11,7 @@ const { recordFacts, recordDevice, getMemberFacts } = require('../utils/nickStor
 const { noteOffence, forget, yaAvisado, marcarAvisado, olvidarAviso } = require('../utils/mediaSpam');
 const { isAllowed, noteWarning, resetWarnings, MAX_AVISOS } = require('../utils/linkPerms');
 const spamTexto = require('../utils/spamTexto');
-const { pullaExpulsion } = require('../utils/pullaExpulsion');
+const { pullaExpulsion, avisarYEchar } = require('../utils/pullaExpulsion');
 const stickerSonido = require('../utils/stickerSonido');
 const { tienePase, gastarIndulto } = require('../utils/roboStore');
 const { banAccount } = require('../utils/banlist');
@@ -457,9 +457,10 @@ async function expulsar(sock, jid, target, meta = null, opciones = {}) {
 //
 // Aviso 1: se cierra el grupo y DESPUES se avisa. Lo primero es cortar la
 // rafaga; el aviso puede esperar un segundo, el spam no.
-// Aviso 2: lista negra, fuera, y se le usa de ejemplo delante del grupo. El
-// anuncio va DETRAS de echarle, como el resto de la moderacion automatica: el
-// grupo solo ve lo que ha pasado de verdad.
+// Aviso 2: lista negra, se le usa de ejemplo delante del grupo y fuera. El
+// anuncio va DELANTE de echarle, como en !kick (dueño, 13 dic: «la frase
+// primero y después la expulsión… que vea esa frase y los demás la vean»). Si
+// no se le puede echar, se dice: ver avisarYEchar.
 //
 // UN ADMIN NO SE LIBRA, pero no se le banea (lo pidio el dueño el 18 oct): a la
 // segunda se le quita el admin y se queda en el grupo, de ejemplo. Si no se le
@@ -481,9 +482,10 @@ async function castigarSpamTexto(sock, jid, sender, meta, rafaga, esAdmin = fals
   if (toca === 'ban') {
     await banAccount(allForms(sender, meta), `spam de mensajes repetidos en ${jid}`, 'auto')
       .catch((e) => logger.unaVez('vetar por spam de texto', e));
-    const fuera = await expulsar(sock, jid, sender, meta);
+    // El aviso primero y después fuera, como en !kick (dueño, 13 dic).
+    const fuera = await avisarYEchar(sock, jid, sender, { text: spamTexto.textoBan(jid, sender), mentions: [sender] },
+      () => expulsar(sock, jid, sender, meta));
     if (!fuera) anotarTropiezo(`Spam de mensajes en ${jid} de +${num}: vetado pero NO expulsado. Hazlo a mano.`);
-    await sock.sendMessage(jid, { text: spamTexto.textoBan(jid, sender, { fuera }), mentions: [sender] }).catch(() => {});
     return;
   }
   // ¿ESTABA YA CERRADO? Se pregunta a WhatsApp, no a la cache: su `announce`
@@ -589,8 +591,17 @@ async function expulsarBusinessDetectado(sock, jid, sender, msg, motivo = 'cuent
 
   logger.info(`Anti-empresa: ${sender} en ${jid} — ${motivo}`);
   // Urgente (13 nov): no espera detrás de otras expulsiones.
-  const fuera = await expulsar(sock, jid, sender, meta, { urgente: true });
   const num = sender.split('@')[0];
+  const echarBiz = () => expulsar(sock, jid, sender, meta, { urgente: true });
+  // EL AVISO VA ANTES DE ECHAR, como en !kick (dueño, 13 dic): que lo vea quien
+  // se va y lo vean los demás. SIN EL PORQUÉ: la categoría y demás van al log y
+  // a la lista negra; en el grupo era ruido (dueño, 22 oct).
+  const fuera = puedeAnunciar(jid, sender)
+    ? await avisarYEchar(sock, jid, sender, {
+      text: `*Anti-empresa:* @${num} es cuenta de WhatsApp Business. Expulsada y vetada.${pullaExpulsion('EMPRESA', jid)}`,
+      mentions: [sender],
+    }, echarBiz)
+    : await echarBiz();
   // El mensaje que la delató, si no se pudo abrir, no está en el historial del
   // grupo y borrarSpamReciente no lo ve: se borra aquí (13 nov).
   if (fuera && !msg.message && msg.key?.id) await borrarMensaje(sock, jid, msg, sender, 'un mensaje de una cuenta Business');
@@ -611,14 +622,6 @@ async function expulsarBusinessDetectado(sock, jid, sender, msg, motivo = 'cuent
     // borrados de admin y van por la cola de salida, delante de las respuestas.
     const borrados = await borrarSpamReciente(sock, jid, sender).catch(() => 0);
     if (borrados) logger.info(`Anti-empresa: borrados ${borrados} mensaje(s) de ${sender} en ${jid}`);
-    if (puedeAnunciar(jid, sender)) {
-      sock.sendMessage(jid, {
-        // SIN EL PORQUÉ: la categoría y demás van al log y a la lista negra.
-        // En el grupo era ruido (dueño, 22 oct).
-        text: `*Anti-empresa:* @${num} es cuenta de WhatsApp Business. Expulsada y vetada.${pullaExpulsion('EMPRESA', jid)}`,
-        mentions: [sender],
-      }).catch(() => {});
-    }
   } else {
     anotarTropiezo(`Anti-empresa: +${num} detectada en ${jid} y NO he podido expulsarla. Hazlo a mano.`);
   }
@@ -734,11 +737,11 @@ async function castigarHistoria(sock, jid, msg, sender, senderPn, deteccion) {
   // con la lista negra, no con un "vuelve cuando quieras".
   const forms = allForms(sender, meta);
   await banAccount(forms, `historia subida al grupo ${jid}`, 'auto').catch((e) => logger.unaVez('vetar por historia', e));
-  const fuera = await expulsar(sock, jid, sender, meta);
-  sock.sendMessage(jid, {
-    text: `@${sender.split('@')[0]} fuera y a la lista negra por subir una historia al grupo. Aquí no se suben estados, ni con enlaces ni sin ellos.${fuera ? pullaExpulsion('HISTORIA', jid) : ''}`,
+  // El aviso primero y después fuera, como en !kick (dueño, 13 dic).
+  const fuera = await avisarYEchar(sock, jid, sender, {
+    text: `@${sender.split('@')[0]} fuera y a la lista negra por subir una historia al grupo. Aquí no se suben estados, ni con enlaces ni sin ellos.${pullaExpulsion('HISTORIA', jid)}`,
     mentions: [sender],
-  }).catch(() => {});
+  }, () => expulsar(sock, jid, sender, meta));
   if (!fuera) anotarTropiezo(`Historia en ${jid} de +${sender.split('@')[0]}: vetado pero NO expulsado. Hazlo a mano.`);
 }
 
@@ -1035,17 +1038,16 @@ async function historiaPorBroadcast(sock, msg, deteccion, { yaAtendida = false }
     bitacoraEstados.apuntar({ grupo: g, quien: autor, motivo: deteccion.motivo, seguro: deteccion.seguro, resultado: bitacoraEstados.RESULTADOS.BROADCAST });
     const razon = conEnlace ? `historia con enlace subida al grupo ${g}` : `historia subida al grupo ${g}`;
     await banAccount(allForms(autor, meta), razon, 'auto').catch((e) => logger.unaVez('vetar por antiadmin', e));
-    const fuera = await expulsar(sock, g, autor, meta);
-    logger.warn(`historia en ${g} de ${autor}: vetado, expulsado=${fuera}`);
     // La pulla va detrás de lo que se le dice a quien se va, no de lo que se
-    // les pide a los demás.
-    const pullaH = fuera ? pullaExpulsion('HISTORIA', g) : '';
-    sock.sendMessage(g, {
+    // les pide a los demás. Y el aviso, antes de echarle (dueño, 13 dic).
+    const pullaH = pullaExpulsion('HISTORIA', g);
+    const fuera = await avisarYEchar(sock, g, autor, {
       text: conEnlace
         ? `@${String(autor).split('@')[0]} fuera y a la lista negra: historia al grupo con enlace.${pullaH} He pedido que se quite; si sigue ahí, quitadla desde el estado.`
         : `@${String(autor).split('@')[0]} fuera y a la lista negra por subir una historia al grupo.${pullaH}`,
       mentions: [autor],
-    }).catch(() => {});
+    }, () => expulsar(sock, g, autor, meta));
+    logger.warn(`historia en ${g} de ${autor}: vetado, expulsado=${fuera}`);
     if (!fuera) anotarTropiezo(`Historia en ${g} de +${String(autor).split('@')[0]}: vetado pero NO expulsado. Hazlo a mano.`);
   }
 }
@@ -2349,13 +2351,10 @@ async function handleMessage(sock, msg, opciones = {}) {
             olvidarAviso(jid, sender);
             await banAccount(allForms(sender, metaMute), `spam de ${tipoSpam} estando silenciado en ${jid}`, 'auto')
               .catch((e) => logger.unaVez('vetar por spam de silenciado', e));
-            const fueraM = await expulsar(sock, jid, sender, metaMute);
-            sock.sendMessage(jid, {
-              text: fueraM
-                ? `@${numM} baneado por seguir spameando estando callado.${pullaExpulsion(tipoSpam === 'sticker' ? 'STICKER' : 'MEDIO', jid)}`
-                : `@${numM} a la lista negra por spam estando callado.`,
+            await avisarYEchar(sock, jid, sender, {
+              text: `@${numM} baneado por seguir spameando estando callado.${pullaExpulsion(tipoSpam === 'sticker' ? 'STICKER' : 'MEDIO', jid)}`,
               mentions: [sender],
-            }).catch(() => {});
+            }, () => expulsar(sock, jid, sender, metaMute));
           } else {
             marcarAvisado(jid, sender);
             // El aviso SI se manda, aunque este silenciado: si no, el baneo de
@@ -2597,15 +2596,14 @@ async function handleMessage(sock, msg, opciones = {}) {
             return;
           }
           borrarMensaje(sock, jid, msg, sender, 'un enlace no permitido');
-          const fuera = await expulsar(sock, jid, sender, meta);
-          if (puedeAnunciar(jid, sender)) {
-            sock.sendMessage(jid, {
-              text: fuera
-                ? `@${sender.split('@')[0]} expulsado por enviar enlaces no permitidos.${pullaExpulsion('ENLACE', jid)}`
-                : `@${sender.split('@')[0]} enlace no permitido. Borrado.`,
+          // El aviso primero y después fuera, como en !kick (dueño, 13 dic).
+          const echarE = () => expulsar(sock, jid, sender, meta);
+          const fuera = puedeAnunciar(jid, sender)
+            ? await avisarYEchar(sock, jid, sender, {
+              text: `@${sender.split('@')[0]} expulsado por enviar enlaces no permitidos.${pullaExpulsion('ENLACE', jid)}`,
               mentions: [sender],
-            }).catch(() => {});
-          }
+            }, echarE)
+            : await echarE();
           if (!fuera) anotarTropiezo(`Enlace no permitido en ${jid} de +${sender.split('@')[0]}: borrado pero NO expulsado. Hazlo a mano.`);
           return;
         }
@@ -2657,13 +2655,13 @@ async function handleMessage(sock, msg, opciones = {}) {
           await resetWarnings(jid, claveDePersona(sender, meta)).catch((e) => logger.unaVez('reiniciar avisos', e));
           await banAccount(allForms(sender, meta), `spam de enlaces sin permiso en ${jid}`, 'auto')
             .catch((e) => logger.unaVez('vetar por enlaces', e));
-          const fuera = await expulsar(sock, jid, sender, meta);
-          if (puedeAnunciar(jid, sender)) sock.sendMessage(jid, {
-            text: fuera
-              ? `@${num} baneado. ${MAX_AVISOS} enlaces sin el *!allow* de un admin. Te avisamos ${MAX_AVISOS - 1} veces y pasaste de todo, así que fuera.${pullaExpulsion('ENLACE', jid)}`
-              : `@${num} a la lista negra por soltar ${MAX_AVISOS} enlaces sin permiso.`,
-            mentions: [sender],
-          }).catch(() => {});
+          const echarL = () => expulsar(sock, jid, sender, meta);
+          if (puedeAnunciar(jid, sender)) {
+            await avisarYEchar(sock, jid, sender, {
+              text: `@${num} baneado. ${MAX_AVISOS} enlaces sin el *!allow* de un admin. Te avisamos ${MAX_AVISOS - 1} veces y pasaste de todo, así que fuera.${pullaExpulsion('ENLACE', jid)}`,
+              mentions: [sender],
+            }, echarL);
+          } else await echarL();
           return;
         }
 
@@ -2809,13 +2807,10 @@ async function handleMessage(sock, msg, opciones = {}) {
           olvidarAviso(jid, sender);
           await banAccount(allForms(sender, meta), `spam de stickers en ${jid}`, 'auto')
             .catch((e) => logger.unaVez('vetar por stickers', e));
-          const fuera = await expulsar(sock, jid, sender, meta);
-          sock.sendMessage(jid, {
-            text: fuera
-              ? `@${num} baneado por seguir spameando stickers después del aviso.${pullaExpulsion('STICKER', jid)}`
-              : `@${num} a la lista negra por spam de stickers.`,
+          await avisarYEchar(sock, jid, sender, {
+            text: `@${num} baneado por seguir spameando stickers después del aviso.${pullaExpulsion('STICKER', jid)}`,
             mentions: [sender],
-          }).catch(() => {});
+          }, () => expulsar(sock, jid, sender, meta));
         } else {
           marcarAvisado(jid, sender);
           sock.sendMessage(jid, {
@@ -2862,13 +2857,10 @@ async function handleMessage(sock, msg, opciones = {}) {
         forget(jid, sender);
         await banAccount(allForms(sender, meta), `spam de ${medio}s sin ver una vez en ${jid}`, 'auto')
           .catch(() => {});
-        const fuera = await expulsar(sock, jid, sender, meta);
-        sock.sendMessage(jid, {
-          text: fuera
-            ? `@${sender.split('@')[0]} baneado por spam de ${NOMBRE_MEDIO[medio]}${MOTIVO_MEDIO[medio]}.${pullaExpulsion('MEDIO', jid)}`
-            : `@${sender.split('@')[0]} a la lista negra por spam de ${NOMBRE_MEDIO[medio]}${MOTIVO_MEDIO[medio]}.`,
+        await avisarYEchar(sock, jid, sender, {
+          text: `@${sender.split('@')[0]} baneado por spam de ${NOMBRE_MEDIO[medio]}${MOTIVO_MEDIO[medio]}.${pullaExpulsion('MEDIO', jid)}`,
           mentions: [sender],
-        }).catch(() => {});
+        }, () => expulsar(sock, jid, sender, meta));
         return;
       }
 

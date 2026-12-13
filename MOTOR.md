@@ -711,8 +711,9 @@ bot no puede actuar (sin admin, sin metadata del grupo), lo dice en el log.
   estaba cerrado antes del spam, lo cerró un admin y el bot no lo toca. La
   reapertura se apunta en disco y se retoma al reconectar.
 - **La segunda**, ban: lista negra, que es global, y fuera del grupo. El aviso
-  sale después de echarle y le usa de ejemplo con `BAN_SPAM`. Si no se le ha
-  podido echar, solo dice lo de la lista negra.
+  le usa de ejemplo con `BAN_SPAM` y sale **antes de echarle**, como `!kick`
+  (dueño, 13 dic: que lo vea él y lo vean los demás). Si no se le ha podido
+  echar, se dice justo después: «No he podido echar a @…».
 
 - **Los admins no se libran** (18 oct), al revés que en el resto de la
   moderación automática: el mismo aviso, pero a la segunda **pierden el admin**

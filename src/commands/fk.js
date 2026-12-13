@@ -11,7 +11,7 @@ const { resolveTarget, extractNumber } = require('./pfp');
 const { computeHash } = require('../utils/phash');
 const { recordAndMatch, matchOnly, markFake } = require('../utils/pfpStore');
 const { banAccount, unbanAccount, isBanned, vetoDe, banCount, listBanned } = require('../utils/banlist');
-const { pullaExpulsion } = require('../utils/pullaExpulsion');
+const { pullaExpulsion, esperarAntesDeEchar, noPudeEchar } = require('../utils/pullaExpulsion');
 const { businessEvidence } = require('../utils/businessCheck');
 const { aplicarAUno } = require('../utils/participantes');
 const { recordFacts } = require('../utils/nickStore');
@@ -543,26 +543,31 @@ async function cmdFkBan(sock, msg, args, groupMeta) {
   await banAccount(forms, `fkban en ${jid}`, bareJid(sender));
 
   // Si está en este grupo, además lo expulsa (el guard evita que re-entre).
-  let kicked = false;
-  if (jid.endsWith('@g.us')) {
-    const inGroup = (groupMeta?.participants || []).find(p =>
-      p && [p.id, p.lid, p.phoneNumber].some(f => f && forms.includes(bareJid(f)))
-    );
-    if (inGroup) {
-      kicked = await aplicarAUno(sock, jid, inGroup.id, 'remove', groupMeta);
-      if (!kicked) logger.warn(`fkban: kick no confirmado en ${jid}`);
-    }
-  }
+  const inGroup = jid.endsWith('@g.us')
+    ? (groupMeta?.participants || []).find(p =>
+      p && [p.id, p.lid, p.phoneNumber].some(f => f && forms.includes(bareJid(f))))
+    : null;
 
   const total = await banCount();
-  return sock.sendMessage(jid, {
-    // Con su @, como todos los avisos de expulsion. `mentions` ya llevaba al
-    // objetivo, pero el texto era el numero recortado y WhatsApp no lo pintaba.
+  // Con su @, como todos los avisos de expulsion. `mentions` ya llevaba al
+  // objetivo, pero el texto era el numero recortado y WhatsApp no lo pintaba.
+  // Si se le echa, el aviso va ANTES, como en !kick (dueño, 13 dic): que lo vea
+  // quien se va y lo vean los demás. Si WhatsApp no deja, se dice.
+  const enviado = await sock.sendMessage(jid, {
     text: `@${String(target).split('@')[0].split(':')[0]} añadido a la lista negra global (${total} cuentas).` +
-      (kicked ? ` Expulsado.${pullaExpulsion('BAN', jid)}` : '') +
+      (inGroup ? ` Expulsado.${pullaExpulsion('BAN', jid)}` : '') +
       `\nCon *!antifake on* no podrá entrar a ningún grupo del bot.`,
     mentions: [target],
   }, { quoted: msg });
+  if (inGroup) {
+    await esperarAntesDeEchar();
+    const kicked = await aplicarAUno(sock, jid, inGroup.id, 'remove', groupMeta).catch(() => false);
+    if (!kicked) {
+      logger.warn(`fkban: kick no confirmado en ${jid}`);
+      await noPudeEchar(sock, jid, target);
+    }
+  }
+  return enviado;
 }
 
 async function cmdFkUnban(sock, msg, args, groupMeta) {

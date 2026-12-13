@@ -162,7 +162,7 @@ const { handleMessage, invalidateGroupMeta, getGroupMeta, metaFrescaParaBaileys,
 const { initState, isAdminNotifyEnabled, isAntiAdminEnabled, isAntiBusinessEnabled, isAutoAceptarEnabled, isBotEnabled, flushState, vistoActivo, cuandoCambieVisto } = require('./utils/state');
 const { isOwner, sameUser, isBotAdmin, phoneMatch, canonicalJid, rememberMapping, flushOwnerJids, flushLidMap, anotarRestriccionContacto, resolverLid, bareJid, aprenderLidsDeDueños } = require('./utils/wa');
 const { anotarDeuda, cobrarDeuda, flushDeuda } = require('./utils/adminDeuda');
-const { pullaExpulsion } = require('./utils/pullaExpulsion');
+const { pullaExpulsion, avisarYEchar } = require('./utils/pullaExpulsion');
 // anotarAlta apunta el motivo de cada alta; motivoDelAlta lo consulta cuando hay
 // que decidir si un alta fue a dedo (la unica que se sanciona).
 const { anotarAlta, motivoDelAlta, ALTA_ADD } = require('./utils/joinReason');
@@ -1777,16 +1777,15 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
       for (const forma of new Set([kickId, phoneJid])) await recordFacts(forma, { empresa: ev.fields }).catch(() => {});
 
       const meta = await withTimeout(sock.groupMetadata(groupJid), TOPE_RED).catch(() => null);
-      if (!await aplicarAUno(sock, groupJid, kickId, 'remove', meta, { urgente: true })) {
-        return logger.warn(`Anti-empresa: kick rechazado para ${kickId} en ${groupJid}`);
-      }
+      // El aviso primero y después fuera, como en !kick (dueño, 13 dic).
+      const fuera = await avisarYEchar(sock, groupJid, kickId, {
+        text: `*Anti-empresa:* @${kickId.split('@')[0]} es cuenta de WhatsApp Business. Expulsada y vetada.${pullaExpulsion('EMPRESA', groupJid)}`,
+        mentions: [kickId],
+      }, () => aplicarAUno(sock, groupJid, kickId, 'remove', meta, { urgente: true }));
+      if (!fuera) return logger.warn(`Anti-empresa: kick rechazado para ${kickId} en ${groupJid}`);
       borrarSpamReciente(sock, groupJid, kickId).catch(() => {});
 
       await banAccount(allForms(kickId, meta), `cuenta business al entrar en ${groupJid} (${ev.fields.join(', ')})`, 'auto').catch(() => {});
-      sock.sendMessage(groupJid, {
-        text: `*Anti-empresa:* @${kickId.split('@')[0]} es cuenta de WhatsApp Business. Expulsada y vetada.${pullaExpulsion('EMPRESA', groupJid)}`,
-        mentions: [kickId],
-      }).catch(() => {});
     } catch (e) {
       logger.warn(`Anti-empresa: reintento fallo para ${kickId}: ${e.message}`);
     }
@@ -2014,7 +2013,13 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
             // URGENTE (13 nov): el dueño la quiere fuera antes de que escriba,
             // y la expulsión esperaba su turno detrás de cualquier otra. Sale
             // ya; sigue contando para el tope.
-            if (!await aplicarAUno(sock, groupJid, kickId, 'remove', meta, { urgente: true })) {
+            // El aviso primero y después fuera, como en !kick (dueño, 13 dic).
+            const num = kickId.split('@')[0];
+            const fuera = await avisarYEchar(sock, groupJid, kickId, {
+              text: `*Anti-empresa:* @${num} es cuenta de WhatsApp Business. Expulsada y vetada.${pullaExpulsion('EMPRESA', groupJid)}`,
+              mentions: [kickId],
+            }, () => aplicarAUno(sock, groupJid, kickId, 'remove', meta, { urgente: true }));
+            if (!fuera) {
               logger.warn(`Anti-empresa: kick rechazado para ${kickId} en ${groupJid}`);
               return;
             }
@@ -2027,11 +2032,6 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
             // puerta giratoria: con el enlace del grupo vuelve a entrar y hay
             // que echarlo otra vez, y otra.
             await banAccount(allForms(kickId, meta), `cuenta business al entrar en ${groupJid} (${evidencia.join(', ') || 'perfil'})`, 'auto').catch(() => {});
-            const num = kickId.split('@')[0];
-            sock.sendMessage(groupJid, {
-              text: `*Anti-empresa:* @${num} es cuenta de WhatsApp Business. Expulsada y vetada.${pullaExpulsion('EMPRESA', groupJid)}`,
-              mentions: [kickId],
-            }).catch((e) => logger.warn(`Anti-empresa: send fallo en ${groupJid}: ${e.message}`));
           } catch (err) {
             logger.warn(`Anti-empresa: kick fallo para ${kickId} en ${groupJid} (¿bot no es admin?): ${err.message}`);
           }

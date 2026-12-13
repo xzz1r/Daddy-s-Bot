@@ -21905,6 +21905,7 @@ const sockDe = (G, quien, o = {}) => {
     user: { id: BOT },
     sendMessage: async (j, c) => {
       if (c.text && /Aviso \d de 2/.test(c.text)) ev.push({ tipo: 'texto', texto: c.text, menciones: c.mentions || [] });
+      if (c.text && /^No he podido echar a /.test(c.text)) ev.push({ tipo: 'noPude', texto: c.text, menciones: c.mentions || [] });
       return { key: { id: 'K' + (++n) } };
     },
     groupMetadata: async () => ({ id: G, subject: 'G', announce: cerrados.has(G), participants: [
@@ -21989,8 +21990,10 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(pullaBan && require(path.join(ROOT, 'src/data/expulsionPhrases')).SPAM.includes(pullaBan[1]),
       'el aviso del ban no lleva detrás, entre paréntesis, la pulla de SPAM: ' + ban.texto);
     ok(ban.menciones.includes(A), 'el aviso del ban no menciona a quien se va');
-    ok(ev.indexOf(ban) > ev.findIndex((e) => e.tipo === 'fuera'),
-      'el ban se anuncia antes de echarle: si el kick falla, el grupo lee algo que no ha pasado');
+    // Como en !kick (dueño, 13 dic: «la frase primero y después la expulsión.
+    // La idea es que vea esa frase y los demás la vean»).
+    ok(ev.indexOf(ban) < ev.findIndex((e) => e.tipo === 'fuera'),
+      'el ban se anuncia después de echarle: quien se va no lo ve, y el dueño lo quiere antes, como en !kick');
     ok(await ST.avisosDe(G, A) === 0, 'tras el ban el aviso sigue apuntado: si vuelve, se le echa sin avisarle');
   }
 
@@ -22099,9 +22102,12 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
       'el grupo no se ha podido cerrar y el aviso dice otra cosa: ' + aviso.texto);
     const t1 = t0 + Math.ceil(ST.GRACIA_MS / 1000) + 60;
     for (let i = 0; i < N; i++) await manda(G, A, 'copy', t1, { ev, echaFalla: true });
-    const ban = textos(ev).pop() || { texto: '' };
-    ok(/^\*Aviso 2 de 2: ban\*\n@346000125006 a la lista negra por spam de mensajes\.$/.test(ban.texto),
-      'no se le ha podido echar y el aviso le usa de ejemplo como si se hubiera ido: ' + ban.texto);
+    // El aviso sale antes de echarle (dueño, 13 dic), así que si WhatsApp no
+    // deja, se dice justo después, como en !kick.
+    const ban = textos(ev).filter((e) => /Aviso 2 de 2: ban/.test(e.texto)).pop() || { texto: '' };
+    const noPude = ev.filter((e) => e.tipo === 'noPude').pop();
+    ok(/^\*Aviso 2 de 2: ban\*\n/.test(ban.texto) && noPude && /@346000125006\.$/.test(noPude.texto) && ev.indexOf(noPude) > ev.indexOf(ban),
+      'no se le ha podido echar y el grupo no lo sabe: tras el aviso del ban falta «No he podido echar a @…»: ' + JSON.stringify(ev.slice(-3)));
   }
 
   // 9. El lote de la reconexión: cinco minutos de «buenos días» llegan en un
@@ -27986,12 +27992,14 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
   // El dueño: «cuando lo saque diga el mismo mensaje y entre paréntesis ponga…
   // imagina utilizar una cuenta business en pleno 2027… incluso más fuerte…
   // en otros comandos que sean notificaciones de expulsión, menos en el de
-  // kick». El aviso de siempre, y detrás « (frase)» del pool de su motivo,
-  // solo si la persona ha salido de verdad. Por el manejador de verdad con un
+  // kick». El aviso de siempre, y detrás « (frase)» del pool de su motivo. Y
+  // el aviso va ANTES de echarle, como en !kick (dueño, 13 dic: «la frase
+  // primero y después la expulsión… que vea esa frase y los demás la vean»);
+  // si WhatsApp no deja echarle, se dice. Por el manejador de verdad con un
   // enlace de invitación (echado y sin poder echar), por *!fkban* (en el grupo
   // y no) y por el ban del spam de texto; *!kick*, *!p* y *!purge* no la
   // llevan. Que cada aviso de expulsión del manejador la tenga lo mira el
-  // fuente; el anti-empresa y el ban de spam, las capas 9 y 125.
+  // fuente; el anti-empresa y el ban de spam, las capas 137 y 125.
   {
     console.log('\n191. LA PULLA DE DESPEDIDA EN LOS AVISOS DE EXPULSIÓN');
     const antes191 = fallos;
@@ -28042,11 +28050,14 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
     }
     exige(/historia al grupo con enlace\.\$\{pullaH\} He pedido/.test(MH),
       'con la historia con enlace, la pulla no va detrás de lo que se le dice a quien se va (va detrás de lo que se pide a los demás)');
-    exige(/const pullaH = fuera \? pullaExpulsion\('HISTORIA'/.test(MH) && /ni sin ellos\.\$\{fuera \? pullaExpulsion\('HISTORIA'/.test(MH),
-      'la pulla de la historia sale aunque no se le haya podido echar');
+    // Cada aviso de expulsión sale antes de echar, como en !kick.
+    const nAvisar = (MH.match(/avisarYEchar\(sock,/g) || []).length;
+    exige(nAvisar === 9, `el manejador manda ${nAvisar} avisos de expulsión con avisarYEchar y son 9 (anti-empresa, dos de historia, silenciado, dos de enlaces, stickers, fotos y vídeos, spam de texto): alguno vuelve a echar antes de avisar`);
+    exige((fuente('src/bot.js').match(/avisarYEchar\(sock, groupJid, kickId,/g) || []).length === 2,
+      'el anti-empresa al entrar (reintento y lote) vuelve a echar antes de avisar');
     exige((fuente('src/bot.js').match(/Expulsada y vetada\.\$\{pullaExpulsion\('EMPRESA'/g) || []).length === 2,
       'el anti-empresa al entrar (reintento y lote) ya no lleva la pulla de EMPRESA');
-    exige(/kicked \? ` Expulsado\.\$\{pullaExpulsion\('BAN'/.test(fuente('src/commands/fk.js')),
+    exige(/inGroup \? ` Expulsado\.\$\{pullaExpulsion\('BAN'/.test(fuente('src/commands/fk.js')),
       '*!fkban* ya no lleva la pulla de BAN cuando echa');
     // *!kick* no (dueño), ni *!p* ni *!purge*: no tocan este módulo.
     for (const rel of ['src/commands/group.js', 'src/commands/activity.js', 'src/commands/purgaNumero.js', 'src/data/kickPhrases.js']) {
@@ -28071,12 +28082,15 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
       const { cmdFkBan } = require(path.join(R, 'src/commands/fk'));
       const BL = require(path.join(R, 'src/utils/banlist'));
       const G = '120363000000000191@g.us', BOT = '34600000191@s.whatsapp.net';
+      require(path.join(R, 'src/utils/pullaExpulsion'))._espera(0);
+      let orden = [];
       const prueba = async (quien, enGrupo, falla) => {
         const dicho = [];
+        orden = [];
         const sock = {
           user: { id: BOT },
-          sendMessage: async (j, c) => { dicho.push(c); return { key: { id: 'x' } }; },
-          groupParticipantsUpdate: async (g, ids) => ids.map((id) => ({ jid: id, status: falla ? '403' : '200' })),
+          sendMessage: async (j, c) => { dicho.push(c); orden.push('aviso'); return { key: { id: 'x' } }; },
+          groupParticipantsUpdate: async (g, ids) => { orden.push('fuera'); return ids.map((id) => ({ jid: id, status: falla ? '403' : '200' })); },
         };
         const meta = { id: G, participants: [{ id: BOT, admin: 'admin' }, ...(enGrupo ? [{ id: quien }] : [])] };
         await cmdFkBan(sock, {
@@ -28084,17 +28098,21 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
           message: { extendedTextMessage: { text: `!fkban @${quien.split('@')[0]}`, contextInfo: { mentionedJid: [quien] } } },
         }, [`@${quien.split('@')[0]}`], meta).catch((e) => exige(false, `*!fkban* reventó: ${e.message}`));
         await BL.unbanAccount([quien]).catch(() => {});
-        return String((dicho.filter((c) => /lista negra/i.test(c.text || '')).pop() || {}).text || '');
+        const aviso = String((dicho.filter((c) => /lista negra/i.test(c.text || '')).pop() || {}).text || '');
+        const noPude = dicho.some((c) => /^No he podido echar a @/.test(c.text || ''));
+        return Object.assign(aviso, { noPude, orden: [...orden] });
       };
       const echado = await prueba('34600009111@s.whatsapp.net', true, false);
       const m = / Expulsado\. \(([^()]+)\)\n/.exec(echado);
       exige(m && F191.BAN.includes(m[1]) && /\nCon \*!antifake on\*/.test(echado),
         `*!fkban* echando no lleva la pulla de BAN entre «Expulsado.» y la línea del antifake: ${JSON.stringify(echado)}`);
+      exige(echado.orden[0] === 'aviso' && echado.orden.includes('fuera') && !echado.noPude,
+        `*!fkban* echa antes de avisar (como en !kick, primero el aviso): ${JSON.stringify(echado.orden)}`);
       const fueraDelGrupo = await prueba('34600009112@s.whatsapp.net', false, false);
       const llevaBan = (t) => F191.BAN.some((f) => t.includes(`(${f})`));
-      exige(fueraDelGrupo && !llevaBan(fueraDelGrupo), `*!fkban* a quien no está en el grupo lleva pulla: ${JSON.stringify(fueraDelGrupo)}`);
+      exige(String(fueraDelGrupo) && !llevaBan(String(fueraDelGrupo)) && !fueraDelGrupo.orden.includes('fuera'), `*!fkban* a quien no está en el grupo lleva pulla o intenta echarle: ${JSON.stringify(String(fueraDelGrupo))}`);
       const noSale = await prueba('34600009113@s.whatsapp.net', true, true);
-      exige(noSale && !/Expulsado/.test(noSale) && !llevaBan(noSale), `*!fkban* sin poder echar lleva pulla o dice «Expulsado»: ${JSON.stringify(noSale)}`);
+      exige(noSale.noPude, `*!fkban* sin poder echar no dice «No he podido echar a @…» después del aviso: ${JSON.stringify(String(noSale))}`);
     }
 
     // El ban del spam de texto: con «fuera», la pulla de SPAM; sin, nada.
@@ -28124,17 +28142,18 @@ const BOT='549191@s.whatsapp.net';
 let n=0,gr=0;
 const caso=async(echaFalla)=>{
   const G='1203630000'+String(++gr).padStart(4,'0')+'@g.us', quien='3465519'+String(1000+gr)+'@s.whatsapp.net';
-  const textos=[],echados=[];
+  const textos=[],echados=[],orden=[];
   const sock={user:{id:BOT},readMessages:async()=>{},sendPresenceUpdate:async()=>{},sendReaction:async()=>{},
-    sendMessage:async(j,c)=>{if(c&&c.text)textos.push(c.text);return {key:{id:'K'+(++n)}};},
+    sendMessage:async(j,c)=>{if(c&&c.text){textos.push(c.text);orden.push('aviso');}return {key:{id:'K'+(++n)}};},
     groupMetadata:async()=>({id:G,subject:'G',participants:[{id:quien},{id:BOT,admin:'admin'}]}),
-    groupParticipantsUpdate:async(g,ids,accion)=>{if(!echaFalla)echados.push(...ids);return ids.map(j=>({jid:j,status:echaFalla?'403':'200'}));},
+    groupParticipantsUpdate:async(g,ids,accion)=>{if(accion==='remove')orden.push('fuera');if(!echaFalla)echados.push(...ids);return ids.map(j=>({jid:j,status:echaFalla?'403':'200'}));},
     profilePictureUrl:async()=>{throw new Error('sin foto');},
     onWhatsApp:async(j)=>[{exists:true,jid:j}]};
   await handleMessage(sock,{key:{remoteJid:G,fromMe:false,id:'PL'+(++n),participant:quien},pushName:'x',
     messageTimestamp:Math.floor(Date.now()/1000),message:{conversation:'mirad chat.whatsapp.com/ABCdef1234567890'}});
   await new Promise(r=>setTimeout(r,300));
-  return {quien,echados,aviso:textos.find(t=>/enlace/.test(t)&&t.includes('@'+quien.split('@')[0]))||null};
+  const aviso=textos.find(t=>/enlace/.test(t)&&t.includes('@'+quien.split('@')[0]))||null;
+  return {quien,echados,aviso,noPude:textos.some(t=>/^No he podido echar a @/.test(t)),avisoAntes:orden.indexOf('aviso')>-1&&orden.indexOf('aviso')<orden.indexOf('fuera')};
 };
 (async()=>{
   const r={fuera:await caso(false),dentro:await caso(true)};
@@ -28147,13 +28166,14 @@ const caso=async(echaFalla)=>{
       if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
       else {
         const m = /expulsado por enviar enlaces no permitidos\. \(([^()]+)\)$/.exec(r.fuera.aviso || '');
-        exige(r.fuera.echados.length === 1 && m && F191.ENLACE.includes(m[1]),
+        exige(r.fuera.echados.length === 1 && m && F191.ENLACE.includes(m[1]) && !r.fuera.noPude,
           `un enlace de invitación que cuesta el grupo no lleva detrás la pulla de ENLACE: ${JSON.stringify(r.fuera)}`);
-        exige(r.dentro.aviso && /Borrado\.$/.test(r.dentro.aviso) && !/ \(/.test(r.dentro.aviso),
-          `sin poder echarle, el aviso del enlace lleva pulla (no se ha ido): ${JSON.stringify(r.dentro)}`);
+        exige(r.fuera.avisoAntes, `el aviso del enlace sale después de echarle: como en !kick, va primero (dueño, 13 dic): ${JSON.stringify(r.fuera)}`);
+        exige(r.dentro.aviso && r.dentro.noPude,
+          `sin poder echarle, el grupo no se entera: tras el aviso falta «No he podido echar a @…»: ${JSON.stringify(r.dentro)}`);
       }
     } finally { fs.rmSync(caja191, { recursive: true, force: true }); }
-    if (fallos === antes191) console.log(verde('   ✓ los avisos de expulsión llevan su pulla entre paréntesis, solo si se ha ido; !kick, !p y !purge no'));
+    if (fallos === antes191) console.log(verde('   ✓ los avisos de expulsión llevan su pulla entre paréntesis y salen antes de echar, como !kick; !kick, !p y !purge no la llevan'));
   }
 
 

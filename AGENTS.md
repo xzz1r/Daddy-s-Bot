@@ -216,8 +216,11 @@ Lo pidió el dueño (13 dic): «cuando lo saque diga el mismo mensaje y entre
 paréntesis ponga… imagina utilizar una cuenta business en pleno 2027. Tirar
 mierda de esa forma, incluso más fuerte… en otros comandos que sean
 notificaciones de expulsión, menos en el de kick». El aviso de siempre no
-cambia: detrás va « (frase)», del pool de su motivo, **solo si la persona ha
-salido de verdad**; si no se la pudo echar, el aviso va solo. Lo llevan el
+cambia: detrás va « (frase)», del pool de su motivo. **Y sale antes de
+echarle, como en `!kick`** (dueño, 13 dic: «la frase primero y después la
+expulsión. La idea es que vea esa frase y los demás la vean»): aviso, un
+segundo y fuera (`avisarYEchar`); si WhatsApp no deja echarle, el bot lo dice
+(«No he podido echar a @…»). Lo llevan el
 anti-empresa (al escribir, al entrar y en lote), la historia subida al grupo,
 el enlace sin permiso (al momento y por reincidir), el ban del spam de texto,
 el de stickers, el de fotos y vídeos, el de quien spamea estando silenciado y
@@ -569,7 +572,7 @@ tilde o un invisible ya no hacen distinto un copy. Los números sí cuentan, que
 una mención es un número. Y es **individual** (dueño, 18 oct): varias personas
 pegando el mismo copy una vez cada una no saltan. Hubo una regla de «cadena»
 para eso y el dueño la quitó: no se vuelve a poner. Los números, el margen y
-el orden (cerrar antes de avisar, echar antes de anunciar) viven en
+el orden (cerrar antes de avisar; el ban se anuncia antes de echar, como `!kick`, dueño 13 dic) viven en
 `src/utils/spamTexto.js` y en `castigarSpamTexto`. Las frases están en
 `src/data/spamPhrases.js`. La capa 125 lo vigila. Ver `MOTOR.md`.
 
