@@ -11,6 +11,7 @@ const { resolveTarget, extractNumber } = require('./pfp');
 const { computeHash } = require('../utils/phash');
 const { recordAndMatch, matchOnly, markFake } = require('../utils/pfpStore');
 const { banAccount, unbanAccount, isBanned, vetoDe, banCount, listBanned } = require('../utils/banlist');
+const { pullaExpulsion } = require('../utils/pullaExpulsion');
 const { businessEvidence } = require('../utils/businessCheck');
 const { aplicarAUno } = require('../utils/participantes');
 const { recordFacts } = require('../utils/nickStore');
@@ -558,7 +559,7 @@ async function cmdFkBan(sock, msg, args, groupMeta) {
     // Con su @, como todos los avisos de expulsion. `mentions` ya llevaba al
     // objetivo, pero el texto era el numero recortado y WhatsApp no lo pintaba.
     text: `@${String(target).split('@')[0].split(':')[0]} añadido a la lista negra global (${total} cuentas).` +
-      (kicked ? ' Expulsado.' : '') +
+      (kicked ? ` Expulsado.${pullaExpulsion('BAN', jid)}` : '') +
       `\nCon *!antifake on* no podrá entrar a ningún grupo del bot.`,
     mentions: [target],
   }, { quoted: msg });

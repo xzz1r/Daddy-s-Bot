@@ -58,6 +58,9 @@ const CONTRATO = {
   // Las pullas a la economía de otro bot (#bal, #d all). La mención la pone
   // rival.js delante, así que van sin huecos.
   'src/data/rivalPhrases.js':      { permite: [],                              sustituye: '(no usa placeholders)' },
+  // La pulla de despedida de los avisos de expulsión (dueño, 13 dic). %Y es
+  // el año en curso, para «en pleno %Y»; lo pone pullaExpulsion.js.
+  'src/data/expulsionPhrases.js':  { permite: ['%Y'],                          sustituye: 'src/utils/pullaExpulsion.js' },
   // avisos.js casi no lleva huecos: son frases que se mandan tal cual. La
   // excepcion es el cartel del objetivo del dia, que nombra a la persona — y lo
   // sustituye el manejador de mensajes, no un comando, porque el cartel se

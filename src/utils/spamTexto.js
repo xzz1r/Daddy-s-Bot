@@ -43,6 +43,7 @@ const { juntarPersona, clavesMapa, juntarEnMapa, esObjeto, formasDe } = require(
 const { atomicWriteJson, readJsonOrEnoent, pickFresh } = require('./helpers');
 const logger = require('./logger');
 const { AVISO_SPAM, BAN_SPAM, ADMIN_SPAM } = require('../data/spamPhrases');
+const { pullaExpulsion } = require('./pullaExpulsion');
 
 // Salta con el QUINTO igual. «En menos de 10 segundos»: del primero al ultimo
 // de los iguales van como mucho 9 segundos enteros, que es lo que da la marca
@@ -295,7 +296,7 @@ function textoSinAdmin(grupo, jid) {
 function textoBan(grupo, jid, { fuera = true } = {}) {
   if (!fuera) return `*Aviso 2 de 2: ban*\n${mencion(jid)} a la lista negra por spam de mensajes.`;
   const frase = pickFresh(BAN_SPAM, `${grupo}|spam-ban`).replace(/%M/g, mencion(jid));
-  return `*Aviso 2 de 2: ban*\n${frase}`;
+  return `*Aviso 2 de 2: ban*\n${frase}${pullaExpulsion('SPAM', grupo)}`;
 }
 
 // Solo para pruebas.

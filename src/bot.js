@@ -162,6 +162,7 @@ const { handleMessage, invalidateGroupMeta, getGroupMeta, metaFrescaParaBaileys,
 const { initState, isAdminNotifyEnabled, isAntiAdminEnabled, isAntiBusinessEnabled, isAutoAceptarEnabled, isBotEnabled, flushState, vistoActivo, cuandoCambieVisto } = require('./utils/state');
 const { isOwner, sameUser, isBotAdmin, phoneMatch, canonicalJid, rememberMapping, flushOwnerJids, flushLidMap, anotarRestriccionContacto, resolverLid, bareJid, aprenderLidsDeDueños } = require('./utils/wa');
 const { anotarDeuda, cobrarDeuda, flushDeuda } = require('./utils/adminDeuda');
+const { pullaExpulsion } = require('./utils/pullaExpulsion');
 // anotarAlta apunta el motivo de cada alta; motivoDelAlta lo consulta cuando hay
 // que decidir si un alta fue a dedo (la unica que se sanciona).
 const { anotarAlta, motivoDelAlta, ALTA_ADD } = require('./utils/joinReason');
@@ -1783,7 +1784,7 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
 
       await banAccount(allForms(kickId, meta), `cuenta business al entrar en ${groupJid} (${ev.fields.join(', ')})`, 'auto').catch(() => {});
       sock.sendMessage(groupJid, {
-        text: `*Anti-empresa:* @${kickId.split('@')[0]} es cuenta de WhatsApp Business. Expulsada y vetada.`,
+        text: `*Anti-empresa:* @${kickId.split('@')[0]} es cuenta de WhatsApp Business. Expulsada y vetada.${pullaExpulsion('EMPRESA', groupJid)}`,
         mentions: [kickId],
       }).catch(() => {});
     } catch (e) {
@@ -2028,7 +2029,7 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
             await banAccount(allForms(kickId, meta), `cuenta business al entrar en ${groupJid} (${evidencia.join(', ') || 'perfil'})`, 'auto').catch(() => {});
             const num = kickId.split('@')[0];
             sock.sendMessage(groupJid, {
-              text: `*Anti-empresa:* @${num} es cuenta de WhatsApp Business. Expulsada y vetada.`,
+              text: `*Anti-empresa:* @${num} es cuenta de WhatsApp Business. Expulsada y vetada.${pullaExpulsion('EMPRESA', groupJid)}`,
               mentions: [kickId],
             }).catch((e) => logger.warn(`Anti-empresa: send fallo en ${groupJid}: ${e.message}`));
           } catch (err) {

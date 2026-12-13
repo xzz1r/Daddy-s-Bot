@@ -21981,8 +21981,13 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(await BL.isBanned([A]), 'a la segunda ráfaga no acaba en la lista negra');
     const ban = textos(ev).pop() || { texto: '' };
     ok(/^\*Aviso 2 de 2: ban\*\n/.test(ban.texto), 'el aviso del ban no abre con *Aviso 2 de 2: ban*: ' + ban.texto);
-    ok(BAN_SPAM.some((f) => ban.texto.endsWith(f.replace('%M', '@346000125001'))),
+    // Detrás, entre paréntesis, la pulla de despedida (dueño, 13 dic; capa 191).
+    const pullaBan = / \(([^()]+)\)$/.exec(ban.texto);
+    const sinPulla = pullaBan ? ban.texto.slice(0, pullaBan.index) : ban.texto;
+    ok(BAN_SPAM.some((f) => sinPulla.endsWith(f.replace('%M', '@346000125001'))),
       'el aviso del ban no le usa de ejemplo con una frase de BAN_SPAM: ' + ban.texto);
+    ok(pullaBan && require(path.join(ROOT, 'src/data/expulsionPhrases')).SPAM.includes(pullaBan[1]),
+      'el aviso del ban no lleva detrás, entre paréntesis, la pulla de SPAM: ' + ban.texto);
     ok(ban.menciones.includes(A), 'el aviso del ban no menciona a quien se va');
     ok(ev.indexOf(ban) > ev.findIndex((e) => e.tipo === 'fuera'),
       'el ban se anuncia antes de echarle: si el kick falla, el grupo lee algo que no ha pasado');
@@ -23599,6 +23604,12 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         // Sin la categoría ni nada detrás: en el grupo era ruido (dueño).
         exige(/es cuenta de WhatsApp Business\. Expulsada y vetada\./.test(aviso) && !/categor/i.test(aviso),
           `el aviso del grupo no es el corto, o vuelve a llevar la categoría: «${aviso}»`);
+        {
+          const pE = /Expulsada y vetada\. \(([^()]+)\)$/.exec(aviso);
+          const anyo = String(new Date().getFullYear());
+          const EMP = require(path.join(R, 'src/data/expulsionPhrases')).EMPRESA.map((f) => f.replace(/%Y/g, anyo));
+          exige(pE && EMP.includes(pE[1]), `al echar una cuenta Business, el aviso no lleva detrás la pulla de EMPRESA entre paréntesis: «${aviso}»`);
+        }
         // Las que hoy son normales se quedan, tengan la ficha que tengan.
         exige(r.factsAntes.vieja?.empresa && !r.factsAntes.caduca?.empresa,
           `la ficha vieja (biz: true) no se lee como prueba, o una de hace 40 días sigue valiendo: ${JSON.stringify(r.factsAntes)}`);
@@ -27969,6 +27980,175 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
       }
     } finally { fs.rmSync(caja190, { recursive: true, force: true }); }
     if (fallos === antes190) console.log(verde('   ✓ #bal y #d all del otro bot reciben su pulla y la economía de aquí; nada más, sin inundar, sin insultar al dueño y callado donde el bot calla'));
+  }
+
+  // ── 191. LA PULLA DE DESPEDIDA EN LOS AVISOS DE EXPULSIÓN (13 dic) ──────────
+  // El dueño: «cuando lo saque diga el mismo mensaje y entre paréntesis ponga…
+  // imagina utilizar una cuenta business en pleno 2027… incluso más fuerte…
+  // en otros comandos que sean notificaciones de expulsión, menos en el de
+  // kick». El aviso de siempre, y detrás « (frase)» del pool de su motivo,
+  // solo si la persona ha salido de verdad. Por el manejador de verdad con un
+  // enlace de invitación (echado y sin poder echar), por *!fkban* (en el grupo
+  // y no) y por el ban del spam de texto; *!kick*, *!p* y *!purge* no la
+  // llevan. Que cada aviso de expulsión del manejador la tenga lo mira el
+  // fuente; el anti-empresa y el ban de spam, las capas 9 y 125.
+  {
+    console.log('\n191. LA PULLA DE DESPEDIDA EN LOS AVISOS DE EXPULSIÓN');
+    const antes191 = fallos;
+    const exige = (cond, queja) => { if (!cond) { fallos++; console.log(rojo(`   ✗ ${queja}`)); } };
+    const F191 = require(path.join(R, 'src/data/expulsionPhrases'));
+    const anyo = String(new Date().getFullYear());
+    for (const [k, v] of Object.entries(F191)) {
+      exige(Array.isArray(v) && v.length >= 6, `el pool ${k} de las pullas de expulsión está vacío o casi`);
+      for (const f of v || []) {
+        exige(!/[()@]/.test(f), `una pulla de ${k} lleva paréntesis o una @ (el paréntesis lo pone el motor): «${f}»`);
+        exige(!/%(?!Y)/.test(f), `una pulla de ${k} lleva un hueco que no es %Y: «${f}»`);
+        exige(/[.!?»]$/.test(f), `una pulla de ${k} no acaba en punto: «${f}»`);
+      }
+    }
+    exige((F191.EMPRESA || []).some((f) => f.includes('%Y')), 'ninguna pulla de EMPRESA dice el año («en pleno %Y»), lo que pidió el dueño');
+    const { pullaExpulsion } = require(path.join(R, 'src/utils/pullaExpulsion'));
+    for (let i = 0; i < 40; i++) {
+      const t = pullaExpulsion('EMPRESA', 'g191@g.us');
+      const m = /^ \((.+)\)$/.exec(t);
+      exige(m && F191.EMPRESA.map((f) => f.replace(/%Y/g, anyo)).includes(m[1]) && !t.includes('%'),
+        `la pulla de EMPRESA no sale como « (frase)» con el año puesto: ${JSON.stringify(t)}`);
+      if (!m) break;
+    }
+    exige(pullaExpulsion('NO_EXISTE', 'g') === '', 'un motivo que no existe no da cadena vacía: el aviso se quedaría raro');
+
+    // Cada aviso de expulsión del manejador, del anti-empresa al entrar y de
+    // *!fkban* lleva la pulla en su rama de «fuera».
+    const fuente = (rel) => fs.readFileSync(path.join(R, rel), 'utf8');
+    const MH = fuente('src/handlers/messageHandler.js');
+    for (const [aviso, motivo] of [
+      ['Expulsada y vetada.', 'EMPRESA'],
+      ['Aquí no se suben estados, ni con enlaces ni sin ellos.', 'HISTORIA'],
+      ['por subir una historia al grupo.${pullaH}', 'HISTORIA'],
+      ['baneado por seguir spameando estando callado.', 'STICKER'],
+      ['expulsado por enviar enlaces no permitidos.', 'ENLACE'],
+      ['así que fuera.', 'ENLACE'],
+      ['baneado por seguir spameando stickers después del aviso.', 'STICKER'],
+      ['${MOTIVO_MEDIO[medio]}.${', 'MEDIO'],
+    ]) {
+      const linea = MH.split('\n').find((l) => l.includes(aviso) && /pullaExpulsion|pullaH/.test(l));
+      exige(!!linea && (linea.includes(`'${motivo}'`) || linea.includes('pullaH')),
+        `el aviso «${aviso}» del manejador ya no lleva su pulla de ${motivo}`);
+    }
+    exige(/historia al grupo con enlace\.\$\{pullaH\} He pedido/.test(MH),
+      'con la historia con enlace, la pulla no va detrás de lo que se le dice a quien se va (va detrás de lo que se pide a los demás)');
+    exige(/const pullaH = fuera \? pullaExpulsion\('HISTORIA'/.test(MH) && /ni sin ellos\.\$\{fuera \? pullaExpulsion\('HISTORIA'/.test(MH),
+      'la pulla de la historia sale aunque no se le haya podido echar');
+    exige((fuente('src/bot.js').match(/Expulsada y vetada\.\$\{pullaExpulsion\('EMPRESA'/g) || []).length === 2,
+      'el anti-empresa al entrar (reintento y lote) ya no lleva la pulla de EMPRESA');
+    exige(/kicked \? ` Expulsado\.\$\{pullaExpulsion\('BAN'/.test(fuente('src/commands/fk.js')),
+      '*!fkban* ya no lleva la pulla de BAN cuando echa');
+    // *!kick* no (dueño), ni *!p* ni *!purge*: no tocan este módulo.
+    for (const rel of ['src/commands/group.js', 'src/commands/activity.js', 'src/commands/purgaNumero.js', 'src/data/kickPhrases.js']) {
+      if (fs.existsSync(path.join(R, rel))) exige(!/pullaExpulsion|expulsionPhrases/.test(fuente(rel)), `${rel} usa las pullas de expulsión: *!kick* no la lleva (dueño)`);
+    }
+    {
+      const { avisoDeKick } = require(path.join(R, 'src/commands/group'));
+      const todas = Object.values(F191).flat().map((f) => f.replace(/%Y/g, anyo));
+      let colada = null;
+      for (let i = 0; i < 30 && !colada; i++) {
+        for (const quien of [['34600191001@s.whatsapp.net'], ['34600191001@s.whatsapp.net', '34600191002@s.whatsapp.net']]) {
+          const t = String(avisoDeKick(quien, '120363000000000191@g.us') || '');
+          if (todas.some((f) => t.includes(f)) || /\)\s*$/.test(t) && / \([^()]{25,}\)\s*$/.test(t)) colada = t;
+        }
+      }
+      exige(!colada, `*!kick* sale con una pulla de expulsión: «${colada}»`);
+    }
+
+    // *!fkban*: echado, la pulla de BAN detrás de «Expulsado.»; si no está en
+    // el grupo o no se le puede echar, sin pulla.
+    {
+      const { cmdFkBan } = require(path.join(R, 'src/commands/fk'));
+      const BL = require(path.join(R, 'src/utils/banlist'));
+      const G = '120363000000000191@g.us', BOT = '34600000191@s.whatsapp.net';
+      const prueba = async (quien, enGrupo, falla) => {
+        const dicho = [];
+        const sock = {
+          user: { id: BOT },
+          sendMessage: async (j, c) => { dicho.push(c); return { key: { id: 'x' } }; },
+          groupParticipantsUpdate: async (g, ids) => ids.map((id) => ({ jid: id, status: falla ? '403' : '200' })),
+        };
+        const meta = { id: G, participants: [{ id: BOT, admin: 'admin' }, ...(enGrupo ? [{ id: quien }] : [])] };
+        await cmdFkBan(sock, {
+          key: { remoteJid: G, fromMe: true, id: 'FK191' + Math.random(), participant: BOT },
+          message: { extendedTextMessage: { text: `!fkban @${quien.split('@')[0]}`, contextInfo: { mentionedJid: [quien] } } },
+        }, [`@${quien.split('@')[0]}`], meta).catch((e) => exige(false, `*!fkban* reventó: ${e.message}`));
+        await BL.unbanAccount([quien]).catch(() => {});
+        return String((dicho.filter((c) => /lista negra/i.test(c.text || '')).pop() || {}).text || '');
+      };
+      const echado = await prueba('34600191011@s.whatsapp.net', true, false);
+      const m = / Expulsado\. \(([^()]+)\)\n/.exec(echado);
+      exige(m && F191.BAN.includes(m[1]) && /\nCon \*!antifake on\*/.test(echado),
+        `*!fkban* echando no lleva la pulla de BAN entre «Expulsado.» y la línea del antifake: ${JSON.stringify(echado)}`);
+      const fueraDelGrupo = await prueba('34600191012@s.whatsapp.net', false, false);
+      const llevaBan = (t) => F191.BAN.some((f) => t.includes(`(${f})`));
+      exige(fueraDelGrupo && !llevaBan(fueraDelGrupo), `*!fkban* a quien no está en el grupo lleva pulla: ${JSON.stringify(fueraDelGrupo)}`);
+      const noSale = await prueba('34600191013@s.whatsapp.net', true, true);
+      exige(noSale && !/Expulsado/.test(noSale) && !llevaBan(noSale), `*!fkban* sin poder echar lleva pulla o dice «Expulsado»: ${JSON.stringify(noSale)}`);
+    }
+
+    // El ban del spam de texto: con «fuera», la pulla de SPAM; sin, nada.
+    {
+      const ST = require(path.join(R, 'src/utils/spamTexto'));
+      const si = ST.textoBan('120363000000000191@g.us', '34600191021@s.whatsapp.net', { fuera: true });
+      const m = / \(([^()]+)\)$/.exec(si);
+      exige(m && F191.SPAM.includes(m[1]), `el ban del spam de texto no lleva detrás la pulla de SPAM: ${JSON.stringify(si)}`);
+      const no = ST.textoBan('120363000000000191@g.us', '34600191021@s.whatsapp.net', { fuera: false });
+      exige(!/ \(/.test(no), `el ban del spam de texto sin poder echar lleva pulla: ${JSON.stringify(no)}`);
+    }
+
+    // Por el manejador de verdad: un enlace de invitación de un miembro.
+    const caja191 = fs.mkdtempSync(path.join(os.tmpdir(), 'pulla191-'));
+    try {
+      fs.writeFileSync(path.join(caja191, 'r.js'), `
+const fs=require('fs'),os=require('os'),path=require('path');
+const ROOT=fs.mkdtempSync(path.join(os.tmpdir(),'pl-'));
+fs.cpSync(${JSON.stringify(path.join(R, 'src'))},path.join(ROOT,'src'),{recursive:true});
+fs.mkdirSync(path.join(ROOT,'data'));fs.mkdirSync(path.join(ROOT,'temp'));
+try{fs.symlinkSync(${JSON.stringify(path.join(R, 'node_modules'))},path.join(ROOT,'node_modules'),'dir');}catch{}
+process.chdir(ROOT);
+process.env.OWNER_NUMBER='34600111191';
+process.on('exit',()=>{try{fs.rmSync(ROOT,{recursive:true,force:true});}catch{}});
+const {handleMessage}=require(path.join(ROOT,'src/handlers/messageHandler'));
+const BOT='549191@s.whatsapp.net';
+let n=0,gr=0;
+const caso=async(echaFalla)=>{
+  const G='1203630191'+String(++gr).padStart(4,'0')+'@g.us', quien='3465519'+String(1000+gr)+'@s.whatsapp.net';
+  const textos=[],echados=[];
+  const sock={user:{id:BOT},readMessages:async()=>{},sendPresenceUpdate:async()=>{},sendReaction:async()=>{},
+    sendMessage:async(j,c)=>{if(c&&c.text)textos.push(c.text);return {key:{id:'K'+(++n)}};},
+    groupMetadata:async()=>({id:G,subject:'G',participants:[{id:quien},{id:BOT,admin:'admin'}]}),
+    groupParticipantsUpdate:async(g,ids,accion)=>{if(!echaFalla)echados.push(...ids);return ids.map(j=>({jid:j,status:echaFalla?'403':'200'}));},
+    profilePictureUrl:async()=>{throw new Error('sin foto');},
+    onWhatsApp:async(j)=>[{exists:true,jid:j}]};
+  await handleMessage(sock,{key:{remoteJid:G,fromMe:false,id:'PL'+(++n),participant:quien},pushName:'x',
+    messageTimestamp:Math.floor(Date.now()/1000),message:{conversation:'mirad chat.whatsapp.com/ABCdef1234567890'}});
+  await new Promise(r=>setTimeout(r,300));
+  return {quien,echados,aviso:textos.find(t=>/enlace/.test(t)&&t.includes('@'+quien.split('@')[0]))||null};
+};
+(async()=>{
+  const r={fuera:await caso(false),dentro:await caso(true)};
+  console.log('R191'+JSON.stringify(r));process.exit(0);
+})().catch(e=>{console.log('R191'+JSON.stringify({error:String(e&&e.stack||e)}));process.exit(0);});
+`);
+      const out = spawnSync('node', ['r.js'], { cwd: caja191, encoding: 'utf8', timeout: 120000, env: { ...process.env, LOG_LEVEL: 'error' } });
+      const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R191'));
+      const r = linea ? JSON.parse(linea.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
+      if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
+      else {
+        const m = /expulsado por enviar enlaces no permitidos\. \(([^()]+)\)$/.exec(r.fuera.aviso || '');
+        exige(r.fuera.echados.length === 1 && m && F191.ENLACE.includes(m[1]),
+          `un enlace de invitación que cuesta el grupo no lleva detrás la pulla de ENLACE: ${JSON.stringify(r.fuera)}`);
+        exige(r.dentro.aviso && /Borrado\.$/.test(r.dentro.aviso) && !/ \(/.test(r.dentro.aviso),
+          `sin poder echarle, el aviso del enlace lleva pulla (no se ha ido): ${JSON.stringify(r.dentro)}`);
+      }
+    } finally { fs.rmSync(caja191, { recursive: true, force: true }); }
+    if (fallos === antes191) console.log(verde('   ✓ los avisos de expulsión llevan su pulla entre paréntesis, solo si se ha ido; !kick, !p y !purge no'));
   }
 
 

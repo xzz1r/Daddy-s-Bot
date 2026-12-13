@@ -476,11 +476,9 @@ async function seguirCompartido(url, ua, galletas = null) {
 // cuenta del dueño (INSTAGRAM_SESSIONID o data/instagram_cookies.txt), y solo
 // cuando los anónimos no pueden. Que la IP está bloqueada se recuerda media
 // hora, para no pedir en balde y alargar el bloqueo.
-const UA_CON_SESION = [
-  'curl/8.5.0',
-  'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
-];
+// En una línea: `npm run frases` lee como frases las listas de una por línea.
+const UA_NAVEGADOR = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
+const UA_CON_SESION = ['curl/8.5.0', UA_VISTA_PREVIA[0], UA_NAVEGADOR];
 // EL BOT NO ALARGA SU PROPIO BLOQUEO (9 dic, el dueño: «el problema es
 // interno, de la VPS»). Cada !ig con /share/ que fallaba le hacía a Instagram
 // unas siete peticiones sin sesión desde la VPS (tres para seguir el enlace,

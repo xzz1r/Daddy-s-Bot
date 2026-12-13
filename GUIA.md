@@ -735,6 +735,7 @@ copia legible. Si las dos discrepan, la del código tiene razón.
 | `spamPhrases.js` (el spam de texto) | `%M` la mención de quien se va (`BAN_SPAM`) o de quien pierde el admin (`ADMIN_SPAM`). `AVISO_SPAM` va sin huecos: sale detrás de «@persona, el spam está prohibido.» |
 | `rencorPhrases.js` (la memoria de rencor) | `%A` quien gana hoy (en el robo, quien roba), `%V` quien pierde (a quien roban), `%D` cuándo fue la vez anterior («ayer», «el martes»), `%C` la cifra de entonces, `%N` cuántas seguidas (solo en las rachas). Toda frase nombra a **los dos** y dice **cuándo**: la capa 109 lo exige |
 | `avisos.js` | `%V` la persona del cartel del día. **Solo el pool `OBJETIVO_DIA_CARTEL` lo usa**. El resto de avisos van sin huecos, se mandan tal cual. Lo sustituye el manejador de mensajes, no un comando, porque ese cartel se cuelga solo con el primer mensaje del día y no lo pide nadie |
+| `expulsionPhrases.js` (la pulla de despedida) | `%Y` el año en curso, para «en pleno %Y». Van sin paréntesis ni mención: el aviso y el paréntesis los pone el motor |
 | `mog.js` | `%M` / `%L` |
 | `iq.js` | `%IQ` |
 | `topsRandom.js` | `{N}` |

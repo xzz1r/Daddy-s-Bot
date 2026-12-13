@@ -210,6 +210,23 @@ también desde el número del bot. Calla donde calla un comando: bot apagado,
 silenciado, modo solo admins y aura en pausa. Vive en `src/utils/rival.js` y
 el gancho va en el manejador justo antes de los comandos. Capa 190.
 
+## La pulla de despedida al expulsar (menos en !kick)
+
+Lo pidió el dueño (13 dic): «cuando lo saque diga el mismo mensaje y entre
+paréntesis ponga… imagina utilizar una cuenta business en pleno 2027. Tirar
+mierda de esa forma, incluso más fuerte… en otros comandos que sean
+notificaciones de expulsión, menos en el de kick». El aviso de siempre no
+cambia: detrás va « (frase)», del pool de su motivo, **solo si la persona ha
+salido de verdad**; si no se la pudo echar, el aviso va solo. Lo llevan el
+anti-empresa (al escribir, al entrar y en lote), la historia subida al grupo,
+el enlace sin permiso (al momento y por reincidir), el ban del spam de texto,
+el de stickers, el de fotos y vídeos, el de quien spamea estando silenciado y
+`!fkban` cuando echa. **`!kick` no** (dueño), ni `!p`, que habla con las frases
+de `!kick`, ni `!purge`, que va callado. Pools en `src/data/expulsionPhrases.js`
+(sin paréntesis ni mención; `%Y` es el año en curso) y el paréntesis lo pone
+`src/utils/pullaExpulsion.js`. Las de enlaces no dan por hecho qué era el
+enlace (regla del 17 nov) y ninguna lleva cifras de umbral. Capa 191.
+
 ## Fotos y vídeos, con su vista previa
 
 Lo pidió el dueño (21 nov): «la mejor calidad posible para lo que es WhatsApp;
