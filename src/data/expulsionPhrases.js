@@ -17,20 +17,24 @@
 // motor. Único hueco: %Y, el año en curso (para «en pleno %Y»).
 'use strict';
 
-// Anti-empresa: cuenta de WhatsApp Business, echada y vetada.
+// Anti-empresa: cuenta de WhatsApp Business, echada y vetada. Se ríe de que
+// use Business, sin dar por hecho que la cuenta es falsa (dueño, 13 dic:
+// «estás directamente asumiendo siempre que son cuentas falsas, y puede que
+// no siempre sea así, pero es una medida de seguridad añadida al grupo»).
+// Nada de catfish, perfil falso, estafa, foto robada ni a qué venía.
 const EMPRESA = [
   'Imagina usar una cuenta Business en pleno %Y para entrar a un grupo a hacer el gilipoyas.',
-  '¿Te crees importante con tu cuentita Business? Eres un perfil falso con horario comercial, y aquí no compra nadie.',
-  'Pedazo de mierda, ¿WhatsApp Business en pleno %Y para catfishear? Hasta tu mentira lleva logo.',
+  '¿Te crees importante con tu cuentita Business? Aquí no te compra nadie, y te echo gratis.',
+  'Pedazo de mierda, ¿WhatsApp Business en pleno %Y para hablar en un grupo? Hasta para decir hola necesitas logo.',
   'Te hiciste una cuenta de empresa porque con la normal no te escribía ni Dios. Con esta, tampoco.',
-  '¿Qué coño vendes con esa cuenta Business, aparte de tu cara de estafa? Nada. Pues a la calle.',
-  'Catálogo vacío, cero clientes y una foto robada. Rata, te he olido la estafa a kilómetros.',
+  '¿Qué coño vendes con esa cuenta Business? Aquí nadie te ha pedido el catálogo. A la calle.',
+  'Catálogo vacío, cero clientes y horario de atención. Das pena hasta como empresa.',
   '¿Quién coño te dijo que una cuenta de empresa te hacía parecer alguien? Sigues siendo una mierda, ahora con mensaje de bienvenida.',
-  'Una cuenta Business para ligar en un grupo. Tu modelo de negocio es dar asco, y te va de puta madre.',
-  'Comemierda, aquí al catfish con cuenta de empresa se le echa sin preguntar, y tú no ibas a ser la excepción.',
+  'Te paseas por un grupo con cuenta Business. Tu modelo de negocio es dar asco, y te va de puta madre.',
+  'Comemierda, aquí a las cuentas de empresa se las echa sin preguntar, y tú no ibas a ser la excepción.',
   'Ahí va tu respuesta automática: aquí no te quiere nadie, y a tu logo de mierda menos.',
-  'Usar Business en pleno %Y para colarte en un grupo es de rata. Y a las ratas las saco yo.',
-  'Lo único profesional de tu cuenta era la pinta de estafa. Lo demás daba asco gratis.',
+  'Usar Business en pleno %Y para estar en un grupo es de rata. Y a las ratas las saco yo.',
+  'Lo único profesional de tu cuenta era el nombre de la app. Lo demás daba asco gratis.',
 ];
 
 // Historia (estado) subida al grupo.

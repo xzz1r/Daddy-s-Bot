@@ -28007,6 +28007,11 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
       }
     }
     exige((F191.EMPRESA || []).some((f) => f.includes('%Y')), 'ninguna pulla de EMPRESA dice el año («en pleno %Y»), lo que pidió el dueño');
+    // Las de Business se ríen de que use Business: no dan por hecho que la
+    // cuenta es falsa (dueño, 13 dic: «puede que no siempre sea así, pero es una
+    // medida de seguridad añadida al grupo»).
+    const ASUME191 = /catfish|fals[oa]|fake|estaf|tim[oa]\b|timad|robad|ment[ií]r|mentira|enga[ñn]|ligar/i;
+    for (const f of F191.EMPRESA || []) exige(!ASUME191.test(f), `una pulla de EMPRESA da por hecho que la cuenta es falsa o a qué venía: «${f}»`);
     const { pullaExpulsion } = require(path.join(R, 'src/utils/pullaExpulsion'));
     for (let i = 0; i < 40; i++) {
       const t = pullaExpulsion('EMPRESA', 'g191@g.us');

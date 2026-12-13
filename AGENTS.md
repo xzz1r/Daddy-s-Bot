@@ -225,7 +225,11 @@ el de stickers, el de fotos y vídeos, el de quien spamea estando silenciado y
 de `!kick`, ni `!purge`, que va callado. Pools en `src/data/expulsionPhrases.js`
 (sin paréntesis ni mención; `%Y` es el año en curso) y el paréntesis lo pone
 `src/utils/pullaExpulsion.js`. Las de enlaces no dan por hecho qué era el
-enlace (regla del 17 nov) y ninguna lleva cifras de umbral. Capa 191.
+enlace (regla del 17 nov) y ninguna lleva cifras de umbral. Y las de Business
+se ríen de que use Business, **sin dar por hecho que la cuenta es falsa**
+(dueño, 13 dic: «puede que no siempre sea así, pero es una medida de seguridad
+añadida al grupo»): nada de catfish, perfil falso, estafa ni foto robada.
+Capa 191.
 
 ## Fotos y vídeos, con su vista previa
 
