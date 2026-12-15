@@ -11,7 +11,7 @@ const { recordFacts, recordDevice, getMemberFacts } = require('../utils/nickStor
 const { noteOffence, forget, yaAvisado, marcarAvisado, olvidarAviso } = require('../utils/mediaSpam');
 const { isAllowed, noteWarning, resetWarnings, MAX_AVISOS } = require('../utils/linkPerms');
 const spamTexto = require('../utils/spamTexto');
-const { pullaExpulsion, avisarYEchar } = require('../utils/pullaExpulsion');
+const { pullaExpulsion, avisarYEchar, echarCallado } = require('../utils/pullaExpulsion');
 const stickerSonido = require('../utils/stickerSonido');
 const { tienePase, gastarIndulto } = require('../utils/roboStore');
 const { banAccount } = require('../utils/banlist');
@@ -484,7 +484,7 @@ async function castigarSpamTexto(sock, jid, sender, meta, rafaga, esAdmin = fals
       .catch((e) => logger.unaVez('vetar por spam de texto', e));
     // El aviso primero y después fuera, como en !kick (dueño, 13 dic).
     const fuera = await avisarYEchar(sock, jid, sender, { text: spamTexto.textoBan(jid, sender), mentions: [sender] },
-      () => expulsar(sock, jid, sender, meta));
+      () => expulsar(sock, jid, sender, meta), { meta });
     if (!fuera) anotarTropiezo(`Spam de mensajes en ${jid} de +${num}: vetado pero NO expulsado. Hazlo a mano.`);
     return;
   }
@@ -577,17 +577,41 @@ function claveDePersona(sender, meta) {
 // admin para poder echar a alguien.
 const avisoBizReciente = new Map(); // `${jid}|${canonical}` -> ts
 
-async function expulsarBusinessDetectado(sock, jid, sender, msg, motivo = 'cuenta de negocio') {
-  if (!jid.endsWith('@g.us') || !isAntiBusinessEnabled(jid)) return;
+// UNA A LA VEZ POR CUENTA Y GRUPO (15 dic). Cada mensaje de una cuenta
+// Business llama aquí sin esperar al anterior, y una que suelta dos seguidos
+// lanzaba dos expulsiones: una avisaba, la otra la echaba callada, y la
+// primera acababa diciendo en el grupo que no había podido. El cerrojo de
+// utils/pullaExpulsion.js ya evita el doble aviso; esto evita, además, el
+// doble veto y la doble limpieza. Quien llega tarde espera a la que está en
+// marcha y, si salió, solo quita su propio mensaje si no se pudo abrir.
+const bizEnMarcha = new Map(); // `${jid}|${canonical}` -> Promise<fuera>
 
-  const meta = await getGroupMeta(sock, jid);
-  if (!meta) return;
-  if (isGroupAdmin(sender, msg.key.fromMe, meta)) return; // admins y owner tier
-  if (!isBotAdmin(sock, meta)) return;
-
+function expulsarBusinessDetectado(sock, jid, sender, msg, motivo = 'cuenta de negocio') {
+  if (!jid.endsWith('@g.us') || !isAntiBusinessEnabled(jid)) return Promise.resolve();
   const clave = `${jid}|${canonicalJid(sender)}`;
+  const enCurso = bizEnMarcha.get(clave);
+  if (enCurso) {
+    return enCurso.then(async (fuera) => {
+      if (fuera && !msg.message && msg.key?.id) await borrarMensaje(sock, jid, msg, sender, 'un mensaje de una cuenta Business');
+    });
+  }
+  const tarea = echarBusinessDetectado(sock, jid, sender, msg, motivo, clave)
+    .catch((e) => { logger.unaVez('expulsar business', e); return false; })
+    .finally(() => { if (bizEnMarcha.get(clave) === tarea) bizEnMarcha.delete(clave); });
+  if (bizEnMarcha.size >= 2000) bizEnMarcha.delete(bizEnMarcha.keys().next().value);
+  bizEnMarcha.set(clave, tarea);
+  return tarea.then(() => {});
+}
+
+// Devuelve si la cuenta está fuera del grupo.
+async function echarBusinessDetectado(sock, jid, sender, msg, motivo, clave) {
+  const meta = await getGroupMeta(sock, jid);
+  if (!meta) return false;
+  if (isGroupAdmin(sender, msg.key.fromMe, meta)) return false; // admins y owner tier
+  if (!isBotAdmin(sock, meta)) return false;
+
   const ultimo = avisoBizReciente.get(clave);
-  if (ultimo && Date.now() - ultimo < 10 * 60 * 1000) return;
+  if (ultimo && Date.now() - ultimo < 10 * 60 * 1000) return false;
 
   logger.info(`Anti-empresa: ${sender} en ${jid} — ${motivo}`);
   // Urgente (13 nov): no espera detrás de otras expulsiones.
@@ -600,8 +624,8 @@ async function expulsarBusinessDetectado(sock, jid, sender, msg, motivo = 'cuent
     ? await avisarYEchar(sock, jid, sender, {
       text: `*Anti-empresa:* @${num} es cuenta de WhatsApp Business. Expulsada y vetada.${pullaExpulsion('EMPRESA', jid)}`,
       mentions: [sender],
-    }, echarBiz)
-    : await echarBiz();
+    }, echarBiz, { meta })
+    : await echarCallado(sock, jid, sender, echarBiz, { meta });
   // El mensaje que la delató, si no se pudo abrir, no está en el historial del
   // grupo y borrarSpamReciente no lo ve: se borra aquí (13 nov).
   if (fuera && !msg.message && msg.key?.id) await borrarMensaje(sock, jid, msg, sender, 'un mensaje de una cuenta Business');
@@ -632,6 +656,7 @@ async function expulsarBusinessDetectado(sock, jid, sender, msg, motivo = 'cuent
   // que hubo un intento de verdad.
   if (avisoBizReciente.size >= 2000) avisoBizReciente.delete(avisoBizReciente.keys().next().value);
   avisoBizReciente.set(clave, Date.now());
+  return fuera;
 }
 
 
@@ -741,7 +766,7 @@ async function castigarHistoria(sock, jid, msg, sender, senderPn, deteccion) {
   const fuera = await avisarYEchar(sock, jid, sender, {
     text: `@${sender.split('@')[0]} fuera y a la lista negra por subir una historia al grupo. Aquí no se suben estados, ni con enlaces ni sin ellos.${pullaExpulsion('HISTORIA', jid)}`,
     mentions: [sender],
-  }, () => expulsar(sock, jid, sender, meta));
+  }, () => expulsar(sock, jid, sender, meta), { meta });
   if (!fuera) anotarTropiezo(`Historia en ${jid} de +${sender.split('@')[0]}: vetado pero NO expulsado. Hazlo a mano.`);
 }
 
@@ -1046,7 +1071,7 @@ async function historiaPorBroadcast(sock, msg, deteccion, { yaAtendida = false }
         ? `@${String(autor).split('@')[0]} fuera y a la lista negra: historia al grupo con enlace.${pullaH} He pedido que se quite; si sigue ahí, quitadla desde el estado.`
         : `@${String(autor).split('@')[0]} fuera y a la lista negra por subir una historia al grupo.${pullaH}`,
       mentions: [autor],
-    }, () => expulsar(sock, g, autor, meta));
+    }, () => expulsar(sock, g, autor, meta), { meta });
     logger.warn(`historia en ${g} de ${autor}: vetado, expulsado=${fuera}`);
     if (!fuera) anotarTropiezo(`Historia en ${g} de +${String(autor).split('@')[0]}: vetado pero NO expulsado. Hazlo a mano.`);
   }
@@ -2354,7 +2379,7 @@ async function handleMessage(sock, msg, opciones = {}) {
             await avisarYEchar(sock, jid, sender, {
               text: `@${numM} baneado por seguir spameando estando callado.${pullaExpulsion(tipoSpam === 'sticker' ? 'STICKER' : 'MEDIO', jid)}`,
               mentions: [sender],
-            }, () => expulsar(sock, jid, sender, metaMute));
+            }, () => expulsar(sock, jid, sender, metaMute), { meta: metaMute });
           } else {
             marcarAvisado(jid, sender);
             // El aviso SI se manda, aunque este silenciado: si no, el baneo de
@@ -2602,8 +2627,8 @@ async function handleMessage(sock, msg, opciones = {}) {
             ? await avisarYEchar(sock, jid, sender, {
               text: `@${sender.split('@')[0]} expulsado por enviar enlaces no permitidos.${pullaExpulsion('ENLACE', jid)}`,
               mentions: [sender],
-            }, echarE)
-            : await echarE();
+            }, echarE, { meta })
+            : await echarCallado(sock, jid, sender, echarE, { meta });
           if (!fuera) anotarTropiezo(`Enlace no permitido en ${jid} de +${sender.split('@')[0]}: borrado pero NO expulsado. Hazlo a mano.`);
           return;
         }
@@ -2660,8 +2685,8 @@ async function handleMessage(sock, msg, opciones = {}) {
             await avisarYEchar(sock, jid, sender, {
               text: `@${num} baneado. ${MAX_AVISOS} enlaces sin el *!allow* de un admin. Te avisamos ${MAX_AVISOS - 1} veces y pasaste de todo, así que fuera.${pullaExpulsion('ENLACE', jid)}`,
               mentions: [sender],
-            }, echarL);
-          } else await echarL();
+            }, echarL, { meta });
+          } else await echarCallado(sock, jid, sender, echarL, { meta });
           return;
         }
 
@@ -2810,7 +2835,7 @@ async function handleMessage(sock, msg, opciones = {}) {
           await avisarYEchar(sock, jid, sender, {
             text: `@${num} baneado por seguir spameando stickers después del aviso.${pullaExpulsion('STICKER', jid)}`,
             mentions: [sender],
-          }, () => expulsar(sock, jid, sender, meta));
+          }, () => expulsar(sock, jid, sender, meta), { meta });
         } else {
           marcarAvisado(jid, sender);
           sock.sendMessage(jid, {
@@ -2860,7 +2885,7 @@ async function handleMessage(sock, msg, opciones = {}) {
         await avisarYEchar(sock, jid, sender, {
           text: `@${sender.split('@')[0]} baneado por spam de ${NOMBRE_MEDIO[medio]}${MOTIVO_MEDIO[medio]}.${pullaExpulsion('MEDIO', jid)}`,
           mentions: [sender],
-        }, () => expulsar(sock, jid, sender, meta));
+        }, () => expulsar(sock, jid, sender, meta), { meta });
         return;
       }
 

@@ -11,7 +11,7 @@ const { resolveTarget, extractNumber } = require('./pfp');
 const { computeHash } = require('../utils/phash');
 const { recordAndMatch, matchOnly, markFake } = require('../utils/pfpStore');
 const { banAccount, unbanAccount, isBanned, vetoDe, banCount, listBanned } = require('../utils/banlist');
-const { pullaExpulsion, esperarAntesDeEchar, noPudeEchar } = require('../utils/pullaExpulsion');
+const { pullaExpulsion, esperarAntesDeEchar, echarCallado } = require('../utils/pullaExpulsion');
 const { businessEvidence } = require('../utils/businessCheck');
 const { aplicarAUno } = require('../utils/participantes');
 const { recordFacts } = require('../utils/nickStore');
@@ -552,19 +552,27 @@ async function cmdFkBan(sock, msg, args, groupMeta) {
   // Con su @, como todos los avisos de expulsion. `mentions` ya llevaba al
   // objetivo, pero el texto era el numero recortado y WhatsApp no lo pintaba.
   // Si se le echa, el aviso va ANTES, como en !kick (dueño, 13 dic): que lo vea
-  // quien se va y lo vean los demás. Si WhatsApp no deja, se dice.
+  // quien se va y lo vean los demás. Si WhatsApp no deja, se quita el «Expulsado».
+  const base = `@${String(target).split('@')[0].split(':')[0]} añadido a la lista negra global (${total} cuentas).`;
+  const antifake = `\nCon *!antifake on* no podrá entrar a ningún grupo del bot.`;
   const enviado = await sock.sendMessage(jid, {
-    text: `@${String(target).split('@')[0].split(':')[0]} añadido a la lista negra global (${total} cuentas).` +
-      (inGroup ? ` Expulsado.${pullaExpulsion('BAN', jid)}` : '') +
-      `\nCon *!antifake on* no podrá entrar a ningún grupo del bot.`,
+    text: base + (inGroup ? ` Expulsado.${pullaExpulsion('BAN', jid)}` : '') + antifake,
     mentions: [target],
   }, { quoted: msg });
   if (inGroup) {
     await esperarAntesDeEchar();
-    const kicked = await aplicarAUno(sock, jid, inGroup.id, 'remove', groupMeta).catch(() => false);
-    if (!kicked) {
+    // Por el mismo cerrojo que la moderación automática: si ya la está
+    // echando otro camino, no se pide dos veces, y si ya se ha ido, salió.
+    const fuera = await echarCallado(sock, jid, inGroup.id,
+      () => aplicarAUno(sock, jid, inGroup.id, 'remove', groupMeta), { meta: groupMeta });
+    if (!fuera) {
       logger.warn(`fkban: kick no confirmado en ${jid}`);
-      await noPudeEchar(sock, jid, target);
+      // LO QUE NO HA PASADO NO SE QUEDA ESCRITO (dueño, 15 dic: un «No he
+      // podido echar» detrás del aviso «está ridiculizando al bot»). El
+      // mensaje se corrige y se queda como era antes: sin «Expulsado».
+      if (enviado?.key) {
+        await sock.sendMessage(jid, { text: base + antifake, mentions: [target], edit: enviado.key }).catch(() => {});
+      }
     }
   }
   return enviado;

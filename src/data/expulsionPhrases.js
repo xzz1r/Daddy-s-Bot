@@ -4,8 +4,8 @@
 // paréntesis ponga… imagina utilizar una cuenta business en pleno 2027. Tirar
 // mierda de esa forma, incluso más fuerte… O decir: oh, te crees importante
 // utilizando una cuenta business». El aviso de siempre no cambia: la frase va
-// detrás, entre paréntesis, solo cuando la persona ha salido de verdad del
-// grupo. Las pone `src/utils/pullaExpulsion.js`.
+// detrás, entre paréntesis, y sale antes de echarle, como en !kick; si no se le
+// puede echar, el aviso se borra. Las pone `src/utils/pullaExpulsion.js`.
 //
 // Un pool por motivo, porque la pulla habla de lo que acaba de hacer: la
 // cuenta Business, la historia subida al grupo, los enlaces, el spam de

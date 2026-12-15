@@ -219,8 +219,16 @@ notificaciones de expulsión, menos en el de kick». El aviso de siempre no
 cambia: detrás va « (frase)», del pool de su motivo. **Y sale antes de
 echarle, como en `!kick`** (dueño, 13 dic: «la frase primero y después la
 expulsión. La idea es que vea esa frase y los demás la vean»): aviso, un
-segundo y fuera (`avisarYEchar`); si WhatsApp no deja echarle, el bot lo dice
-(«No he podido echar a @…»). Lo llevan el
+segundo y fuera (`avisarYEchar`). **Y nunca «No he podido echar»** (dueño,
+15 dic, con un «Expulsada y vetada» seguido de «No he podido echar a @…»:
+«está ridiculizando al bot»). Una cuenta Business que mandaba dos mensajes
+seguidos lanzaba dos expulsiones: una avisaba, la otra la echaba callada y la
+primera, al ir a echarla, decía que no había podido. Ahora es una expulsión
+por persona y grupo, que comparten todos los caminos (mensajes, entrada, sus
+reintentos y `!fkban`) venga con su @lid o con su teléfono; si ya no está o el
+bot no es admin, no se avisa; y si WhatsApp no deja echarle, el bot borra su
+propio aviso (en `!fkban`, le quita el «Expulsado») y el porqué sale en `npm
+run estado`. En el grupo no queda nada que no haya pasado. Lo llevan el
 anti-empresa (al escribir, al entrar y en lote), la historia subida al grupo,
 el enlace sin permiso (al momento y por reincidir), el ban del spam de texto,
 el de stickers, el de fotos y vídeos, el de quien spamea estando silenciado y

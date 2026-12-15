@@ -21906,9 +21906,11 @@ const sockDe = (G, quien, o = {}) => {
   return {
     user: { id: BOT },
     sendMessage: async (j, c) => {
-      if (c.text && /Aviso \d de 2/.test(c.text)) ev.push({ tipo: 'texto', texto: c.text, menciones: c.mentions || [] });
-      if (c.text && /^No he podido echar a /.test(c.text)) ev.push({ tipo: 'noPude', texto: c.text, menciones: c.mentions || [] });
-      return { key: { id: 'K' + (++n) } };
+      const id = 'K' + (++n);
+      if (c.text && /Aviso \d de 2/.test(c.text)) ev.push({ tipo: 'texto', texto: c.text, menciones: c.mentions || [], id });
+      if (c.text && /no (he podido|pude|se pudo) (echar|expulsar)/i.test(c.text)) ev.push({ tipo: 'noPude', texto: c.text, menciones: c.mentions || [] });
+      if (c.delete) ev.push({ tipo: 'borra', id: c.delete.id });
+      return { key: { id } };
     },
     groupMetadata: async () => ({ id: G, subject: 'G', announce: cerrados.has(G), participants: [
       { id: quien, admin: o.admin ? 'admin' : null }, { id: BOT, admin: o.botSinAdmin ? null : 'admin' }] }),
@@ -22104,12 +22106,15 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
       'el grupo no se ha podido cerrar y el aviso dice otra cosa: ' + aviso.texto);
     const t1 = t0 + Math.ceil(ST.GRACIA_MS / 1000) + 60;
     for (let i = 0; i < N; i++) await manda(G, A, 'copy', t1, { ev, echaFalla: true });
-    // El aviso sale antes de echarle (dueño, 13 dic), así que si WhatsApp no
-    // deja, se dice justo después, como en !kick.
+    // El aviso sale antes de echarle (dueño, 13 dic). Si WhatsApp no deja, el
+    // bot borra su propio aviso y no dice nada más: un «No he podido echar»
+    // detrás «está ridiculizando al bot» (dueño, 15 dic).
     const ban = textos(ev).filter((e) => /Aviso 2 de 2: ban/.test(e.texto)).pop() || { texto: '' };
-    const noPude = ev.filter((e) => e.tipo === 'noPude').pop();
-    ok(/^\*Aviso 2 de 2: ban\*\n/.test(ban.texto) && noPude && /@346000125006\.$/.test(noPude.texto) && ev.indexOf(noPude) > ev.indexOf(ban),
-      'no se le ha podido echar y el grupo no lo sabe: tras el aviso del ban falta «No he podido echar a @…»: ' + JSON.stringify(ev.slice(-3)));
+    const borrado = ev.some((e) => e.tipo === 'borra' && e.id === ban.id);
+    ok(/^\*Aviso 2 de 2: ban\*\n/.test(ban.texto) && borrado,
+      'no se le ha podido echar y el aviso del ban se queda en el grupo diciendo algo que no ha pasado: ' + JSON.stringify(ev.slice(-3)));
+    ok(!ev.some((e) => e.tipo === 'noPude'),
+      'el grupo lee que el bot no ha podido echar a alguien: eso no se cuenta en el grupo (dueño, 15 dic): ' + JSON.stringify(ev.filter((e) => e.tipo === 'noPude')));
   }
 
   // 9. El lote de la reconexión: cinco minutos de «buenos días» llegan en un
@@ -27997,7 +28002,8 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
   // kick». El aviso de siempre, y detrás « (frase)» del pool de su motivo. Y
   // el aviso va ANTES de echarle, como en !kick (dueño, 13 dic: «la frase
   // primero y después la expulsión… que vea esa frase y los demás la vean»);
-  // si WhatsApp no deja echarle, se dice. Por el manejador de verdad con un
+  // si WhatsApp no deja echarle, el bot borra su aviso y no lo cuenta (dueño,
+  // 15 dic: «está ridiculizando al bot»). Por el manejador de verdad con un
   // enlace de invitación (echado y sin poder echar), por *!fkban* (en el grupo
   // y no) y por el ban del spam de texto; *!kick*, *!p* y *!purge* no la
   // llevan. Que cada aviso de expulsión del manejador la tenga lo mira el
@@ -28052,8 +28058,17 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
     }
     exige(/historia al grupo con enlace\.\$\{pullaH\} He pedido/.test(MH),
       'con la historia con enlace, la pulla no va detrás de lo que se le dice a quien se va (va detrás de lo que se pide a los demás)');
-    // Cada aviso de expulsión sale antes de echar, como en !kick.
+    // Cada aviso de expulsión sale antes de echar, como en !kick, y todas las
+    // expulsiones de la moderación, con aviso o calladas, pasan por el mismo
+    // cerrojo (15 dic): dos a la vez sobre la misma persona acababan en «No he
+    // podido echar».
     const nAvisar = (MH.match(/avisarYEchar\(sock,/g) || []).length;
+    exige((MH.match(/echarCallado\(sock,/g) || []).length === 3 && !/(?::|else)\s*await echar[A-Z]\w*\(\)/.test(MH),
+      'el manejador vuelve a echar callado sin el cerrojo (sin echarCallado): una ráfaga de la misma cuenta acaba en dos expulsiones y una sale mal');
+    for (const f of ['src/utils/pullaExpulsion.js', 'src/handlers/messageHandler.js', 'src/bot.js', 'src/commands/fk.js']) {
+      exige(!/text:\s*[`'"][^`'"\n]*no (he podido|pude|se pudo) (echar|expulsar)/i.test(fuente(f)),
+        `${f} le cuenta al grupo que el bot no ha podido echar a alguien: eso va al log y a npm run estado, no al grupo (dueño, 15 dic)`);
+    }
     exige(nAvisar === 9, `el manejador manda ${nAvisar} avisos de expulsión con avisarYEchar y son 9 (anti-empresa, dos de historia, silenciado, dos de enlaces, stickers, fotos y vídeos, spam de texto): alguno vuelve a echar antes de avisar`);
     exige((fuente('src/bot.js').match(/avisarYEchar\(sock, groupJid, kickId,/g) || []).length === 2,
       'el anti-empresa al entrar (reintento y lote) vuelve a echar antes de avisar');
@@ -28078,8 +28093,38 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
       exige(!colada, `*!kick* sale con una pulla de expulsión: «${colada}»`);
     }
 
+    // El cerrojo, solo (15 dic): dos caminos a la vez sobre la misma persona,
+    // la entrada al grupo con su @lid y un mensaje con su teléfono. Un aviso y
+    // una expulsión, y los dos se enteran de que salió.
+    {
+      const PE = require(path.join(R, 'src/utils/pullaExpulsion'));
+      const { aplicarAUno } = require(path.join(R, 'src/utils/participantes'));
+      PE._espera(0);
+      const G = '120363000000000192@g.us', BOT = '34600000191@s.whatsapp.net';
+      const L = '91919191919191@lid', P = '34600009131@s.whatsapp.net';
+      const miembros = [{ id: BOT, admin: 'admin' }, { id: L, lid: L, phoneNumber: P }];
+      const hecho = [];
+      const sock = {
+        user: { id: BOT },
+        sendMessage: async (j, c) => { hecho.push(c.delete ? 'borra' : 'aviso'); return { key: { id: 'k' + hecho.length } }; },
+        groupMetadata: async () => ({ id: G, participants: miembros.map((x) => ({ ...x })) }),
+        groupParticipantsUpdate: async (g, ids) => ids.map((j) => {
+          const i = miembros.findIndex((x) => [x.id, x.lid, x.phoneNumber].includes(j));
+          if (i >= 0) { miembros.splice(i, 1); hecho.push('fuera'); return { jid: j, status: '200' }; }
+          hecho.push('404'); return { jid: j, status: '404' };
+        }),
+      };
+      const meta = { id: G, participants: miembros.map((x) => ({ ...x })) };
+      const [a, b] = await Promise.all([
+        PE.avisarYEchar(sock, G, L, { text: 'aviso' }, () => aplicarAUno(sock, G, L, 'remove', meta), { meta }),
+        PE.echarCallado(sock, G, P, () => aplicarAUno(sock, G, P, 'remove', meta), { meta }),
+      ]).catch((e) => [false, String(e)]);
+      exige(a === true && b === true && hecho.join(',') === 'aviso,fuera',
+        `dos caminos a la vez sobre la misma persona (@lid y teléfono) no dan un aviso y una expulsión: ${hecho.join(',')} · ${a} ${b}`);
+    }
+
     // *!fkban*: echado, la pulla de BAN detrás de «Expulsado.»; si no está en
-    // el grupo o no se le puede echar, sin pulla.
+    // el grupo, sin pulla; si no se le puede echar, el mensaje se corrige.
     {
       const { cmdFkBan } = require(path.join(R, 'src/commands/fk'));
       const BL = require(path.join(R, 'src/utils/banlist'));
@@ -28091,7 +28136,7 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
         orden = [];
         const sock = {
           user: { id: BOT },
-          sendMessage: async (j, c) => { dicho.push(c); orden.push('aviso'); return { key: { id: 'x' } }; },
+          sendMessage: async (j, c) => { dicho.push(c); orden.push(c.edit ? 'edita' : 'aviso'); return { key: { id: 'x' } }; },
           groupParticipantsUpdate: async (g, ids) => { orden.push('fuera'); return ids.map((id) => ({ jid: id, status: falla ? '403' : '200' })); },
         };
         const meta = { id: G, participants: [{ id: BOT, admin: 'admin' }, ...(enGrupo ? [{ id: quien }] : [])] };
@@ -28100,9 +28145,10 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
           message: { extendedTextMessage: { text: `!fkban @${quien.split('@')[0]}`, contextInfo: { mentionedJid: [quien] } } },
         }, [`@${quien.split('@')[0]}`], meta).catch((e) => exige(false, `*!fkban* reventó: ${e.message}`));
         await BL.unbanAccount([quien]).catch(() => {});
-        const aviso = String((dicho.filter((c) => /lista negra/i.test(c.text || '')).pop() || {}).text || '');
-        const noPude = dicho.some((c) => /^No he podido echar a @/.test(c.text || ''));
-        return Object.assign(aviso, { noPude, orden: [...orden] });
+        const aviso = String((dicho.filter((c) => !c.edit && /lista negra/i.test(c.text || '')).pop() || {}).text || '');
+        const editado = (dicho.filter((c) => c.edit).pop() || {}).text || null;
+        const noPude = dicho.some((c) => /no (he podido|pude|se pudo) (echar|expulsar)/i.test(c.text || ''));
+        return Object.assign(aviso, { noPude, editado, orden: [...orden] });
       };
       const echado = await prueba('34600009111@s.whatsapp.net', true, false);
       const m = / Expulsado\. \(([^()]+)\)\n/.exec(echado);
@@ -28114,7 +28160,10 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
       const llevaBan = (t) => F191.BAN.some((f) => t.includes(`(${f})`));
       exige(String(fueraDelGrupo) && !llevaBan(String(fueraDelGrupo)) && !fueraDelGrupo.orden.includes('fuera'), `*!fkban* a quien no está en el grupo lleva pulla o intenta echarle: ${JSON.stringify(String(fueraDelGrupo))}`);
       const noSale = await prueba('34600009113@s.whatsapp.net', true, true);
-      exige(noSale.noPude, `*!fkban* sin poder echar no dice «No he podido echar a @…» después del aviso: ${JSON.stringify(String(noSale))}`);
+      // Sin poder echarle, el mensaje se corrige: se queda sin «Expulsado» y
+      // sin pulla, y nada de «No he podido echar» (dueño, 15 dic).
+      exige(!noSale.noPude && noSale.editado && /lista negra/.test(noSale.editado) && !/Expulsado/.test(noSale.editado) && !llevaBan(noSale.editado),
+        `*!fkban* sin poder echar no corrige su mensaje: ${JSON.stringify({ aviso: String(noSale), editado: noSale.editado, noPude: noSale.noPude })}`);
     }
 
     // El ban del spam de texto: con «fuera», la pulla de SPAM; sin, nada.
@@ -28144,9 +28193,9 @@ const BOT='549191@s.whatsapp.net';
 let n=0,gr=0;
 const caso=async(echaFalla)=>{
   const G='1203630000'+String(++gr).padStart(4,'0')+'@g.us', quien='3465519'+String(1000+gr)+'@s.whatsapp.net';
-  const textos=[],echados=[],orden=[];
+  const textos=[],echados=[],orden=[],borrados=[];let idAviso=null;
   const sock={user:{id:BOT},readMessages:async()=>{},sendPresenceUpdate:async()=>{},sendReaction:async()=>{},
-    sendMessage:async(j,c)=>{if(c&&c.text){textos.push(c.text);orden.push('aviso');}return {key:{id:'K'+(++n)}};},
+    sendMessage:async(j,c)=>{const id='K'+(++n);if(c&&c.text){textos.push(c.text);orden.push('aviso');if(/enlace/.test(c.text))idAviso=id;}if(c&&c.delete)borrados.push(c.delete.id);return {key:{id}};},
     groupMetadata:async()=>({id:G,subject:'G',participants:[{id:quien},{id:BOT,admin:'admin'}]}),
     groupParticipantsUpdate:async(g,ids,accion)=>{if(accion==='remove')orden.push('fuera');if(!echaFalla)echados.push(...ids);return ids.map(j=>({jid:j,status:echaFalla?'403':'200'}));},
     profilePictureUrl:async()=>{throw new Error('sin foto');},
@@ -28155,10 +28204,37 @@ const caso=async(echaFalla)=>{
     messageTimestamp:Math.floor(Date.now()/1000),message:{conversation:'mirad chat.whatsapp.com/ABCdef1234567890'}});
   await new Promise(r=>setTimeout(r,300));
   const aviso=textos.find(t=>/enlace/.test(t)&&t.includes('@'+quien.split('@')[0]))||null;
-  return {quien,echados,aviso,noPude:textos.some(t=>/^No he podido echar a @/.test(t)),avisoAntes:orden.indexOf('aviso')>-1&&orden.indexOf('aviso')<orden.indexOf('fuera')};
+  return {quien,echados,aviso,noPude:textos.some(t=>/no (he podido|pude|se pudo) (echar|expulsar)/i.test(t)),avisoBorrado:Boolean(idAviso&&borrados.includes(idAviso)),avisoAntes:orden.indexOf('aviso')>-1&&orden.indexOf('aviso')<orden.indexOf('fuera')};
+};
+// Lo de la captura del dueño (15 dic): una cuenta Business suelta dos mensajes
+// seguidos. Cada uno lanza su expulsión sin esperar a la otra; la primera
+// avisaba, la segunda la echaba callada y la primera acababa en «No he podido
+// echar a @…». Aquí WhatsApp recuerda quién está: a quien ya no está, 404.
+const carrera=async()=>{
+  const G='1203630000'+String(++gr).padStart(4,'0')+'@g.us', quien='3465519'+String(1000+gr)+'@s.whatsapp.net';
+  const miembros=[{id:quien},{id:BOT,admin:'admin'}];
+  const textos=[],quitados=[],fallidos=[],borrados=[];
+  const sock={user:{id:BOT},readMessages:async()=>{},sendPresenceUpdate:async()=>{},sendReaction:async()=>{},
+    sendMessage:async(j,c)=>{const id='K'+(++n);if(c&&c.text)textos.push({id,t:c.text});if(c&&c.delete)borrados.push(c.delete.id);return {key:{id}};},
+    groupMetadata:async()=>({id:G,subject:'G',participants:miembros.map(p=>({...p}))}),
+    groupParticipantsUpdate:async(g,ids,accion)=>ids.map(j=>{const i=miembros.findIndex(p=>p.id===j);
+      if(accion==='remove'&&i>=0){miembros.splice(i,1);quitados.push(j);return {jid:j,status:'200'};}
+      fallidos.push(j);return {jid:j,status:'404'};}),
+    getBusinessProfile:async(j)=>({wid:j,category:'Tienda'}),
+    profilePictureUrl:async()=>{throw new Error('sin foto');},
+    onWhatsApp:async(j)=>[{exists:true,jid:j}]};
+  require(path.join(ROOT,'src/utils/state')).toggleAntiBusiness(G,true);
+  const escribe=(t)=>handleMessage(sock,{key:{remoteJid:G,fromMe:false,id:'BZ'+(++n),participant:quien},pushName:'Tienda',
+    messageTimestamp:Math.floor(Date.now()/1000),message:{conversation:t},verifiedBizName:'Tienda SL'});
+  const a=escribe('hola');await new Promise(r=>setTimeout(r,150));const b=escribe('compra ya');
+  await Promise.all([a,b]);
+  await new Promise(r=>setTimeout(r,2500));
+  const avisos=textos.filter(x=>/Anti-empresa/.test(x.t));
+  return {avisos:avisos.length,quitados:quitados.length,fallidos:fallidos.length,
+    noPude:textos.some(x=>/no (he podido|pude|se pudo) (echar|expulsar)/i.test(x.t)),avisoBorrado:avisos.some(x=>borrados.includes(x.id))};
 };
 (async()=>{
-  const r={fuera:await caso(false),dentro:await caso(true)};
+  const r={fuera:await caso(false),dentro:await caso(true),carrera:await carrera()};
   console.log('R191'+JSON.stringify(r));process.exit(0);
 })().catch(e=>{console.log('R191'+JSON.stringify({error:String(e&&e.stack||e)}));process.exit(0);});
 `);
@@ -28168,14 +28244,18 @@ const caso=async(echaFalla)=>{
       if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
       else {
         const m = /expulsado por enviar enlaces no permitidos\. \(([^()]+)\)$/.exec(r.fuera.aviso || '');
-        exige(r.fuera.echados.length === 1 && m && F191.ENLACE.includes(m[1]) && !r.fuera.noPude,
+        exige(r.fuera.echados.length === 1 && m && F191.ENLACE.includes(m[1]) && !r.fuera.noPude && !r.fuera.avisoBorrado,
           `un enlace de invitación que cuesta el grupo no lleva detrás la pulla de ENLACE: ${JSON.stringify(r.fuera)}`);
         exige(r.fuera.avisoAntes, `el aviso del enlace sale después de echarle: como en !kick, va primero (dueño, 13 dic): ${JSON.stringify(r.fuera)}`);
-        exige(r.dentro.aviso && r.dentro.noPude,
-          `sin poder echarle, el grupo no se entera: tras el aviso falta «No he podido echar a @…»: ${JSON.stringify(r.dentro)}`);
+        // Si no se le puede echar, el bot borra su aviso y no dice nada más
+        // (dueño, 15 dic: «No he podido echar» «está ridiculizando al bot»).
+        exige(r.dentro.aviso && r.dentro.avisoBorrado && !r.dentro.noPude,
+          `sin poder echarle, el aviso del enlace se queda diciendo algo que no ha pasado, o el grupo lee que no se ha podido: ${JSON.stringify(r.dentro)}`);
+        exige(r.carrera.avisos === 1 && r.carrera.quitados === 1 && r.carrera.fallidos === 0 && !r.carrera.noPude && !r.carrera.avisoBorrado,
+          `una cuenta Business que manda dos mensajes seguidos tiene que dar un aviso y una expulsión, sin «No he podido echar» (la captura del dueño, 15 dic): ${JSON.stringify(r.carrera)}`);
       }
     } finally { fs.rmSync(caja191, { recursive: true, force: true }); }
-    if (fallos === antes191) console.log(verde('   ✓ los avisos de expulsión llevan su pulla entre paréntesis y salen antes de echar, como !kick; !kick, !p y !purge no la llevan'));
+    if (fallos === antes191) console.log(verde('   ✓ los avisos de expulsión llevan su pulla y salen antes de echar, como !kick; una ráfaga de la misma cuenta da un aviso y una expulsión, y lo que no sale no se cuenta en el grupo'));
   }
 
 

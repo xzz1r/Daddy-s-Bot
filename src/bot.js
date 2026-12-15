@@ -1781,7 +1781,7 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
       const fuera = await avisarYEchar(sock, groupJid, kickId, {
         text: `*Anti-empresa:* @${kickId.split('@')[0]} es cuenta de WhatsApp Business. Expulsada y vetada.${pullaExpulsion('EMPRESA', groupJid)}`,
         mentions: [kickId],
-      }, () => aplicarAUno(sock, groupJid, kickId, 'remove', meta, { urgente: true }));
+      }, () => aplicarAUno(sock, groupJid, kickId, 'remove', meta, { urgente: true }), { meta });
       if (!fuera) return logger.warn(`Anti-empresa: kick rechazado para ${kickId} en ${groupJid}`);
       borrarSpamReciente(sock, groupJid, kickId).catch(() => {});
 
@@ -2018,7 +2018,7 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
             const fuera = await avisarYEchar(sock, groupJid, kickId, {
               text: `*Anti-empresa:* @${num} es cuenta de WhatsApp Business. Expulsada y vetada.${pullaExpulsion('EMPRESA', groupJid)}`,
               mentions: [kickId],
-            }, () => aplicarAUno(sock, groupJid, kickId, 'remove', meta, { urgente: true }));
+            }, () => aplicarAUno(sock, groupJid, kickId, 'remove', meta, { urgente: true }), { meta });
             if (!fuera) {
               logger.warn(`Anti-empresa: kick rechazado para ${kickId} en ${groupJid}`);
               return;

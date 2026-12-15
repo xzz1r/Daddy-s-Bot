@@ -712,8 +712,9 @@ bot no puede actuar (sin admin, sin metadata del grupo), lo dice en el log.
   reapertura se apunta en disco y se retoma al reconectar.
 - **La segunda**, ban: lista negra, que es global, y fuera del grupo. El aviso
   le usa de ejemplo con `BAN_SPAM` y sale **antes de echarle**, como `!kick`
-  (dueño, 13 dic: que lo vea él y lo vean los demás). Si no se le ha podido
-  echar, se dice justo después: «No he podido echar a @…».
+  (dueño, 13 dic: que lo vea él y lo vean los demás). Si no se le puede
+  echar, el bot borra su aviso y el porqué sale en `npm run estado` (dueño,
+  15 dic: el «No he podido echar» de antes «está ridiculizando al bot»).
 
 - **Los admins no se libran** (18 oct), al revés que en el resto de la
   moderación automática: el mismo aviso, pero a la segunda **pierden el admin**

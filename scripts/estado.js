@@ -1414,6 +1414,26 @@ if (nodeMayor < 18) {
   } catch { /* módulo nuevo */ }
 }
 
+// ─── Expulsiones que no salieron (15 dic) ───────────────────────────────────
+//
+// El dueño, con la captura de un «Expulsada y vetada» seguido de «No he podido
+// echar a @…»: «está ridiculizando al bot». En el grupo ya no se dice nada: si
+// una expulsión no sale, el bot borra su propio aviso (utils/pullaExpulsion.js).
+// Aquí se dice cuántas y por qué: 403, el número no puede; «excepcion», el tope
+// del número o un corte; «no soy admin». Esa persona sigue en el grupo.
+{
+  const DIA = 24 * 60 * 60 * 1000;
+  const deHoy = (l) => {
+    const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})/.exec(l);
+    return !m || Date.now() - Date.parse(m[1]) < DIA;
+  };
+  const no = delLog(/Expulsión que no ha salido/, 200).filter(deHoy);
+  if (no.length) {
+    mal(`${no.length} expulsión(es) en 24 h que no salieron: esa persona sigue en el grupo (el aviso se borró solo)`,
+      `échala a mano con !kick. La última: ${no[no.length - 1].replace(/^\S+: /, '').slice(0, 200)}`);
+  }
+}
+
 // ─── Las protecciones, grupo a grupo (9 nov) ────────────────────────────────
 //
 // «Verifica qué comando de seguridad está flaqueando.» El bot escribe en cada

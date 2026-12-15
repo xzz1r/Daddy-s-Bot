@@ -35,6 +35,22 @@ const { withTimeout } = require('./helpers');
 // siempre, con el admin mirando el chat sin saber si echo a alguien o no.
 const TOPE_PARTICIPANTES = 15000;
 
+// POR QUÉ NO SALIÓ (15 dic). aplicarAUno devuelve true o false y el motivo se
+// perdía: un aviso de expulsión que no salía quedaba en el log como «no he
+// podido» sin decir si era un 403, el tope del número o un corte. Aquí se
+// guarda el último fallo de cada persona en cada grupo, para quien lo quiera
+// apuntar (utils/pullaExpulsion.js).
+const fallosRecientes = new Map(); // `${grupo}|${bare}` -> { status, error, ts }
+function apuntarFallo(groupJid, jid, status, error = null) {
+  if (fallosRecientes.size >= 500) fallosRecientes.delete(fallosRecientes.keys().next().value);
+  fallosRecientes.set(`${groupJid}|${bareJid(jid)}`, { status: String(status), error, ts: Date.now() });
+}
+function motivoDelFallo(groupJid, jid) {
+  const f = fallosRecientes.get(`${groupJid}|${bareJid(jid)}`);
+  if (!f) return null;
+  return f.error ? `${f.status}: ${String(f.error).slice(0, 120)}` : f.status;
+}
+
 // Todas las formas conocidas de una persona. Se saca de la metadata porque el
 // mapa LID↔telefono esta frio despues de cada reinicio, y ahi es justo cuando
 // la comparacion por canonicalJid falla y se colaba el falso '200'. La
@@ -75,6 +91,7 @@ async function aplicarParticipantes(sock, groupJid, ids, accion, groupMeta = nul
   } catch (err) {
     // La llamada entera fallo: NADIE cambio. Antes varios sitios se comian la
     // excepcion y seguian como si hubiera ido bien.
+    for (const jid of pedidos) apuntarFallo(groupJid, jid, 'excepcion', err?.message || 'error');
     return {
       ok: [],
       fallidos: pedidos.map(jid => ({ jid, status: 'excepcion' })),
@@ -85,6 +102,7 @@ async function aplicarParticipantes(sock, groupJid, ids, accion, groupMeta = nul
 
   // Sin respuesta util no hay confirmacion de nada. NO se asume el 200.
   if (!Array.isArray(res) || !res.length) {
+    for (const jid of pedidos) apuntarFallo(groupJid, jid, 'sin-respuesta');
     return {
       ok: [],
       fallidos: pedidos.map(jid => ({ jid, status: 'sin-respuesta' })),
@@ -104,7 +122,10 @@ async function aplicarParticipantes(sock, groupJid, ids, accion, groupMeta = nul
 
     const status = String(fila?.status ?? 'sin-fila');
     if (status === '200') ok.push(jid);
-    else fallidos.push({ jid, status, content: fila?.content });
+    else {
+      fallidos.push({ jid, status, content: fila?.content });
+      apuntarFallo(groupJid, jid, status);
+    }
   }
   // `filas` son las filas crudas de WhatsApp. Hacen falta para el 403 de un
   // alta: el codigo de invitacion viaja ahi dentro (`add_request`), no en
@@ -120,4 +141,4 @@ async function aplicarAUno(sock, groupJid, jid, accion, groupMeta = null, opcion
   return r.ok.length === 1;
 }
 
-module.exports = { aplicarParticipantes, aplicarAUno, formasDe };
+module.exports = { aplicarParticipantes, aplicarAUno, formasDe, motivoDelFallo };
