@@ -28102,7 +28102,8 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
     {
       const PE = require(path.join(R, 'src/utils/pullaExpulsion'));
       const { aplicarAUno } = require(path.join(R, 'src/utils/participantes'));
-      PE._espera(0);
+      // Lo hecho no vale ni un instante: así se ve qué pasa cuando ya caducó.
+      PE._espera(0, 0, 0);
       const G = '120363000000000192@g.us', BOT = '34600000191@s.whatsapp.net';
       const L = '91919191919191@lid', P = '34600009131@s.whatsapp.net';
       const miembros = [{ id: BOT, admin: 'admin' }, { id: L, lid: L, phoneNumber: P }];
@@ -28124,6 +28125,16 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
       ]).catch((e) => [false, String(e)]);
       exige(a === true && b === true && hecho.join(',') === 'aviso,fuera',
         `dos caminos a la vez sobre la misma persona (@lid y teléfono) no dan un aviso y una expulsión: ${hecho.join(',')} · ${a} ${b}`);
+      // Y quien vuelve a entrar con el enlace sale otra vez, con su aviso: lo
+      // hecho vale unos segundos, no para siempre.
+      await new Promise((r) => setTimeout(r, 5));
+      miembros.push({ id: L, lid: L, phoneNumber: P });
+      const meta2 = { id: G, participants: miembros.map((x) => ({ ...x })) };
+      const c = await PE.avisarYEchar(sock, G, P, { text: 'aviso' }, () => aplicarAUno(sock, G, P, 'remove', meta2), { meta: meta2 })
+        .catch((e) => String(e));
+      PE._espera(0);
+      exige(c === true && hecho.join(',') === 'aviso,fuera,aviso,fuera',
+        `quien vuelve a entrar después de que le echen no sale otra vez: ${hecho.join(',')} · ${c}`);
     }
 
     // *!fkban*: echado, la pulla de BAN detrás de «Expulsado.»; si no está en

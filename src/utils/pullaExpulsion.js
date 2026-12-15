@@ -38,8 +38,8 @@ function pullaExpulsion(motivo, grupo = '') {
 // se echaba primero y se avisaba después, y ese choque no se veía. Ahora:
 //
 //   · UNA EXPULSIÓN POR PERSONA Y GRUPO. Quien llega mientras otra está en
-//     marcha (o acaba de salir bien) se queda con su resultado: ni avisa ni
-//     echa por su cuenta. La llave son todas sus formas (@lid y teléfono),
+//     marcha (o la que acaba de terminar, unos segundos) se queda con su
+//     resultado: ni avisa ni echa por su cuenta. La llave son todas sus formas (@lid y teléfono),
 //     puestas antes del primer await, y la comparten todos los caminos: los
 //     mensajes, la entrada al grupo, sus reintentos y !fkban.
 //   · LO QUE SE COMPRUEBA DECIDE EL AVISO, NUNCA LA EXPULSIÓN. Con la ficha
@@ -56,14 +56,16 @@ function pullaExpulsion(motivo, grupo = '') {
 const ANTES_DE_ECHAR_MS = 1000;
 const REINTENTO_MS = 2000;
 const FICHA_MS = 5000;
-// Lo que dura el resultado de una expulsión para quien llega tarde: una
-// ráfaga de la misma cuenta no avisa ni echa otra vez. Si no salió, menos,
-// para que la siguiente lo vuelva a intentar.
-const VALE_SI_SALIO_MS = 60 * 1000;
-const VALE_SI_NO_SALIO_MS = 20 * 1000;
+// Lo que dura el resultado de una expulsión para quien llega tarde: los
+// mensajes de la misma ráfaga que se abren unos segundos después y el
+// reintento del anti-empresa a los 5 s no avisan ni echan otra vez. Corto a
+// propósito: quien vuelve a entrar con el enlace tiene que salir otra vez, y
+// pasado esto la ficha del grupo ya dice si sigue dentro.
+const VALE_MS = 15 * 1000;
 
 let esperaMs = ANTES_DE_ECHAR_MS;
 let reintentoMs = REINTENTO_MS;
+let valeMs = VALE_MS;
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const esperarAntesDeEchar = () => dormir(esperaMs);
 
@@ -175,7 +177,7 @@ function avisarYEchar(sock, grupo, quien, mensaje, echar, opciones = {}) {
     .catch((e) => { logger.warn(`Expulsión en ${grupo}: ${e?.message || e}`); return false; })
     .then((fuera) => {
       entrada.hecho = true;
-      entrada.hasta = Date.now() + (fuera ? VALE_SI_SALIO_MS : VALE_SI_NO_SALIO_MS);
+      entrada.hasta = Date.now() + valeMs;
       return fuera;
     });
   for (const k of claves) {
@@ -187,10 +189,12 @@ function avisarYEchar(sock, grupo, quien, mensaje, echar, opciones = {}) {
 
 const echarCallado = (sock, grupo, quien, echar, opciones = {}) => avisarYEchar(sock, grupo, quien, null, echar, opciones);
 
-// Solo para pruebas: las esperas, y olvidar las expulsiones hechas.
-function _espera(ms, reintento) {
+// Solo para pruebas: las esperas (y lo que vale una expulsión hecha), y
+// olvidar las expulsiones hechas.
+function _espera(ms, reintento, vale) {
   esperaMs = ms ?? ANTES_DE_ECHAR_MS;
   reintentoMs = reintento ?? (ms == null ? REINTENTO_MS : ms);
+  valeMs = vale ?? VALE_MS;
 }
 function _olvidar() { enMarcha.clear(); }
 
