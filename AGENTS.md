@@ -240,7 +240,9 @@ enlace (regla del 17 nov) y ninguna lleva cifras de umbral. Y las de Business
 se ríen de que use Business, **sin dar por hecho que la cuenta es falsa**
 (dueño, 13 dic: «puede que no siempre sea así, pero es una medida de seguridad
 añadida al grupo»): nada de catfish, perfil falso, estafa ni foto robada.
-Capa 191.
+**Cortas y duras** (dueño, 15 dic: «se pueden hacer más cortas y más duras»):
+una o dos frases planas, el insulto directo y el golpe al final, de 90
+caracteres como mucho. Capa 191.
 
 ## Fotos y vídeos, con su vista previa
 

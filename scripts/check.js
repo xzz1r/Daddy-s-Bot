@@ -28020,6 +28020,9 @@ const frase=(e)=>String(e.c.text).split('\\n\\n')[0].replace(/^@\\d+ /,'');
         exige(!/[()@]/.test(f), `una pulla de ${k} lleva paréntesis o una @ (el paréntesis lo pone el motor): «${f}»`);
         exige(!/%(?!Y)/.test(f), `una pulla de ${k} lleva un hueco que no es %Y: «${f}»`);
         exige(/[.!?»]$/.test(f), `una pulla de ${k} no acaba en punto: «${f}»`);
+        // Cortas y duras (dueño, 15 dic: «se pueden hacer más cortas y más
+        // duras»). Las de antes llegaban a 130 caracteres.
+        exige(f.replace(/%Y/g, anyo).length <= 90, `una pulla de ${k} pasa de 90 caracteres (el dueño las quiere cortas): «${f}»`);
       }
     }
     exige((F191.EMPRESA || []).some((f) => f.includes('%Y')), 'ninguna pulla de EMPRESA dice el año («en pleno %Y»), lo que pidió el dueño');
