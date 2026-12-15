@@ -115,6 +115,17 @@ api.fxtwitter.com, el de las vistas previas de Discord, también para el citado.
 Si no contesta, sale lo que hay con «…». El tope del texto suelto es 25.000,
 lo que X deja escribir; el pie de una foto sigue en 900.
 
+**Y lo +18, por fxtwitter** (dueño, 15 dic, con dos «ese tuit ya no está» de
+tuits que seguían publicados: «Eso es simplemente falso»). A un +18 X ya no le
+da la ficha a quien no ha iniciado sesión: contesta con la ficha tapada
+(`TweetTombstone`) y **sin motivo**; uno borrado trae el motivo («El autor de
+este post lo eliminó»). Lo tapado, y la ficha que no contesta, se pide a
+api.fxtwitter.com, que lo da con su vídeo, su gif o sus fotos. «Ya no está»
+solo sale con el motivo de X, y «es de una cuenta privada» cuando fxtwitter lo
+dice. Que fxtwitter no lo encuentre no basta (con un +18 dijo 404 y horas
+después lo dio): si nadie lo da, sale el «no he podido traerlo» de siempre y
+`npm run estado` dice qué contestó cada uno. Capa 74.
+
 **`!ig` con un enlace de compartir** (dueño, 3 dic, con «no he podido traerlo
 de Instagram» una y otra vez: «no debería fallar ni una sola vez»). Los
 `instagram.com/share/…` no llegaban nunca a los espejos: se preguntaba a dónde

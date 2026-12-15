@@ -533,6 +533,19 @@ if (!bot) {
       }
       continue;
     }
+    // X (15 dic). «Ya no está» (lo dice X) y «cuenta privada» (lo dice
+    // fxtwitter) no son fallos del bot, y en el grupo ya se dijo así.
+    if (red === 'x' && /ya no está|cuenta privada/.test(f.motivo || '')) {
+      bien(`!x: lo último que no salió: ${f.motivo} (${cuando})`, true);
+      continue;
+    }
+    // Lo que X tapa o no contesta se le pide a fxtwitter; si tampoco lo dio,
+    // el motivo dice qué contestó cada uno. Poner una API de X no lo arregla.
+    if (red === 'x' && /fxtwitter/.test(f.motivo || '')) {
+      aviso(`!x falló: ${f.motivo} (${cuando})`,
+        'si se repite con tuits que en X se ven sin iniciar sesión, pásale esta línea a quien mantenga el bot');
+      continue;
+    }
     if (!hayApi(red)) {
       aviso(`${COMANDO[red] || red} falló: ${f.motivo} (${cuando})`,
         `pon ${variable} en el .env: desde una VPS estas webs no se dejan.${espejos}`);

@@ -70,12 +70,20 @@ const nota = (t) => console.log(`      ${gris(t)}`);
     ficha = await redes._porX(url);
   } catch (e) {
     mal(`la ficha falló: ${e.message}`);
-    nota('si dice 403, 429 o un tiempo agotado, X está frenando a la IP de esta máquina');
-    nota('eso NO se arregla en el código: se arregla poniendo X_API en el .env');
+    // Lo que X tapa o no contesta se le pide a fxtwitter (15 dic): el motivo
+    // dice qué contestó cada uno.
+    if (/fxtwitter/.test(e.message)) {
+      nota('X no lo dio (tapado sin motivo, como hace con los +18, o sin contestar) y fxtwitter tampoco');
+      nota('si fxtwitter «no lo encuentra», puede estar borrado o no dejarse ver: no hay forma de saberlo');
+    } else if (!e.tuitFuera) {
+      nota('si dice 403, 429 o un tiempo agotado, X está frenando a la IP de esta máquina');
+      nota('eso NO se arregla en el código: se arregla poniendo X_API en el .env');
+    }
   }
 
   if (ficha) {
-    ok('sí');
+    if (ficha.porFx) ok(`por fxtwitter: ${ficha.porFx}`);
+    else ok('sí');
     console.log(`      texto: ${ficha.texto ? JSON.stringify(ficha.texto.slice(0, 90)) : gris('(el tuit no lleva texto)')}`);
     if (!ficha.medios.length) {
       avi('la ficha llegó pero el tuit no trae ni fotos ni vídeo');

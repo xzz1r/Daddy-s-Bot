@@ -14689,6 +14689,10 @@ const ficheroDe = async (ext) => {
       let pesos = {};
       axios.head = async (u) => ({ headers: pesos[u] === undefined ? {} : { 'content-length': String(pesos[u]) } });
       bajador.downloadUrlToFile = async (u, dest) => { puestos.push({ u, dest }); await fs.writeFile(dest, Buffer.alloc(9000, 3)); };
+      // yt-dlp, de mentira: lo que no sale por la ficha ni por fxtwitter acaba
+      // ahí, y el de verdad saldría a x.com desde la prueba.
+      const ytdlpReal = bajador.ytdlp;
+      bajador.ytdlp = async () => { throw new Error('ERROR: [twitter] 1517621550924734464: No video could be found in this tweet'); };
       for (const k of Object.keys(require.cache)) if (k.endsWith('utils/redes.js')) delete require.cache[k];
       const rx = require(path.join(R, 'src/utils/redes'));
       const limpiar = async (r) => { for (const m of ((r && r.medios) || [])) await fs.remove(m.fichero).catch(() => {}); };
@@ -14834,9 +14838,117 @@ const ficheroDe = async (ext) => {
         'sin content-length se descarta la mejor calidad a ciegas');
       await limpiar(r);
 
+      // ── LO QUE X TAPA, POR FXTWITTER ─────────────────────────────────
+      //
+      // Dueño, 15 dic, con dos *!x* contestados «ese tuit ya no está»: «Eso
+      // es simplemente falso». A un +18 X le contesta como a uno que no deja
+      // ver: 200, TweetTombstone y el tombstone VACÍO; uno borrado trae el
+      // motivo. La ficha tapada (o que no contesta) se le pide a fxtwitter, y
+      // «ya no está» solo sale con el motivo de X: que fxtwitter no lo
+      // encuentre no basta (con un +18 de las pruebas de yt-dlp dijo 404 y
+      // horas después lo dio).
+      {
+        const fuenteCmd = fs.readFileSync(path.join(R, 'src/commands/redes.js'), 'utf8');
+        const rxGrupo = new RegExp((/const sinVideo = \/(.+?)\/\.test\(e\.message\)/.exec(fuenteCmd) || [])[1] || 'NO_ENCONTRADA');
+        exige(rxGrupo.test('ese tuit ya no está: el autor de este post lo eliminó'), 'control: no encuentro lo que el comando dice en el grupo');
+        let vecesFx = 0;
+        const getAntes = axios.get;
+        axios.get = async (u, o) => {
+          if (/api\.fxtwitter\.com/.test(String(u))) {
+            vecesFx++;
+            if (fx === 'tarda') throw Object.assign(new Error('timeout of 10000ms exceeded'), { code: 'ECONNABORTED' });
+          }
+          return getAntes(u, o);
+        };
+        const TAPADO = { __typename: 'TweetTombstone', tombstone: {} };
+        const BORRADO = { __typename: 'TweetTombstone', tombstone: { text: { text: 'El autor de este post lo eliminó. Más información' } } };
+        const NO_ESTA = { code: 404, message: 'NOT_FOUND', tweet: null };
+        const tuitFx = (media, extra = {}) => ({ code: 200, message: 'OK', tweet: {
+          id: '1517621550924734464', text: '@alguien mira esto',
+          raw_text: { text: '@alguien mira esto https://t.co/zzz', display_text_range: [9, 18] },
+          author: { name: 'Quien', screen_name: 'quien' }, media: { all: media }, ...extra } });
+        const videoFx = { type: 'video', url: 'https://video.twimg.com/fx_alto.mp4?tag=12', thumbnail_url: 'https://pbs.twimg.com/t.jpg',
+          variants: [{ content_type: 'application/x-mpegURL', bitrate: 0, url: 'https://video.twimg.com/fx.m3u8' },
+            { content_type: 'video/mp4', bitrate: 832000, url: 'https://video.twimg.com/fx_medio.mp4?tag=12' },
+            { content_type: 'video/mp4', bitrate: 2176000, url: 'https://video.twimg.com/fx_alto.mp4?tag=12' }] };
+        pesos = {};
+
+        // El caso del dueño: tapado, y fxtwitter lo da con su vídeo.
+        ficha = TAPADO; fx = tuitFx([videoFx]); puestos.length = 0;
+        r = await rx.traer(tuit, 'x').catch((e) => e);
+        exige(r && r.medios && r.medios.length === 1 && r.medios[0].tipo === 'video',
+          'un tuit que X tapa sin motivo (los +18) contesta ' + JSON.stringify(String(r && (r.message || r.medios))) + ': sigue publicado y fxtwitter lo da');
+        exige(puestos.length === 1 && /fx_alto\.mp4/.test(puestos[0].u),
+          'del tuit de fxtwitter se baja ' + (puestos[0] && puestos[0].u) + ' y no el mp4 de más calidad');
+        exige(r && r.texto === 'mira esto',
+          'el texto de fxtwitter sale como ' + JSON.stringify(r && r.texto) + ': la mención de una respuesta va fuera, como en X');
+        await limpiar(r);
+
+        // Un gif sigue siendo gif.
+        fx = tuitFx([{ type: 'gif', url: 'https://video.twimg.com/tweet_video/g.mp4', variants: [{ content_type: 'video/mp4', bitrate: 0, url: 'https://video.twimg.com/tweet_video/g.mp4' }] }]);
+        r = await rx.traer(tuit, 'x').catch((e) => e);
+        exige(r && r.medios && r.medios.length === 1 && r.medios[0].animado === true,
+          'el gif de un tuit tapado no sale como gif: ' + JSON.stringify(String(r && (r.message || r.medios))));
+        await limpiar(r);
+
+        // La ficha no contesta (desde una VPS pasa) y fxtwitter da las fotos,
+        // ya con name=orig: se pide una vez, y la foto de la tarjeta no es del tuit.
+        ficha = null;
+        fx = tuitFx([{ type: 'photo', url: 'https://pbs.twimg.com/media/fx1.jpg?name=orig' },
+          { type: 'photo', url: 'https://pbs.twimg.com/card_img/9/x?format=jpg&name=orig' }]);
+        puestos.length = 0;
+        r = await rx.traer(tuit, 'x').catch((e) => e);
+        exige(r && r.medios && r.medios.length === 1 && r.medios[0].tipo === 'imagen',
+          'con la ficha caída, la foto de fxtwitter no sale (o se cuela la de la tarjeta): ' + JSON.stringify(String(r && (r.message || (r.medios && r.medios.length)))));
+        exige(puestos.length === 1 && (puestos[0].u.match(/name=orig/g) || []).length === 1,
+          'la foto se pide como ' + (puestos[0] && puestos[0].u) + ': name=orig una vez');
+        await limpiar(r);
+
+        // Borrado de verdad: X lo dice, y se dice tal cual.
+        ficha = BORRADO; fx = NO_ESTA;
+        r = await rx.traer(tuit, 'x').catch((e) => e);
+        exige(r instanceof Error && r.tuitFuera === true && r.message === 'ese tuit ya no está: el autor de este post lo eliminó' && rxGrupo.test(r.message),
+          'un tuit borrado contesta ' + JSON.stringify(String(r && (r.message || r.medios))) + ': X da el motivo y se dice en el grupo');
+
+        // De una cuenta privada: lo dice fxtwitter, y se dice.
+        ficha = TAPADO; fx = { code: 401, message: 'PRIVATE_TWEET', tweet: null };
+        r = await rx.traer(tuit, 'x').catch((e) => e);
+        exige(r instanceof Error && r.tuitFuera === true && r.message === 'ese tuit es de una cuenta privada' && rxGrupo.test(r.message),
+          'un tuit de cuenta privada contesta ' + JSON.stringify(String(r && (r.message || r.medios))));
+
+        // Tapado y fxtwitter sin él, caído, lento o vacío: NUNCA «ya no está».
+        for (const [caso, valor, veces] of [['no lo encuentra', NO_ESTA, 1], ['caído', 'cae', 2], ['lento', 'tarda', 1],
+          ['vacío', { code: 200, message: 'OK', tweet: null }, 2], ['con un 500', { code: 500, message: 'API_FAIL' }, 2]]) {
+          ficha = TAPADO; fx = valor; vecesFx = 0;
+          r = await rx._porX(tuit).catch((e) => e);
+          exige(r instanceof Error && !r.tuitFuera && !rxGrupo.test(r.message) && /fxtwitter/.test(r.message),
+            'tapado y con fxtwitter ' + caso + ', contesta ' + JSON.stringify(String(r && (r.message || r.medios))) + ': no se sabe si está, y en el grupo no se dice nada que no se sepa');
+          exige(vecesFx === veces, 'con fxtwitter ' + caso + ' se le pregunta ' + vecesFx + ' vez/veces y no ' + veces);
+        }
+
+        // Y LO QUE CONTESTÓ CADA UNO, A «npm run estado»: el error de yt-dlp,
+        // que va después, no lo tapa.
+        const FALLOS = path.join(R, 'data', 'redesFallos.json');
+        const antes = fs.existsSync(FALLOS) ? fs.readFileSync(FALLOS) : null;
+        try {
+          fs.mkdirSync(path.dirname(FALLOS), { recursive: true });
+          ficha = TAPADO; fx = NO_ESTA;
+          r = await rx.traer(tuit, 'x').catch((e) => e);
+          const apunte = String((rx.ultimosFallos().x || {}).motivo || '');
+          exige(r instanceof Error && !rxGrupo.test(r.message), 'tapado y sin fxtwitter, el grupo lee ' + JSON.stringify(String(r && (r.message || r.medios))));
+          exige(/X no enseña el tuit sin cuenta/.test(apunte) && /fxtwitter no lo encuentra/.test(apunte),
+            'npm run estado se queda con ' + JSON.stringify(apunte) + ': tiene que decir qué contestaron X y fxtwitter');
+        } finally {
+          if (antes) fs.writeFileSync(FALLOS, antes); else fs.rmSync(FALLOS, { force: true });
+        }
+        axios.get = getAntes;
+        fx = null;
+      }
+
       axios.get = getReal;
       axios.head = headReal;
       bajador.downloadUrlToFile = bajarReal;
+      bajador.ytdlp = ytdlpReal;
       for (const k of Object.keys(require.cache)) if (k.endsWith('utils/redes.js')) delete require.cache[k];
     }
 

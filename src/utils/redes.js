@@ -1050,6 +1050,9 @@ function enCristiano(motivo) {
   if (/no pude bajarlo/i.test(m)) return 'la API dio el enlace pero el vídeo no se deja bajar desde aquí';
   if (/la API dice/i.test(m)) return m.replace(/ · y yt-dlp:.*$/s, '').slice(0, 90);
   if (/la API no devolvió/i.test(m)) return 'la API no devolvió ningún enlace';
+  // X: lo que dijeron su ficha y fxtwitter (15 dic), tal cual. Es lo que
+  // explica el fallo; lo de yt-dlp detrás casi nunca dice nada nuevo.
+  if (/fxtwitter/i.test(m)) return m.replace(/ · y yt-dlp:.*$/s, '').slice(0, 180);
   // INSTAGRAM, POR ETAPAS: el enlace de compartir que no se pudo seguir, la
   // publicación que no es pública y lo que dijo cada espejo. Antes solo
   // quedaba el 429 de yt-dlp, que no decía dónde se había roto.
@@ -3284,6 +3287,107 @@ async function pedirFichaX(id) {
   return (data && typeof data === 'object') ? data : null;
 }
 
+// ─── LO QUE X TAPA, POR FXTWITTER (15 dic) ──────────────────────────────────
+//
+// El dueño, con dos *!x* contestados «ese tuit ya no está»: «Eso es
+// simplemente falso». Y lo era. Medido ese día contra la ficha pública: a un
+// tuit +18 X ya no le da su ficha a quien no ha iniciado sesión, y contesta
+// 200 con `TweetTombstone` y el `tombstone` VACÍO, sin motivo. Uno borrado de
+// verdad trae el motivo escrito («El autor de este post lo eliminó»). Probado
+// con tres +18 que siguen publicados (un gif y dos vídeos) y tres borrados.
+//
+// Así que una ficha tapada se le pide a api.fxtwitter.com, la misma que ya da
+// el texto entero de los posts largos: la pide desde su IP y la da con los
+// vídeos y las fotos. Y también cuando la ficha no contesta, que desde una VPS
+// pasa.
+//
+// «YA NO ESTÁ», SOLO CON EL MOTIVO DE X. Que fxtwitter no lo encuentre no
+// basta: con un +18 de las pruebas de yt-dlp dijo 404 y horas después lo dio.
+// Si nadie lo da, sale el «no he podido traerlo» de siempre, y lo que contestó
+// cada uno queda para `npm run estado`.
+const ESPERA_FX_MS = 10000;
+
+function motivoDeTombstone(ficha) {
+  return String(ficha?.tombstone?.text?.text || '')
+    .replace(/\s*Más información\s*$/i, '')
+    .replace(/\s*Learn more\s*$/i, '')
+    .trim()
+    // Sin el punto final: va detras de dos puntos en una frase que ya acaba.
+    .replace(/\.$/, '');
+}
+
+// fxtwitter da el texto con los enlaces ya enteros y sin el t.co de la foto,
+// pero con las menciones de una respuesta delante: X las deja fuera de lo que
+// se ve (`display_text_range`), y aquí también.
+function textoDeFx(t) {
+  let texto = typeof t?.text === 'string' ? t.text : '';
+  const crudo = typeof t?.raw_text?.text === 'string' ? t.raw_text.text : '';
+  const desde = Number(t?.raw_text?.display_text_range?.[0]) || 0;
+  if (desde > 0 && crudo) {
+    const delante = [...crudo].slice(0, desde).join('');
+    if (delante && texto.startsWith(delante)) texto = texto.slice(delante.length);
+  }
+  return texto.trim();
+}
+
+// Un medio de fxtwitter con la forma de `mediaDetails`, para que lo de abajo
+// (elegir calidad, bajar, marcar el gif) sea el mismo camino. Las variantes ya
+// vienen como las de X. La foto de la tarjeta de un enlace (`card_img`) no es
+// del tuit: la ficha de X no la da y aquí tampoco.
+function medioDeFx(x) {
+  const tipo = String(x?.type || '').toLowerCase();
+  const url = typeof x?.url === 'string' ? x.url : '';
+  if (tipo === 'photo') return url && !/\/card_img\//i.test(url) ? { type: 'photo', media_url_https: url } : null;
+  if (tipo !== 'video' && tipo !== 'gif') return null;
+  let variants = Array.isArray(x.variants) ? x.variants.filter((v) => v && typeof v.url === 'string') : [];
+  if (!variants.some((v) => /mp4/i.test(v.content_type || '')) && /\.mp4(?:[?#]|$)/i.test(url)) {
+    variants = [...variants, { content_type: 'video/mp4', bitrate: 0, url }];
+  }
+  return { type: tipo === 'gif' ? 'animated_gif' : 'video', media_url_https: x.thumbnail_url || null, video_info: { variants } };
+}
+
+// El tuit de fxtwitter con la forma de la ficha de X: el autor va en `user` y
+// el citado en `quoted_tweet`, y el resto de `porX` no se entera de dónde vino.
+function fichaDeFx(t, conCitado = true) {
+  if (!t || typeof t !== 'object') return null;
+  const a = t.author || {};
+  return {
+    __typename: 'Tweet',
+    id_str: String(t.id || ''),
+    text: textoDeFx(t),
+    user: { name: String(a.name || ''), screen_name: String(a.screen_name || '') },
+    mediaDetails: (Array.isArray(t.media?.all) ? t.media.all : []).map(medioDeFx).filter(Boolean),
+    ...(conCitado && t.quote ? { quoted_tweet: fichaDeFx(t.quote, false) } : {}),
+  };
+}
+
+// { ficha } si lo trae; { fuera: 'privada' } o { fuera: 'no lo encuentra' } si
+// lo dice con todas las letras. Lo demás (un 5xx, un 429, una página, un tuit
+// vacío) es que no ha contestado: se prueba otra vez y, si sigue, lanza. Manda
+// el código del CUERPO, que es el suyo: el de HTTP puede ponerlo alguien de por
+// medio. Un tiempo agotado no se repite: serían otros diez segundos de espera.
+async function tuitDeFx(id) {
+  let ultimo = null;
+  for (let intento = 0; intento < 2; intento++) {
+    if (intento) await new Promise((r) => setTimeout(r, 1000));
+    try {
+      const r = await axios.get(`https://api.fxtwitter.com/status/${id}`, {
+        timeout: ESPERA_FX_MS, headers: { 'User-Agent': UA_ESPEJO }, validateStatus: () => true,
+      });
+      const d = r?.data && typeof r.data === 'object' ? r.data : null;
+      const dice = String(d?.message || '');
+      if (Number(d?.code) === 200 && d.tweet && typeof d.tweet === 'object') return { ficha: fichaDeFx(d.tweet) };
+      if (Number(d?.code) === 401 && /PRIVATE/i.test(dice)) return { fuera: 'privada' };
+      if (Number(d?.code) === 404 && /NOT_FOUND/i.test(dice)) return { fuera: 'no lo encuentra' };
+      ultimo = new Error(`contesta ${d?.code || r?.status}${dice ? ` ${dice.slice(0, 30)}` : ''}`);
+    } catch (e) {
+      ultimo = e;
+      if (e?.code === 'ECONNABORTED' || /timeout/i.test(String(e?.message || ''))) break;
+    }
+  }
+  throw ultimo || new Error('no contesta');
+}
+
 // Devuelve { medios, texto } o null si ahi no habia nada que traer.
 async function porX(url) {
   const directa = await resolverAcortadorX(url);
@@ -3291,41 +3395,54 @@ async function porX(url) {
   if (!m) return null;
 
   let ficha = null;
+  let deX = '';
+  // Si salió por fxtwitter, lo que dijo X (para «npm run x»).
+  let porFx = null;
   try {
     ficha = await pedirFichaX(m[1]);
+    if (!ficha) deX = 'la ficha de X llegó vacía';
   } catch (e) {
-    logger.warn(`redes: la ficha de X no contestó (${e.message.slice(0, 80)})`);
-    return null;
+    deX = `la ficha de X no contestó (${String(e.message || e).slice(0, 80)})`;
+    logger.warn(`redes: ${deX}`);
   }
-  if (!ficha) return null;
 
   // ─── UN TUIT BORRADO CONTESTA 200, NO 404 ──────────────────────────────
   //
   // Probado contra el servidor de verdad: un tuit que ya no existe devuelve
   // 200 con `__typename: "TweetTombstone"` y el motivo escrito dentro, en el
   // idioma que se pidio («El autor de este post lo eliminó»). Sin medios y sin
-  // texto.
+  // texto. Y un +18 que sigue publicado, lo mismo SIN motivo (ver arriba).
   //
   // Tratado como una ficha normal, eso acababa en «no he podido traerlo», que
   // le echa la culpa al bot de algo que no es suyo: el tuit no esta. Peor, el
   // que lo pego se queda pensando que el comando esta roto y lo repite.
   //
-  // Se lanza con el motivo del propio X para que `traer` lo suba tal cual.
-  if (ficha.__typename === 'TweetTombstone') {
-    const porque = String(ficha?.tombstone?.text?.text || '')
-      .replace(/\s*Más información\s*$/i, '')
-      .replace(/\s*Learn more\s*$/i, '')
-      .trim()
-      // Sin el punto final: va detras de dos puntos en una frase que ya acaba.
-      .replace(/\.$/, '');
-    logger.info(`redes: el tuit ya no esta (${porque || 'sin motivo'})`);
-    // Con marca, no solo con texto: el motivo lo escribe X en el idioma que se
-    // pidio y no se le puede poner una expresion regular encima sin atarse a
-    // como lo redacte hoy. La marca es lo que `traer` mira para dejarlo pasar.
-    throw Object.assign(
-      new Error(porque ? `ese tuit ya no está: ${porque.toLowerCase()}` : 'ese tuit ya no está'),
-      { tuitFuera: true },
-    );
+  // Antes de decir nada se le pide a fxtwitter: si lo da, sale. Si no, el
+  // motivo del propio X se lanza para que `traer` lo suba tal cual.
+  if (!ficha || ficha.__typename === 'TweetTombstone') {
+    const motivo = ficha ? motivoDeTombstone(ficha) : '';
+    if (ficha) deX = motivo ? `X lo da por retirado (${motivo})` : 'X no enseña el tuit sin cuenta (lo hace con los +18)';
+    let fx = null;
+    let deFx = '';
+    try { fx = await tuitDeFx(m[1]); } catch (e) { deFx = `fxtwitter no contestó (${String(e?.message || e).slice(0, 60)})`; }
+    if (fx?.ficha) {
+      logger.info(`redes: ${deX}; fxtwitter lo trae`);
+      ficha = fx.ficha;
+      porFx = deX;
+    } else if (fx?.fuera === 'privada') {
+      logger.info(`redes: ${deX}; fxtwitter dice que es de una cuenta privada`);
+      throw Object.assign(new Error('ese tuit es de una cuenta privada'), { tuitFuera: true });
+    } else if (motivo) {
+      logger.info(`redes: el tuit ya no esta (${motivo})`);
+      // Con marca, no solo con texto: el motivo lo escribe X en el idioma que
+      // se pidio y no se le puede poner una expresion regular encima sin atarse
+      // a como lo redacte hoy. La marca es lo que `traer` mira para dejarlo pasar.
+      throw Object.assign(new Error(`ese tuit ya no está: ${motivo.toLowerCase()}`), { tuitFuera: true });
+    } else {
+      // Ni la ficha ni fxtwitter: NO se dice «ya no está». Lanza sin marca, así
+      // que `traer` lo apunta y prueba yt-dlp como antes.
+      throw new Error(`${deX}; ${deFx || `fxtwitter ${fx?.fuera || 'no lo da'}`}`);
+    }
   }
 
   let detalles = Array.isArray(ficha.mediaDetails) ? ficha.mediaDetails : [];
@@ -3357,7 +3474,7 @@ async function porX(url) {
     if (citado) texto = `${texto}\n\n↪ ${quien ? `@${quien}: ` : ''}${citado}`.trim();
   }
 
-  if (!detalles.length) return { medios: [], texto, autor };
+  if (!detalles.length) return { medios: [], texto, autor, ...(porFx ? { porFx } : {}) };
 
   // ─── LAS CUATRO A LA VEZ, Y EN SU ORDEN ────────────────────────────────
   //
@@ -3383,7 +3500,8 @@ async function porX(url) {
 
     // Las fotos se piden en su tamaño original: sin esto llegan recortadas a la
     // version que usa la tarjeta incrustada.
-    const pedir = esVideo ? enlace : `${enlace}${enlace.includes('?') ? '&' : '?'}name=orig`;
+    // fxtwitter ya las da con `name=orig`: pedirlo dos veces no hace falta.
+    const pedir = esVideo || /[?&]name=/i.test(enlace) ? enlace : `${enlace}${enlace.includes('?') ? '&' : '?'}name=orig`;
     const ext = esVideo ? 'mp4' : (extensionDe(enlace) || 'jpg');
     // EL NUMERO VA EN EL NOMBRE. Bajando las cuatro a la vez, `Date.now()` es
     // el mismo para todas y lo unico que las separaria seria el azar. Con el
@@ -3416,7 +3534,7 @@ async function porX(url) {
     }
   }));
   const medios = bajados.filter(Boolean);
-  return { medios, texto };
+  return { medios, texto, ...(porFx ? { porFx } : {}) };
 }
 
 // ─── UN TUIT DE FOTOS SON FOTOS, NO UN PASE ─────────────────────────────────
@@ -3611,6 +3729,8 @@ async function traer(url, plataforma, { avisar = null, vistaPrevia = null } = {}
   const soltarHueco = () => { if (hueco) { hueco = false; releaseDownloadSlot(); } };
 
   let fichero = null;
+  // Lo que contestaron X y fxtwitter cuando un tuit no sale por la ficha.
+  let previoX = null;
   try {
     // EL ENLACE DE COMPARTIR SE SIGUE UNA VEZ, AQUÍ, y lo que viene detrás
     // —la API, los espejos y yt-dlp— recibe la publicación (ver
@@ -3679,9 +3799,12 @@ async function traer(url, plataforma, { avisar = null, vistaPrevia = null } = {}
         // traerlo» y el dueño no tiene forma de saber por que.
         //
         // Con esto sale en `npm run estado` con el motivo textual, que es donde
-        // ya salen los de TikTok, Instagram y Pinterest.
-        apuntarFallo('x', `la ficha pública no contestó: ${e.message}`);
-        logger.warn(`redes: la ficha de X falló (${e.message.slice(0, 80)}); pruebo con yt-dlp`);
+        // ya salen los de TikTok, Instagram y Pinterest. Y se guarda para el
+        // apunte del final: si yt-dlp tampoco puede, su error no tapa lo que
+        // dijeron X y fxtwitter (15 dic).
+        previoX = String(e.message || e);
+        apuntarFallo('x', previoX);
+        logger.warn(`redes: ${previoX.slice(0, 160)}; pruebo con yt-dlp`);
       }
     }
 
@@ -3869,7 +3992,8 @@ async function traer(url, plataforma, { avisar = null, vistaPrevia = null } = {}
     return { fichero, tipo, ext, bytes: size };
   } catch (e) {
     if (fichero) await fs.remove(fichero).catch(() => {});
-    apuntarFallo(plataforma, e.detalle ? `${e.message} (${e.detalle})` : e.message);
+    const motivo = e.detalle ? `${e.message} (${e.detalle})` : e.message;
+    apuntarFallo(plataforma, previoX ? `${previoX} · y yt-dlp: ${motivo}` : motivo);
     throw e;
   } finally {
     // Red de seguridad: si se sale por error antes de llegar a donde se suelta,
@@ -3890,6 +4014,6 @@ module.exports = {
   _REPRODUCE_BIEN: REPRODUCE_BIEN,
   _TOPE_WHATSAPP: TOPE_WHATSAPP,
   _TOPE_BAJADA: TOPE_BAJADA,
-  esPerfil, traer, buscar, _aTandasDe: aTandasDe, _fotoEnteraPorBordes: fotoEnteraPorBordes, _tokenDeX: tokenDeX, buscarVarios, datosDeGif, prepararGif, _porFotosSueltas: porFotosSueltas, esAnimado, _porX: porX, _textoDeTuit: textoDeTuit, _textoCompletoDeTuit: textoCompletoDeTuit, _mejorVariante: mejorVariante, _variantesMp4: variantesMp4, _varianteQueCabe: varianteQueCabe, _pinesDe: pinesDe, _pinesDeResultados: pinesDeResultados, _huellaDe: huellaDe, _PIN: PIN, _olvidarGalletas: () => { galletasGuardadas = null; }, _ordenarPines: ordenarPines, _siguientePin: siguientePin, _puntuar: puntuar, _textoDePin: textoDePin, _olvidarVistos: () => { vistosPorClave.clear(); }, _marcarVisto: marcarVisto, enlaceDe, plataformaDe, hayApi, hayComoTraer, ultimosFallos, PLATAFORMAS, _porYtDlp: porYtDlp, _porApi: porApi, _porPinterest: porPinterest, _conAudioNivelado: conAudioNivelado, _medirAudio: medirAudio, _analizarMedio: analizarMedio, _API_DE: API_DE,
+  esPerfil, traer, buscar, _aTandasDe: aTandasDe, _fotoEnteraPorBordes: fotoEnteraPorBordes, _tokenDeX: tokenDeX, buscarVarios, datosDeGif, prepararGif, _porFotosSueltas: porFotosSueltas, esAnimado, _porX: porX, _fichaDeFx: fichaDeFx, _tuitDeFx: tuitDeFx, _textoDeTuit: textoDeTuit, _textoCompletoDeTuit: textoCompletoDeTuit, _mejorVariante: mejorVariante, _variantesMp4: variantesMp4, _varianteQueCabe: varianteQueCabe, _pinesDe: pinesDe, _pinesDeResultados: pinesDeResultados, _huellaDe: huellaDe, _PIN: PIN, _olvidarGalletas: () => { galletasGuardadas = null; }, _ordenarPines: ordenarPines, _siguientePin: siguientePin, _puntuar: puntuar, _textoDePin: textoDePin, _olvidarVistos: () => { vistosPorClave.clear(); }, _marcarVisto: marcarVisto, enlaceDe, plataformaDe, hayApi, hayComoTraer, ultimosFallos, PLATAFORMAS, _porYtDlp: porYtDlp, _porApi: porApi, _porPinterest: porPinterest, _conAudioNivelado: conAudioNivelado, _medirAudio: medirAudio, _analizarMedio: analizarMedio, _API_DE: API_DE,
   _porEspejoIg: porEspejoIg, _codigoIg: codigoIg, _codigoDeCompartido: codigoDeCompartido, _publicacionDePrevia: publicacionDePrevia, _compartidoDeFuera: compartidoDeFuera, haySesionIg, estadoSesionIg, formaSesionIg, estadoBloqueoIg, _sesionIgDelEnv: sesionIgDelEnv, _olvidarBloqueoIg: () => { anonimoBloqueadoHasta = 0; ultimaSondaIg = 0; bloqueoLeido = true; try { require('fs').rmSync(BLOQUEO_IG, { force: true }); } catch {} }, _tocaSondaIg: () => { ultimaSondaIg = 0; }, _olvidarEspejosCaidos: () => { espejoCaidoHasta.clear(); }, ESPEJOS_IG, TOPE_CARRUSEL_IG,
   _montarPase: montarPase, _comoEnlaces: comoEnlaces, _porYtDlpFotos: porYtDlpFotos, _fotosDeFicha: fotosDeFicha, _esSinVideo: esSinVideo, _extensionDe: extensionDe, _imagenesDe: imagenesDe, _musicaDe: musicaDe, _medirFichero: medirFichero };
