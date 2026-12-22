@@ -11,7 +11,7 @@ const { TIRADA, P_POSITIVA, ACTIVIDAD_MSGS, ACTIVIDAD_BONO, ACTIVIDAD_TOPE, P_TO
 const { APUESTA_GANA, APUESTA_PIERDE } = require('../data/apuestaPhrases');
 const { fraseCooldown, AURA_TIRADA, AURA_APOSTAR, AURA_TOP_ANSIAS, AURA_TOP_POBRE } = require('../data/cooldownPhrases');
 const { bloqueCooldown, lineaAura } = require('../utils/formatoJuego');
-const { auraApagada, avisarApagada, toggleAura, reiniciarAviso } = require('../utils/auraSwitch');
+const { auraApagada, avisarApagada, toggleAura, reiniciarAviso, pausaDeAura } = require('../utils/auraSwitch');
 const { BOTE, ATRACO, CONTRA, RACHA, RIESGO, OBJETOS, VENTAJA, RECOMPENSA, IMPUESTO, REGALO_MIN, SUELO_TODOS } = require('../utils/economia');
 const { aportarAlBote } = require('../utils/roboStore');
 const tiendaObj = require('../utils/roboStore');
@@ -647,7 +647,7 @@ function textoAuraInfo() {
   // Un solo numero, y sacado de la constante: el arranque, que es lo que da la
   // escala de todo lo demas.
   return `*LA GUÍA DEL AURA*
-
+${pausaDeAura() ? '\n_Ahora mismo está en pausa: no se juega y los comandos no cuestan nada. Lo de abajo vale cuando vuelva._\n' : ''}
 La moneda del bot, igual en todos los grupos. Empiezas con *${fmt(ARRANQUE)}* y casi todo cuesta.
 
 *Para tener más: escribe, y no faltes ningún día.* Es lo único que suma de verdad. Lo demás es jugártela.
@@ -911,6 +911,16 @@ async function interruptor(sock, msg, sub, groupMeta) {
   const sender = getSender(msg);
   if (!isOwner(sender, msg.key.fromMe, groupMeta)) {
     return sock.sendMessage(jid, { text: avisoPermiso(jid, sender, groupMeta) }, { quoted: msg });
+  }
+
+  // CON LA PAUSA DE TODOS LOS GRUPOS PUESTA, EL DE ESTE NO SE TOCA (dueño, 22
+  // dic: «no pises el estado on/off que ya tenga cada grupo»). Contestar
+  // «reanudada» seria mentira —la pausa manda—, y apagarlo por las buenas
+  // dejaria este grupo apagado al volver sin que nadie se acordara.
+  if (pausaDeAura()) {
+    return sock.sendMessage(jid, {
+      text: 'El aura está en pausa en todos los grupos, así que aquí no cambio nada. Cuando vuelva, este grupo sigue como lo tenías.',
+    }, { quoted: msg });
   }
 
   const encender = sub === 'on' || sub === 'encender';
@@ -1281,6 +1291,14 @@ async function cmdResetAura(sock, msg, groupMeta) {
   }
   if (!jid.endsWith('@g.us')) {
     return sock.sendMessage(jid, { text: aviso(SOLO_GRUPOS, jid, 'grupos') }, { quoted: msg });
+  }
+  // EN LA PAUSA DEL AURA NO SE RESETEA NADA (dueño, 22 dic: «no borres nada del
+  // aura… tiene que poder deshacerse sin pérdidas»). Se quita la pausa y luego,
+  // si se quiere, se resetea.
+  if (pausaDeAura()) {
+    return sock.sendMessage(jid, {
+      text: 'El aura está en pausa y no se borra nada mientras dure. Primero tiene que volver.',
+    }, { quoted: msg });
   }
   // TODA LA ECONOMIA, NO SOLO LOS SALDOS. Lo pidio el dueño: la tienda, el
   // bote, los buscados, los tops, la diana del dia y las esperas se van con el

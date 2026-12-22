@@ -16,6 +16,8 @@
 // El visto y el «en línea» NO pasan por aquí, por decisión del dueño.
 'use strict';
 
+const consumo = require('./consumo');
+
 // TOPES POR HORA Y POR DÍA (1 nov). El hueco solo espacia: con dos segundos
 // entre consulta y consulta caben mil ochocientas en una hora, y eso es lo que
 // hizo la medida de precisión del anti-empresa (unas 630 seguidas) con tres
@@ -61,7 +63,16 @@ const RITMOS = {
   // entra y se comía el cupo entero (1.184 topes en un día): a quien escribía
   // *!pfp* no le quedaba ni una. Lo de fondo (índice, !scan, limpieza) va con
   // FONDO y solo puede gastar la mitad; la otra mitad queda para quien pide.
-  profilePictureUrl: { hueco: 1500, azar: 1000, porHora: 15, porDia: 100, rodaje: { porHora: 8, porDia: 50 }, reservaUrgente: 0.5 },
+  //
+  // `propia`: EL TOPE DE LO QUE EL BOT MIRA SIN QUE NADIE SE LO PIDA (22 dic).
+  // El dueño: «Baja solo las consultas que el bot hace por su cuenta. No toques
+  // las que pide una persona, como !pfp». Hasta ese día un cupo servía para las
+  // dos cosas y el bot se lo gastaba entero. Lo suyo lleva ahora además este,
+  // a la mitad o menos de lo que podía gastar, y lo que pide alguien se queda
+  // con el de siempre. También lo suyo guarda la reserva: con el anti-fake
+  // encendido, la foto de quien entra va por delante del índice.
+  profilePictureUrl: { hueco: 1500, azar: 1000, porHora: 15, porDia: 100, rodaje: { porHora: 8, porDia: 50 }, reservaUrgente: 0.5,
+    propia: { porHora: 6, porDia: 40, rodaje: { porHora: 4, porDia: 20 } } },
   fetchStatus: { hueco: 1500, azar: 1000, porHora: 8, porDia: 40, rodaje: { porHora: 4, porDia: 20 } },
   // QUIEN ESCRIBE VA PRIMERO (8 nov). El dueño: «tarda en detectar cuentas
   // Business; muchas llegan a hacer spam y a veces ni las detecta después».
@@ -71,8 +82,10 @@ const RITMOS = {
   // de fondo (entradas, sus reintentos, la precisión, !scan) va con la marca
   // FONDO: sale detrás de quien escribe y solo puede gastar el 60 % de cada
   // tope; el 40 % queda para quien escribe. Los topes no suben.
+  // `propia` (22 dic): casi todo lo de aquí lo mira el bot solo (quien escribe,
+  // quien entra, los reintentos, la precisión). La mitad de lo que gastaba.
   getBusinessProfile: { hueco: 2000, azar: 1500, porHora: 10, porDia: 60, rodaje: { porHora: 5, porDia: 30 },
-    cola: true, reservaUrgente: 0.4 },
+    cola: true, reservaUrgente: 0.4, propia: { porHora: 5, porDia: 30, rodaje: { porHora: 3, porDia: 15 } } },
   // La metadata de los grupos. Casi siempre sale de la caché; cuando no, que
   // no salgan varias peticiones pegadas.
   groupMetadata: { hueco: 1000, azar: 500 },
@@ -102,7 +115,10 @@ const esperar = (ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promis
 // móvil de una hora) y `limites()`, que devuelve { porHora, porDia } en cada
 // llamada para que el rodaje de un número los cambie sin rehacer el socket.
 // Tras un «no», `gastar.motivo` dice cuál saltó: 'hora' o 'dia'.
-function crearTope(porDia, ahora = Date.now, { porHora = 0, limites = null } = {}) {
+// `gastar.cabe(n, factor)` contesta lo mismo sin gastar nada. Y con `previos`,
+// lo que se lleva gastado hoy no empieza en cero: lo dice quien lo tiene en
+// disco (utils/consumo.js), con su misma forma de partir los días (`diaDe`).
+function crearTope(porDia, ahora = Date.now, { porHora = 0, limites = null, previos = null, diaDe = (t) => new Date(t).toISOString().slice(0, 10) } = {}) {
   let dia = null;
   let usados = 0;
   const enLaHora = [];
@@ -110,22 +126,28 @@ function crearTope(porDia, ahora = Date.now, { porHora = 0, limites = null } = {
   // diez). Si no caben enteras, no sale ninguna.
   // `factor` < 1: lo de fondo solo llega a esa parte del tope (el resto queda
   // reservado para lo urgente). El contador es el mismo para los dos.
-  function gastar(n = 1, factor = 1) {
+  function cabe(n = 1, factor = 1) {
     const t = ahora();
     const base = limites ? limites() : { porHora, porDia };
     const parte = (x) => (x && factor < 1 ? Math.max(1, Math.floor(x * factor)) : x);
     const lim = { porHora: parte(base.porHora), porDia: parte(base.porDia) };
-    const hoy = new Date(t).toISOString().slice(0, 10);
-    if (hoy !== dia) { dia = hoy; usados = 0; }
+    const hoy = diaDe(t);
+    if (hoy !== dia) { dia = hoy; usados = previos ? previos() : 0; }
     while (enLaHora.length && t - enLaHora[0] >= 60 * 60 * 1000) enLaHora.shift();
     if (lim.porDia && usados + n > lim.porDia) { gastar.motivo = 'dia'; return false; }
     if (lim.porHora && enLaHora.length + n > lim.porHora) { gastar.motivo = 'hora'; return false; }
-    usados += n;
-    for (let i = 0; i < n; i++) enLaHora.push(t);
-    while (enLaHora.length > 5000) enLaHora.shift();
     gastar.motivo = null;
     return true;
   }
+  function gastar(n = 1, factor = 1) {
+    if (!cabe(n, factor)) return false;
+    const t = ahora();
+    usados += n;
+    for (let i = 0; i < n; i++) enLaHora.push(t);
+    while (enLaHora.length > 5000) enLaHora.shift();
+    return true;
+  }
+  gastar.cabe = cabe;
   return gastar;
 }
 
@@ -282,6 +304,36 @@ const URGENTE = Object.freeze({ ritmoUrgente: true });
 //   sock.groupParticipantsUpdate(grupo, ids, 'remove', ORDEN)
 const ORDEN = Object.freeze({ ritmoOrden: true });
 
+// Y LO QUE EL BOT MIRA POR SU CUENTA, CON ESTAS DOS (22 dic): nadie ha escrito
+// un comando. Gasta del cupo de siempre y además del suyo (`propia` en
+// RITMOS), que es más bajo. PROPIA_FONDO va encima detrás de lo urgente y solo
+// llega a su parte de cada tope, como FONDO. Un !scan es FONDO, no PROPIA: lo
+// ha pedido alguien.
+//   sock.profilePictureUrl(jid, 'image', PROPIA_FONDO)
+const PROPIA = Object.freeze({ ritmoPropia: true });
+const PROPIA_FONDO = Object.freeze({ ritmoPropia: true, ritmoFondo: true });
+const MARCAS = new Set([FONDO, URGENTE, ORDEN, PROPIA, PROPIA_FONDO]);
+// La marca de una consulta de foto o de perfil. null: la ha pedido alguien y
+// no es de fondo.
+const marcaDe = ({ fondo = false, propia = false } = {}) => (propia ? (fondo ? PROPIA_FONDO : PROPIA) : fondo ? FONDO : null);
+
+// LOS CONTADORES DE LO SUYO VIVEN FUERA DEL SOCKET. Los demás se crean con
+// cada socket, o sea que cada reconexión los ponía a cero: con tres cortes al
+// día, un «50 al día» eran 200. Este es uno por método para todo el proceso, y
+// lo gastado hoy sale de la medida en disco, así que tampoco lo borra un
+// reinicio. La ventana de la hora sí empieza de nuevo al reiniciar.
+const topesPropios = new Map();   // método -> { gastar, limites }
+function topePropio(metodo, limites) {
+  let t = topesPropios.get(metodo);
+  if (!t) {
+    t = { limites };
+    t.gastar = crearTope(0, Date.now, { limites: () => t.limites(), diaDe: consumo.diaDe, previos: () => consumo.hoy(consumo.claveConsulta(metodo, true)) });
+    topesPropios.set(metodo, t);
+  }
+  t.limites = limites;   // el del socket vivo
+  return t.gastar;
+}
+
 // Cuántas veces se ha llegado a un tope, por hora y método: `npm run estado`
 // lo enseña. Es lo que dice si el anti-empresa tarda porque se acaba el cupo.
 let topesVistos = [];   // [{ h, metodos: { metodo: n } }]
@@ -332,30 +384,40 @@ function ponerRitmo(sock, ritmos = RITMOS, { enRodaje = null } = {}) {
     const cola = cfg.cola ? crearCola(cfg, Date.now, Math.random, metodo === 'sendMessage') : null;
     const reserva = Math.min(0.9, Math.max(0, Number(cfg.reservaUrgente) || 0));
     const conTope = cfg.porDia || cfg.porHora || cfg.rodaje;
-    const limites = () => {
-      if (cfg.rodaje && rodaje()) return { porHora: cfg.rodaje.porHora || 0, porDia: cfg.rodaje.porDia || 0 };
-      return { porHora: cfg.porHora || 0, porDia: cfg.porDia || 0 };
+    const limitesDe = (c) => () => {
+      if (c.rodaje && rodaje()) return { porHora: c.rodaje.porHora || 0, porDia: c.rodaje.porDia || 0 };
+      return { porHora: c.porHora || 0, porDia: c.porDia || 0 };
     };
+    const limites = limitesDe(cfg);
     const gastar = conTope ? crearTope(0, Date.now, { limites }) : null;
+    const limitesPropios = cfg.propia ? limitesDe(cfg.propia) : null;
+    const gastarPropio = cfg.propia ? topePropio(metodo, limitesPropios) : null;
     sock[metodo] = async function conRitmo(...args) {
-      const fondo = args.length > 0 && args[args.length - 1] === FONDO;
-      if (fondo) args = args.slice(0, -1);
-      const urgente = !fondo && args.length > 0 && args[args.length - 1] === URGENTE;
-      if (urgente) args = args.slice(0, -1);
-      const orden = !fondo && !urgente && args.length > 0 && args[args.length - 1] === ORDEN;
-      if (orden) { args = args.slice(0, -1); return original.apply(this, args); }
+      const marca = args.length > 0 && MARCAS.has(args[args.length - 1]) ? args[args.length - 1] : null;
+      if (marca) args = args.slice(0, -1);
+      if (marca === ORDEN) return original.apply(this, args);
+      const urgente = marca === URGENTE;
+      const fondo = marca === FONDO || marca === PROPIA_FONDO;
+      const propia = marca === PROPIA || marca === PROPIA_FONDO;
       const n = cfg.porPersona && Array.isArray(args[1]) ? Math.max(1, args[1].length) : 1;
-      if (gastar && !gastar(n, fondo ? 1 - reserva : 1)) {
-        apuntarTope(metodo);
-        const lim = limites();
-        throw new TopeDiario(metodo, gastar.motivo === 'hora' ? lim.porHora : lim.porDia, gastar.motivo);
-      }
+      const parte = fondo ? 1 - reserva : 1;
+      const parar = (tope, lims) => {
+        apuntarTope(propia ? `${metodo}·propia` : metodo);
+        const lim = lims();
+        throw new TopeDiario(metodo, tope.motivo === 'hora' ? lim.porHora : lim.porDia, tope.motivo);
+      };
+      // El suyo se mira antes de gastar el de todos, y se gasta después: lo
+      // que para uno de los dos no le quita sitio en el otro.
+      if (propia && gastarPropio && !gastarPropio.cabe(n, parte)) parar(gastarPropio, limitesPropios);
+      if (gastar && !gastar(n, parte)) parar(gastar, limites);
+      if (propia && gastarPropio) gastarPropio(n, parte);
       if (cola) {
         const prioridad = metodo === 'sendMessage'
           ? (args[1] && args[1].delete ? 0 : args[1] && args[1].edit ? 2 : 1)
           : (fondo ? 2 : urgente ? 0 : 1);
         await cola(args[0], prioridad);
       } else await esperar(turno(urgente));
+      consumo.salida(metodo, args, propia);
       return original.apply(this, args);
     };
   }
@@ -363,5 +425,5 @@ function ponerRitmo(sock, ritmos = RITMOS, { enRodaje = null } = {}) {
   return sock;
 }
 
-module.exports = { ponerRitmo, crearRitmo, crearCola, crearTope, estadoCola, lineaCola, RITMOS, TopeDiario, esTope, FONDO, URGENTE, ORDEN, topesDelDia, apuntarTope, esperar,
-  _olvidarMedidas: () => { medidas = []; topesVistos = []; } };
+module.exports = { ponerRitmo, crearRitmo, crearCola, crearTope, estadoCola, lineaCola, RITMOS, TopeDiario, esTope, FONDO, URGENTE, ORDEN, PROPIA, PROPIA_FONDO, marcaDe, topesDelDia, apuntarTope, esperar,
+  _olvidarMedidas: () => { medidas = []; topesVistos = []; topesPropios.clear(); } };

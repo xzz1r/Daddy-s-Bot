@@ -1159,6 +1159,18 @@ if (fs.existsSync(statePath)) {
 
     const auraOff = (st.auraDisabled || []).length;
     if (auraOff) aviso(`${auraOff} ${auraOff === 1 ? 'grupo tiene' : 'grupos tienen'} la dinámica de aura en pausa`, 'manda *!aura on* en ese grupo');
+
+    // Y la pausa de todos los grupos a la vez (*!pausaaura*, dueño 22 dic):
+    // desde cuándo, y lo que tiene el reloj parado. Pasada la semana lo dice,
+    // pero no hace nada: lo decide el dueño.
+    try {
+      let robo = null;
+      try { robo = JSON.parse(fs.readFileSync(path.join(RAIZ, 'data/robo.json'), 'utf8')); } catch { robo = null; }
+      const l = require(path.join(RAIZ, 'src/utils/pausaAura')).lineaEstado(st, robo);
+      if (!l) bien('el aura está en marcha (sin pausa general)');
+      else if (l.tipo === 'aviso') aviso(l.texto, l.arreglo);
+      else bien(l.texto, true);
+    } catch (e) { aviso(`pausa del aura: no pude leerla (${e.message})`); }
   } catch {
     mal('data/state.json está corrupto: el bot arrancará con la configuración por defecto', 'revisa el fichero o bórralo para empezar limpio');
   }
@@ -1500,14 +1512,42 @@ if (nodeMayor < 18) {
     else bien(l.texto, true);
     // Y los topes de consultas a los que se llegó (8 nov): si el anti-empresa
     // tarda, aquí se ve si es porque se acaba el cupo.
+    //
+    // APARTE LO QUE PIDE ALGUIEN Y LO QUE EL BOT MIRA SOLO (22 dic). Lo segundo
+    // tiene su propio tope, bajado a propósito: que se llene es lo previsto y
+    // no hay nada que arreglar. Lo que avisa es que se quede sin sitio alguien
+    // que ha escrito un comando.
     const topes = Object.entries((dato && dato.topes) || {});
-    if (topes.length) {
-      const nombres = { getBusinessProfile: 'comprobar si es Business', profilePictureUrl: 'fotos de perfil', fetchStatus: 'info de perfil', onWhatsApp: 'números con WhatsApp', groupParticipantsUpdate: 'expulsar o dar admin' };
-      aviso(`Topes de consultas alcanzados en 24 h: ${topes.map(([k, v]) => `${nombres[k] || k} ${v}`).join(', ')}`,
-        'no se suben (protegen al número). Lo que no cupo se reintenta: quien escribe va primero, y el anti-empresa repesca a quien no se pudo mirar');
+    const nombres = { getBusinessProfile: 'comprobar si es Business', profilePictureUrl: 'fotos de perfil', fetchStatus: 'info de perfil', onWhatsApp: 'números con WhatsApp', groupParticipantsUpdate: 'expulsar o dar admin', usyncEmpresa: 'mirar en lote a quien entra' };
+    const delBot = ([k]) => k === 'usyncEmpresa' || k.endsWith('·propia');
+    const lista = (xs) => xs.map(([k, v]) => `${nombres[k.replace('·propia', '')] || k} ${v}`).join(', ');
+    const pedidos = topes.filter((t) => !delBot(t));
+    const propios = topes.filter(delBot);
+    if (pedidos.length) {
+      aviso(`Topes de consultas alcanzados en 24 h por comandos de la gente: ${lista(pedidos)}`,
+        'no se suben (protegen al número). A quien lo pidió se le dice; al rato vuelve a haber sitio');
+    }
+    if (propios.length) {
+      bien(`Lo que el bot quiso mirar por su cuenta en 24 h y no cupo en su tope: ${lista(propios)} (es lo previsto: quien escribe se vuelve a mirar después)`, true);
     }
   } catch (e) {
     aviso(`Cola de salida: no pude leerla (${e.message})`);
+  }
+}
+
+// ─── Lo que gasta el bot cada día, antes y durante la pausa del aura ─────────
+//
+// El dueño (22 dic): «Guarda envíos y consultas de perfiles por día, antes y
+// durante la pausa, y cuántas veces piden comandos de aura. Solo recuentos, sin
+// nombres ni números». Las cuentas y las frases, en utils/consumo.js. La lista
+// día a día, con `npm run estado -- -v`.
+{
+  try {
+    let dato = null;
+    try { dato = JSON.parse(fs.readFileSync(path.join(RAIZ, 'data/consumo.json'), 'utf8')); } catch { dato = null; }
+    for (const l of require(path.join(RAIZ, 'src/utils/consumo')).lineasEstado(dato)) bien(l.texto, l.clave);
+  } catch (e) {
+    aviso(`Consumo por día: no pude leerlo (${e.message})`);
   }
 }
 

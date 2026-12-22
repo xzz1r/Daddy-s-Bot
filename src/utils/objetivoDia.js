@@ -13,6 +13,7 @@ const { claveDia, readJsonOrEnoent, createDebouncedSaver } = require('./helpers'
 const { isMainOwner, canonicalJid, soloMiembros } = require('./wa');
 const { getAuraRanking } = require('./auraStore');
 const tienda = require('./roboStore');
+const { isAuraEnabled, isBotEnabled } = require('./state');
 const logger = require('./logger');
 
 const FILE = path.join(__dirname, '../../data/objetivoDia.json');
@@ -101,7 +102,13 @@ async function olvidarObjetivos() {
 // SIN RECORTAR, y por eso el parametro no es el ranking que *!top* enseña: el
 // `find` de mas abajo necesita la lista entera. Con el top-10 el objetivo
 // dejaria de encontrarse en cuanto cayera al puesto once.
+//
+// CON EL AURA APAGADA O EN PAUSA NO HAY OBJETIVO (dueño, 22 dic). «Hoy se caza a
+// @X: robarle paga más» no es verdad cuando no se puede robar, y elegirlo gasta
+// la decision del dia. Aqui y no en cada comando: lo dicen el cartel, *!top*,
+// *!caso* y la tirada.
 async function objetivoDelDia(grupo, groupMeta, rankingYaHecho = null) {
+  if (!isAuraEnabled(grupo)) return null;
   await load();
   const base = rankingYaHecho || soloMiembros(await getAuraRanking(), groupMeta, true);
   const ranking = base.filter((r) => r.aura >= ROBO.minVictima);
@@ -276,6 +283,11 @@ const SIN_OBJETIVO_MS = 10 * 60_000;
 const sinObjetivo = new Map();   // grupo -> ts del ultimo intento en vacio
 
 async function cartelDelDia(grupo, groupMeta) {
+  // CON EL AURA APAGADA O EN PAUSA, O CON EL BOT APAGADO AQUI, NO SE CUELGA
+  // (dueño, 22 dic). No lo miraba: con *!aura off* el bot seguia diciendo «hoy se
+  // caza a @X» en un grupo donde no se puede robar. Va ANTES de todo, para no
+  // gastar la franja ni apuntar un «aqui no hay»: al reanudar, sale en su hora.
+  if (!isAuraEnabled(grupo) || !isBotEnabled(grupo)) return null;
   await load();
   const franja = franjaDe();
   const v = decidido.get(grupo);

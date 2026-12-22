@@ -12,6 +12,7 @@ const { PRECIOS, SALDO_MINIMO, OBJETOS, DIA, CAJA, ADMIN } = require('./economia
 const { tieneSocio, aportarAlBote, retirarDelBote } = require('./roboStore');
 const { fmt, pickFresh, claveDia } = require('./helpers');
 const { isOwner, isGroupAdmin } = require('./wa');
+const { pausaDeAura } = require('./state');
 const { clavesMapa, juntarEnMapa, sumar } = require('./persona');
 const logger = require('./logger');
 
@@ -83,6 +84,12 @@ async function cobrar(groupJid, senderJid, concepto, { fromMe = false, groupMeta
   const base = PRECIOS[concepto];
   if (!base) return { ok: true, pagado: 0, saldo: null };
   if (isOwner(senderJid, fromMe, groupMeta)) return { ok: true, pagado: 0, saldo: null, exento: true };
+  // EN LA PAUSA DEL AURA NADIE PAGA (dueño, 22 dic): «mientras esté la pausa los
+  // comandos no tienen precio». Se sale por el mismo sitio que el dueño, que es
+  // un camino que ya recorren todos los comandos, y ANTES de contar el uso: la
+  // rafaga que encarece el siguiente no puede traerse usos que fueron gratis.
+  // Solo la pausa de todos los grupos; el *!aura off* de uno sigue cobrando.
+  if (pausaDeAura()) return { ok: true, pagado: 0, saldo: null, exento: true };
 
   // El descuento de SOCIO se aplica aqui, en el unico sitio por el que pasan
   // todos los cobros. Ponerlo en cada comando seria garantizar que a alguno se

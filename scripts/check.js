@@ -1825,7 +1825,7 @@ const di=async(quien,texto,extra)=>{
     // El join decide con businessEvidence, NO con isBusiness. isBusiness aplana
     // los tres estados a un si/no, asi que un IQ vencido o un @lid sin telefono
     // salian como `false` —o sea, como cuenta personal— y entraban.
-    exige(/businessEvidence\(sock, phoneJid(?:\)|, \{ fondo: true \}\))/.test(botSrc),
+    exige(/businessEvidence\(sock, phoneJid(?:\)|, \{ (?:propia: true, )?fondo: true \}\))/.test(botSrc),
       'el join volvio a decidir con isBusiness: lo que no se sabe cuenta como inocente');
     exige(/function reintentarBusiness/.test(botSrc),
       'el join ya no reintenta lo desconocido: quien no se pudo comprobar entra y se queda');
@@ -1856,7 +1856,7 @@ const di=async(quien,texto,extra)=>{
     // Y a quien ya estaba DENTRO se le mira el perfil al primer mensaje. Sin
     // esto, el que entro antes de encender el modo —o cuya consulta de entrada
     // no respondio— se quedaba dentro para siempre.
-    exige(/businessEvidence\(sock, tel\)/.test(mhSrc),
+    exige(/businessEvidence\(sock, tel, \{ propia: true \}\)/.test(mhSrc),
       'la guarda de mensajes ya no consulta el perfil: quien entro antes de encender el modo no se mira nunca');
     exige(/perfilMirado/.test(mhSrc),
       'la consulta de perfil del primer mensaje perdio su freno: una consulta por linea es la via rapida al rate-limit');
@@ -23699,7 +23699,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
   await pide(['precision']);
   r.enGrupo=textos.splice(0).join('\\n');
   const PE=require(path.join(ROOT,'src/utils/precisionEmpresa'));
-  r.dato=await PE.medir(sock,{pausa:()=>0});
+  r.dato=await PE.medir(sock,{tope:8,pausa:()=>0});
   r.enDisco=JSON.parse(fs.readFileSync(path.join(ROOT,'data/precisionEmpresa.json'),'utf8'));
   r.linea=PE.lineaEstado(r.enDisco);
   r.lineaVacia=PE.lineaEstado(null);
@@ -24208,7 +24208,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
       'numeroBot.json ya no guarda desde cuándo está vinculado el número: la espera de los números nuevos no sabe cuándo empezar');
     const mh144 = fs.readFileSync(path.join(R, 'src/handlers/messageHandler.js'), 'utf8');
     const iNormal = mh144.indexOf('f?.normal && Date.now() - f.normal < PERFIL_NORMAL_VALE_MS');
-    const iPerfil = mh144.indexOf('const ev = await businessEvidence(sock, tel)');
+    const iPerfil = mh144.indexOf('const ev = await businessEvidence(sock, tel, { propia: true })');
     exige(iNormal > 0 && iPerfil > iNormal, 'a quien escribe se le pide el perfil aunque ya conste como cuenta normal: tras cada reinicio, una consulta por persona');
     if (fallos === antes144) console.log(verde('   ✓ la precisión mira una muestra con pausas y espera a que el número tenga días, y una cuenta normal no se vuelve a consultar'));
   }
@@ -24294,8 +24294,8 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
       }
     } finally { fs.rmSync(caja, { recursive: true, force: true }); }
     const idx = fs.readFileSync(path.join(R, 'src/utils/pfpIndexer.js'), 'utf8');
-    exige(/e\.code === 'TOPE_HORA' \|\| e\.code === 'TOPE_DIARIO'\)\) return;/.test(idx),
-      'el indexado de fotos ficha como mirada a una cuenta cuando salta el tope: se queda tres días sin mirar');
+    exige(/if \(esTopeDeConsultas\(e\)\) \{[^}]*return;\s*\}\s*if \(esPasajero\(e\)\) return;\s*markTracked\(/.test(idx),
+      'el indexado de fotos ficha como mirada a una cuenta cuando salta el tope: se queda una semana sin mirar');
     const ritmoSrc = fs.readFileSync(path.join(R, 'src/utils/ritmo.js'), 'utf8');
     exige(/require\('\.\/numeroBot'\)\.enRodaje\(\)/.test(ritmoSrc), 'el ritmo ya no mira si el número está en rodaje');
     exige(/porPersona: true/.test(ritmoSrc) && /cfg\.porPersona && Array\.isArray\(args\[1\]\)/.test(ritmoSrc),
@@ -24621,10 +24621,10 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
     }
     const usos = [['src/bot.js', 2], ['src/utils/precisionEmpresa.js', 1], ['src/commands/scan.js', 1], ['src/commands/group.js', 1]];
     for (const [f, n] of usos) {
-      const veces = (soloCodigo(f).match(/businessEvidence\([^)]*\{ fondo: true \}\)/g) || []).length;
+      const veces = (soloCodigo(f).match(/businessEvidence\([^)]*\{ (?:propia: true, )?fondo: true \}\)/g) || []).length;
       exige(veces >= n, `${f} consulta empresas sin la marca de fondo: se come el cupo de quien escribe`);
     }
-    exige(!/businessEvidence\(sock, tel, \{ fondo/.test((soloCodigo('src/handlers/messageHandler.js').match(/getMemberFacts\(\[sender, canonicalJid\(sender\)\]\)[\s\S]{0,2500}/) || [''])[0]),
+    exige(!/businessEvidence\(sock, tel, \{[^}]*fondo/.test((soloCodigo('src/handlers/messageHandler.js').match(/getMemberFacts\(\[sender, canonicalJid\(sender\)\]\)[\s\S]{0,2500}/) || [''])[0]),
       'la comprobación de quien escribe va como fondo: ha perdido la prioridad');
     const caja = fs.mkdtempSync(path.join(os.tmpdir(), 'empresa150-'));
     try {
@@ -24733,7 +24733,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
     const exige = (cond, queja) => { if (!cond) { fallos++; console.log(rojo(`   ✗ ${queja}`)); } };
     const bot152 = soloCodigo('src/bot.js');
     const iLote = bot152.indexOf('await revisarEnLote(sock, paraLote)');
-    const iPerfil = bot152.indexOf('ev = await businessEvidence(sock, phoneJid, { fondo: true })', Math.max(0, iLote));
+    const iPerfil = bot152.indexOf('ev = await businessEvidence(sock, phoneJid, { propia: true, fondo: true })', Math.max(0, iLote));
     exige(iLote > 0 && iPerfil > iLote, 'la entrada al grupo ya no pregunta en lote antes de gastar el perfil de empresa');
     const jr152 = soloCodigo('src/utils/joinRequests.js');
     exige(!/empresaLote|revisarEnLote|isAntiBusinessEnabled/.test(jr152),
@@ -24774,7 +24774,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         // en lote (capa 160), y antes se quedaba sin mirar.
         exige(JSON.stringify(r.entrada) === '["biz","sin-nombre","sin-nombre"]', `al entrar no se distingue Business, sin nombre y solo @lid: ${JSON.stringify(r.entrada)}`);
         exige(r.consultasEntrada === 1 && r.usuarios[0] === 3, `tres que entran a la vez no salen en una consulta (${r.consultasEntrada} consultas, ${JSON.stringify(r.usuarios)})`);
-        exige(r.topes === 3, `con un número en rodaje la consulta en lote no para en su tope de 6 por hora (pasaron ${8 - r.topes} de 8, con 1 ya gastada)`);
+        exige(r.topes === 5, `con un número en rodaje la consulta en lote no para en su tope de 4 por hora (pasaron ${8 - r.topes} de 8, con 1 ya gastada)`);
         exige(r.consultasSolicitud === 0 && r.solicitud.length === 1 && /^approve:/.test(r.solicitud[0]),
           `una solicitud de cuenta Business se rechaza o se consulta (${JSON.stringify(r.solicitud)}, ${r.consultasSolicitud} consultas): el dueño quiere aceptar y vetar después`);
       }
@@ -25529,7 +25529,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
     console.log('\n163. /pfp, /s y /toimg FUNCIONAN DE VERDAD');
     const antes163 = fallos;
     const exige = (cond, queja) => { if (!cond) { fallos++; console.log(rojo(`   ✗ ${queja}`)); } };
-    exige(/fetchPfpUrl\(sock, pfpJid, 'image', 0, \{ fondo: true \}\)/.test(soloCodigo('src/utils/pfpIndexer.js')),
+    exige(/fetchPfpUrl\(sock, pfpJid, 'image', 0, \{ propia: true, fondo: true \}\)/.test(soloCodigo('src/utils/pfpIndexer.js')),
       'el índice de huellas vuelve a gastar el cupo de fotos como si alguien lo hubiera pedido: !pfp se queda sin cupo');
     exige(/tope === 'TOPE_DIARIO'/.test(soloCodigo('src/commands/pfp.js')), '!pfp ya no dice que es el tope cuando lo es: el grupo lo lee como un fallo del bot');
     const caja = fs.mkdtempSync(path.join(os.tmpdir(), 'medios163-'));
@@ -28384,9 +28384,448 @@ const carrera=async()=>{
     if (fallos === antes191) console.log(verde('   ✓ los avisos de expulsión llevan su pulla y salen antes de echar, como !kick; una ráfaga de la misma cuenta da un aviso y una expulsión, y lo que no sale no se cuenta en el grupo'));
   }
 
+  // ── 192. LA PAUSA DEL AURA: OCHO DÍAS, UN REINICIO, Y VUELVE TODO (22 dic) ──
+  // El dueño: «es una pausa de una semana y tiene que poder deshacerse sin
+  // pérdidas… Simula pausar, avanzar 8 días, reiniciar y reanudar… Lo único que
+  // puede cambiar es lo ganado por escribir, lo gastado en comandos y lo que
+  // caduca por seguir en uso». Cada paso es un proceso nuevo con el reloj de la
+  // prueba y el manejador de verdad: se siembra una partida con cada reloj en un
+  // punto distinto, el dueño pone la pausa en el grupo, a los dos días se
+  // escribe, se compra y se intenta jugar, y a los ocho arranca otro proceso y
+  // se quita. Después, un corte en cada mitad de ponerla y de quitarla, un duelo
+  // y una apuesta a medias, los topes de lo que el bot mira por su cuenta y la
+  // medida de cada día, que solo lleva recuentos.
+  {
+    console.log('\n192. LA PAUSA DEL AURA, EN TODOS LOS GRUPOS Y SIN PERDER NADA');
+    const antes192 = fallos;
+    const exige = (cond, queja) => { if (!cond) { fallos++; console.log(rojo(`   ✗ ${queja}`)); } };
+    const j = (x) => JSON.stringify(x);
+    const GUION_192 = String.raw`
+// El reloj del bot lo pone la prueba: RELOJ es la hora a la que arranca este
+// proceso, y avanza con el de verdad.
+const RealDate = Date; const T0 = Number(process.env.RELOJ); const r0 = RealDate.now(); let extra = 0;
+class Falsa extends RealDate { constructor(...a) { if (a.length) super(...a); else super(Falsa.now()); } static now() { return T0 + extra + (RealDate.now() - r0); } }
+globalThis.Date = Falsa;
+const fs = require('fs');
+const H = 3600000, D = 24 * H;
+const st = require('./src/utils/state'), A = require('./src/utils/auraStore'), RB = require('./src/utils/roboStore'), PA = require('./src/utils/pausaAura');
+const oD = require('./src/utils/objetivoDia'), wa = require('./src/utils/wa'), E = require('./src/utils/economia');
+const { handleMessage } = require('./src/handlers/messageHandler');
+const G = '120363000000192001@g.us', APAGADO = '120363000000192002@g.us', NUEVO = '120363000000192003@g.us';
+const BOT = '34600000192@s.whatsapp.net', DUENO = '33600000192@s.whatsapp.net';
+const g = (i) => '34600' + (192000 + i) + '@s.whatsapp.net';
+const [ANA, BEA, CARLOS, DANI, EVA, FITO, GINA] = [1, 2, 3, 4, 5, 6, 7].map(g);
+const partes = [{ id: BOT, admin: 'admin' }, { id: DUENO, admin: 'superadmin' }, ...[ANA, BEA, CARLOS, DANI, EVA, FITO, GINA].map((id) => ({ id }))];
+const meta = { id: G, subject: 'G', participants: partes };
+let enviados = [];
+const sock = { user: { id: BOT }, sendPresenceUpdate: async () => {}, readMessages: async () => {}, sendReaction: async () => {},
+  sendMessage: async (j, c, o) => { enviados.push({ j, c, o }); return { key: { id: 'B' + Math.random(), remoteJid: j } }; },
+  groupMetadata: async (j) => ({ ...meta, id: j }), groupFetchAllParticipating: async () => ({ [G]: meta }),
+  onWhatsApp: async (j) => [{ exists: true, jid: j }], groupParticipantsUpdate: async (x, ids) => ids.map((jid) => ({ jid, status: '200' })) };
+const di = async (quien, texto, { en = G, mencion = null, ms = 120 } = {}) => {
+  enviados = [];
+  const message = mencion ? { extendedTextMessage: { text: texto, contextInfo: { mentionedJid: [mencion] } } } : { conversation: texto };
+  await handleMessage(sock, { key: { remoteJid: en, ...(en.endsWith('@g.us') ? { participant: quien } : {}), fromMe: false, id: 'M' + Math.random() }, message, pushName: 'x', messageTimestamp: Math.floor(Date.now() / 1000) });
+  await new Promise((r) => setTimeout(r, ms));
+  return enviados.map((e) => ({ j: e.j, texto: e.c.text || '', borra: Boolean(e.c.delete) }));
+};
+// Lo que tiene que salir igual al volver. Los tiempos, en minutos que quedan.
+const foto = async () => {
+  const f = { saldos: {}, banco: {}, objetos: {}, recompensas: {} };
+  for (const [n, p] of Object.entries({ ANA, BEA, CARLOS, DANI, EVA })) {
+    f.saldos[n] = await A.getAura(G, p); f.banco[n] = await A.verCaja(G, p);
+    const o = await RB.objetosDe(G, p); f.objetos[n] = {};
+    for (const [k, v] of Object.entries(o)) f.objetos[n][k] = v > 1e9 ? Math.round((v - RB.ahoraDe(k)) / 60000) : v;
+    f.recompensas[n] = await RB.recompensaDe(G, p);
+  }
+  f.bote = await RB.verBote(G); f.caja = await RB.verCaja(G);
+  f.ladrones = await RB.rankingLadrones(G);
+  f.golpes = (JSON.parse(JSON.stringify(await RB.robosContra(G, BEA)))).length;
+  f.seguridad = Math.round((await RB.seguridadTienda(G, { subePorIntento: 0.2, maximo: 0.9, enfriaMs: 6 * H })) * 1000) / 1000;
+  return f;
+};
+const vuelca = async () => { await A.flushAura(); await RB.flushRobo(); await require('./src/utils/casinoStore').flushCasino(); await require('./src/utils/rachaStore').flushRacha(); await oD.flushObjetivoDia(); await st.flushState(); };
+const arranca = async () => { await st.initState(); await PA.cuadrarPausa(); };
+const pasos = {
+  // Una partida a medias: de todo un poco, con cada reloj en un punto distinto.
+  async siembra() {
+    await arranca(); const r = {};
+    await st.toggleAura(APAGADO, false);
+    for (const [p, n] of [[ANA, 5000], [BEA, 3000], [CARLOS, 900], [DANI, 2000], [EVA, 60000]]) await A.addAura(G, p, n);
+    extra = -6 * D; await RB.anotarGolpe(G, CARLOS, 700, 350, BEA);       // le queda un dia en la ventana
+    extra = -1 * D; await RB.anotarGolpe(G, DANI, 400, 200, BEA);
+    extra = -1 * H; await RB.anotarAtraco(G);
+    extra = -10 * H; await RB.anotarVentaja(G, ANA);
+    extra = 0;
+    await A.meterEnCaja(G, ANA, 1000); await RB.aportarAlBote(G, 777); await RB.aportarACaja(G, 555);
+    await RB.darObjeto(G, ANA, 'escudo', Date.now() + 5 * H); await RB.darObjeto(G, ANA, 'ganzua', 2);
+    await RB.darObjeto(G, BEA, 'cebo', Date.now() + 3 * H); await RB.darObjeto(G, BEA, 'amuleto', 3); await RB.darObjeto(G, BEA, 'seguro', 1);
+    await RB.darObjeto(G, CARLOS, 'socio', Date.now() + 20 * H); await RB.darObjeto(G, CARLOS, 'pase', Date.now() + 12 * H); await RB.darObjeto(G, CARLOS, 'indulto', Date.now() + 200 * H);
+    await RB.vetarDeTienda(G, DANI, Date.now() + 2 * H);
+    // Dos rachas de seis dias: la de FITO llega a siete en la pausa, y la de GINA el dia que se quita.
+    const RA = require('./src/utils/rachaStore');
+    for (const [quien, primero] of [[FITO, -4], [GINA, 2]]) for (let d = primero; d < primero + 6; d++) for (let i = 0; i < E.RACHA.minMensajes; i++) await RA.anotarMensaje(G, quien, Date.now() + d * D);
+    await vuelca(); r.antes = await foto(); return r;
+  },
+  // El dueño la pone, en el grupo; y se prueba todo con la pausa puesta.
+  async pausa() {
+    await arranca(); const r = {}; const S = async () => { const s = {}; for (const [n, p] of Object.entries({ ANA, BEA, CARLOS, DANI, EVA })) s[n] = await A.getAura(G, p); return s; };
+    // Lo primero que se escribe saca el cartel del dia: con el juego en marcha, sale.
+    r.cartel = (await di(DANI, 'buenas')).map((y) => y.texto).join('|');
+    r.ajeno = await di(ANA, '!pausaaura on'); r.ajenoPausa = st.pausaDeAura();
+    r.orden = await di(DUENO, '!pausaaura on'); r.pausa = st.pausaDeAura();
+    r.estado = { G: st.isAuraEnabled(G), NUEVO: st.isAuraEnabled(NUEVO), propioG: st.auraEncendidaAqui(G), propioApagado: st.auraEncendidaAqui(APAGADO) };
+    r.foto = await foto();
+    // Nada de lo que juega mueve un aura.
+    const s0 = await S(); r.juego = {};
+    for (const [t, m] of [['!aura'], ['!apostar 100'], ['!robo 100', BEA], ['!duel 100', BEA], ['!dar 100', BEA], ['!asalto'], ['!atraco'], ['!lock 100'], ['!unlock 100'], ['!robarbanco', BEA]]) {
+      const x = await di(EVA, t, { mencion: m }); r.juego[t] = x.map((y) => y.texto).join(' | ').slice(0, 90);
+    }
+    r.trasJuego = await S(); r.s0 = s0;
+    // La tienda.
+    r.tienda = {}; let antes = await A.getAura(G, EVA);
+    for (const o of ['escudo', 'cebo', 'ganzua', 'amuleto', 'seguro', 'socio', 'pase', 'indulto']) {
+      const x = await di(EVA, '!comprar ' + o); const ahora = await A.getAura(G, EVA);
+      r.tienda[o] = { cobra: antes - ahora, dice: x.map((y) => y.texto).join(' | ').slice(0, 110) }; antes = ahora;
+    }
+    r.catalogo = (await di(EVA, '!tienda')).map((y) => y.texto).join('\n');
+    return r;
+  },
+};
 
+// Diez mensajes son un dia de racha; el septimo se canta en el grupo.
+const racha = async (quien) => {
+  const a = await A.getAura(G, quien); const dicho = [];
+  for (let i = 0; i < E.RACHA.minMensajes; i++) dicho.push(...await di(quien, 'otro dia por aqui ' + i, { ms: 30 }));
+  await new Promise((q) => setTimeout(q, 300));
+  return { gana: (await A.getAura(G, quien)) - a, dicho: [...dicho, ...enviados.map((e) => ({ texto: e.c.text }))].map((y) => y.texto).filter(Boolean) };
+};
+// Escribir en la pausa: paga y no avisa. Y los comandos no cuestan.
+pasos.enPausa = async () => {
+  await arranca(); const r = { pausa: st.pausaDeAura() };
+  let a = await A.getAura(G, DANI); let dicho = [];
+  for (let i = 0; i < 60; i++) { const x = await di(DANI, 'hola que tal ' + i, { ms: 0 }); dicho.push(...x); }
+  await new Promise((q) => setTimeout(q, 500)); dicho.push(...enviados.map((e) => ({ texto: e.c.text })));
+  r.escribir = { gana: (await A.getAura(G, DANI)) - a, dicho: dicho.map((y) => y.texto).filter(Boolean), racha: await require('./src/utils/rachaStore').verRacha(G, DANI) };
+  r.racha = await racha(FITO); r.gratis = {};
+  for (const [quien, donde] of [[BEA, G], [BEA, APAGADO]]) {
+    a = await A.getAura(donde, quien); const x = await di(quien, '!gay', { en: donde, ms: 300 });
+    r.gratis[donde === G ? 'G' : 'APAGADO'] = { cobra: a - await A.getAura(donde, quien), dice: x.map((y) => y.texto).join(' | ').slice(0, 80) };
+  }
+  // El cartel: ni sale ni gasta su franja.
+  const antes = JSON.stringify([...oD._decidido.entries()]); r.cartel = [];
+  for (let h = 0; h < 24; h += 6) { extra = h * H; r.cartel.push(await oD.cartelDelDia(G, meta)); }
+  extra = 0; r.franjaIgual = antes === JSON.stringify([...oD._decidido.entries()]);
+  // No se resetea ni se toca el on/off de un grupo.
+  r.reset = (await di(DUENO, '!resetaura')).map((y) => y.texto).join('|');
+  r.on = (await di(DUENO, '!aura on', { en: APAGADO })).map((y) => y.texto).join('|'); r.off = (await di(DUENO, '!aura off')).map((y) => y.texto).join('|');
+  r.propio = { G: st.auraEncendidaAqui(G), APAGADO: st.auraEncendidaAqui(APAGADO) };
+  r.foto = await foto(); return r;
+};
+pasos.vuelve = async () => {
+  await arranca(); const r = { pausa: st.pausaDeAura(), congelada: await foto() };
+  r.ya = (await di(DUENO, '!pausaaura', { en: DUENO })).map((y) => y.texto).join('|');
+  r.orden = await di(DUENO, '!pausaaura off'); r.despues = st.pausaDeAura();
+  r.estado = { G: st.isAuraEnabled(G), NUEVO: st.isAuraEnabled(NUEVO), APAGADO: st.isAuraEnabled(APAGADO) };
+  r.foto = await foto(); r.marcas = await RB.marcasDePausa();
+  r.cartel = Boolean(await oD.cartelDelDia(G, meta)); r.racha = await racha(GINA);
+  const a = await A.getAura(G, BEA); await di(BEA, '!gay', { ms: 300 }); r.cobraYa = a - await A.getAura(G, BEA);
+  // Y en un grupo con SU *!aura off*, que cobra igual que antes de todo esto.
+  const b = await A.getAura(G, EVA); await di(EVA, '!gay', { en: APAGADO, ms: 300 }); r.cobraApagado = b - await A.getAura(G, EVA);
+  return r;
+};
+pasos.corteAlVolver = async () => { await arranca(); await RB.descongelar(Date.now()); return { marcas: await RB.marcasDePausa(), estado: st.pausaDeAura() }; };
+pasos.corteAlPausar = async () => { await arranca(); await RB.congelar(Date.now()); return { marcas: await RB.marcasDePausa(), estado: st.pausaDeAura() }; };
+// Un duelo pendiente y una apuesta ya cobrada, con la pausa cayendo en medio.
+pasos.aMedias = async () => {
+  await arranca(); const r = {}; const dos = async () => [await A.getAura(G, EVA), await A.getAura(G, BEA)];
+  const [e0, b0] = await dos();
+  r.reto = (await di(EVA, '!duel 100', { mencion: BEA })).map((y) => y.texto).join('|').slice(0, 90);
+  // La pausa cae entre el cobro de la apuesta y su pago.
+  const azar = Math.random, gasta = RB.gastarUso; let puesta = 0;
+  RB.gastarUso = async (...a) => { if (!puesta++) await PA.pausarAura(); return gasta(...a); };
+  Math.random = () => 0;
+  r.apuesta = (await di(EVA, '!apostar 100', { ms: 400 })).map((y) => y.texto).join('|').slice(0, 90);
+  Math.random = azar; RB.gastarUso = gasta;
+  const [e1, b1] = await dos();
+  r.pausa = Boolean(st.pausaDeAura()); r.puesta = puesta; r.gana = e1 - e0; r.beaIgual = b1 === b0;
+  r.acepta = (await di(BEA, '!duel aceptar', { mencion: null })).map((y) => y.texto).join('|').slice(0, 90);
+  const [e2, b2] = await dos(); r.dueloParado = e2 === e1 && b2 === b1;
+  await di(DUENO, '!pausaaura off');
+  r.aceptaLuego = (await di(BEA, '!duel aceptar')).map((y) => y.texto).join('|').slice(0, 90);
+  const [e3, b3] = await dos(); r.suma = e3 + b3 - e1 - b1; r.resuelto = Math.abs(e3 - e1);
+  return r;
+};
+pasos.mira = async () => { await arranca(); return { pausa: st.pausaDeAura(), marcas: await RB.marcasDePausa(), foto: await foto() }; };
+// Paso 3 y la medida: lo que el bot mira solo tiene su tope, sobrevive a una
+// reconexion y a un reinicio, y lo que pide alguien no lo nota.
+const RT = require('./src/utils/ritmo'), C = require('./src/utils/consumo'), BC = require('./src/utils/businessCheck');
+const IX = require('./src/utils/pfpIndexer'), FK = require('./src/commands/fk');
+const ritmos = {}; for (const m of ['sendMessage', 'profilePictureUrl', 'getBusinessProfile']) ritmos[m] = { ...RT.RITMOS[m], hueco: 0, azar: 0 };
+const deBaileys = (rodaje = false) => { const s = { ...sock, marcas: 0, fotos: [], perfiles: [],
+    profilePictureUrl: async (j, t, ...m) => { s.fotos.push(j); s.marcas += m.length; return null; },
+    getBusinessProfile: async (j, ...m) => { s.perfiles.push(j); s.marcas += m.length; return null; } };
+  return RT.ponerRitmo(s, ritmos, { enRodaje: () => rodaje }); };
+const tel = (i) => '34600' + String(500000 + i) + '@s.whatsapp.net';
+const cuantas = async (n, f) => { let ok = 0; for (let i = 0; i < n; i++) { try { await f(i); ok++; } catch (e) { if (!/^TOPE_/.test(e.code || '')) throw e; } } return ok; };
+const foto1 = (s, i, o) => wa.fetchPfpUrl(s, tel(i), 'image', 0, o);
+const perfil1 = async (s, i, o) => { const e = await BC.businessEvidence(s, tel(i), o); if (e.tope) throw Object.assign(new Error('tope'), { code: 'TOPE_HORA' }); };
+const SOLO = { propia: true }, SOLO_FONDO = { propia: true, fondo: true };
+pasos.topes = async () => {
+  await arranca(); C.arrancar(); const r = {};
+  for (const [n, rodaje] of [['hecho', false], ['nuevo', true]]) {
+    RT._olvidarMedidas(); C._datos().dias = {}; let s = deBaileys(rodaje); const x = r[n] = {};
+    x.indice = await cuantas(20, (i) => foto1(s, i, SOLO_FONDO)); x.entrada = await cuantas(20, (i) => foto1(s, 100 + i, SOLO));
+    x.pide = await cuantas(20, (i) => foto1(s, 200 + i));
+    x.empresaFondo = await cuantas(20, (i) => perfil1(s, 300 + i, SOLO_FONDO)); x.empresaEscribe = await cuantas(20, (i) => perfil1(s, 400 + i, SOLO));
+    x.empresaPide = await cuantas(20, (i) => perfil1(s, 500 + i));
+    s = deBaileys(rodaje); x.reconecta = await cuantas(20, (i) => foto1(s, 600 + i, SOLO)); x.marcas = s.marcas;
+    // Un dia entero desde las doce de la noche, a hora por vuelta: diez de fondo
+    // y trece de lo que va delante.
+    for (const d0 = C.diaDe(); C.diaDe() === d0;) extra += H / 6;
+    RT._olvidarMedidas(); C._datos().dias = {}; s = deBaileys(rodaje); x.dia = { indice: 0, entrada: 0, empresaFondo: 0, empresaEscribe: 0 }; const d1 = C.diaDe();
+    for (let h = 0; h < 23; h++) {
+      const [k, q, o] = h < 10 ? ['indice', 'empresaFondo', SOLO_FONDO] : ['entrada', 'empresaEscribe', SOLO];
+      x.dia[k] += await cuantas(9, (i) => foto1(s, i, o)); x.dia[q] += await cuantas(9, (i) => perfil1(s, i, o)); extra += H;
+    }
+    x.mismoDia = d1 === C.diaDe();
+    // Y un reinicio el mismo dia: los contadores salen de la medida en disco.
+    RT._olvidarMedidas(); s = deBaileys(rodaje); x.reinicia = await cuantas(9, (i) => foto1(s, i, SOLO)); extra += D;
+  }
+  // Lo propio pregunta una vez y por una sola forma, aunque la foto sea privada.
+  RT._olvidarMedidas(); C._datos().dias = {}; let s = deBaileys(); s.fotos = [];
+  const privado = { ...sock, fotos: [], profilePictureUrl: async (j) => { privado.fotos.push(j); throw Object.assign(new Error('not-authorized'), { data: 401, output: { statusCode: 401 } }); } };
+  RT.ponerRitmo(privado, ritmos, { enRodaje: () => false });
+  await foto1(privado, 700, SOLO).catch(() => {}); r.privadaSola = privado.fotos.length;
+  await foto1(privado, 701).catch(() => {}); r.privadaPedida = privado.fotos.length - r.privadaSola;
+  // El anti-fake al entrar mira la foto y el indice no la vuelve a pedir.
+  RT._olvidarMedidas(); s = deBaileys(); await st.toggleAntiFake(G, true);
+  await FK.guardOnJoin(s, G, [{ id: tel(800) }], meta); await new Promise((q) => setTimeout(q, 300));
+  const alEntrar = s.fotos.length; IX.maybeIndex(s, tel(800), G); await new Promise((q) => setTimeout(q, 200));
+  r.entra = { alEntrar, luego: s.fotos.length - alEntrar };
+  await st.toggleAntiFake(G, false);
+  // El indice, con el cupo gastado, suelta la cola y no insiste en diez minutos;
+  // y a quien no pudo mirar no lo da por mirado.
+  RT._olvidarMedidas(); C._datos().dias = {}; s = deBaileys(); const vueltas = async (n) => { for (let i = 0; i < n; i++) { extra += 2100; await new Promise((q) => setTimeout(q, 40)); } };
+  for (let i = 0; i < 12; i++) IX.maybeIndex(s, tel(900 + i), G);
+  const st0 = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => st0(f, Math.min(ms, 25), ...a);
+  IX.maybeIndex(s, tel(912), G); await vueltas(12);
+  const topes0 = RT.topesDelDia()['profilePictureUrl·propia'] || 0; r.indiceHora = s.fotos.length;
+  for (let i = 0; i < 12; i++) IX.maybeIndex(s, tel(900 + i), G); await vueltas(4);
+  r.insiste = (RT.topesDelDia()['profilePictureUrl·propia'] || 0) - topes0; r.topes = topes0;
+  extra += 2 * H; const ya = new Set(s.fotos); for (let i = 0; i < 12; i++) IX.maybeIndex(s, tel(900 + i), G); await vueltas(6);
+  // El cuarto fue el que se encontro el tope: tiene que ser el primero de ahora.
+  r.despues = s.fotos.filter((j) => !ya.has(j)); r.eraSuTurno = r.despues[0] === tel(903); r.repetidas = s.fotos.length - new Set(s.fotos).size;
+  globalThis.setTimeout = st0;
+  return r;
+};
+// La medida: lo que sale y lo que se pide, contado y sin un solo nombre.
+pasos.mide = async () => {
+  fs.writeFileSync('./data/colaSalida.json', JSON.stringify({ ts: Date.now() - H, desde: Date.now() - 30 * H, n: 142, topes: { getBusinessProfile: 633 } }));
+  await arranca(); const r = {};
+  await foto1(deBaileys(), 1); await require('./src/utils/consumo').flush(); r.sinArrancar = fs.existsSync('./data/consumo.json');
+  C.arrancar(); C._datos().dias = {}; RT._olvidarMedidas();
+  const s = deBaileys(); s.sendMessage = RT.ponerRitmo({ sendMessage: async (j, c, o) => { enviados.push({ j, c, o }); return { key: { id: 'x' } }; } }, ritmos, {}).sendMessage;
+  const habla = async (quien, texto, mencion) => { const message = mencion ? { extendedTextMessage: { text: texto, contextInfo: { mentionedJid: [mencion] } } } : { conversation: texto };
+    await handleMessage(s, { key: { remoteJid: G, participant: quien, fromMe: false, id: 'N' + Math.random() }, message, pushName: 'Nombre Privado', messageTimestamp: Math.floor(Date.now() / 1000) }); await new Promise((q) => setTimeout(q, 150)); };
+  enviados = [];
+  for (const [q, t, m] of [[EVA, '!aura'], [EVA, '!apostar 100'], [EVA, '!aura', BEA], [EVA, '!saldo'], [EVA, '!tienda'], [EVA, '!banco meter 10'], [EVA, '!gay'], [EVA, 'hola'], [DUENO, '!aura'], [DUENO, '!gay']]) await habla(q, t, m);
+  await s.sendMessage(G, { delete: { id: 'z' } });
+  await foto1(s, 1, SOLO); await foto1(s, 2); await perfil1(s, 3, SOLO); await perfil1(s, 4); C.latido();
+  r.salen = enviados.length; await C.flush(); r.fichero = fs.readFileSync('./data/consumo.json', 'utf8');
+  // Con la pausa puesta a media tarde, ese dia no vale para el antes ni para el durante.
+  const hoy = C._datos().dias[C.diaDe()]; r.dia = [hoy.pausa]; await PA.pausarAura(); C.latido(); r.dia.push(hoy.pausa); hoy.n.latidos = 1;
+  await C.flush();
+  return r;
+};
+pasos.mideLuego = async () => { await arranca(); C.arrancar(); return { hoy: C.hoy('fotosPropias'), lineas: C.lineasEstado(C._datos(), Date.now()) }; };
+(async () => { const r = await pasos[process.env.PASO](); if (!/^corte/.test(process.env.PASO)) await vuelca(); console.log('R192' + JSON.stringify(r)); process.exit(0); })()
+  .catch((e) => { console.log('R192' + JSON.stringify({ error: String(e && e.stack || e) })); process.exit(0); });
+`;
+    const caja = fs.mkdtempSync(path.join(os.tmpdir(), 'pausa192-'));
+    try {
+      const datos = path.join(caja, 'data');
+      fs.cpSync(path.join(R, 'src'), path.join(caja, 'src'), { recursive: true });
+      for (const d of ['data', 'temp', 'scripts']) fs.mkdirSync(path.join(caja, d));
+      fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
+      fs.copyFileSync(path.join(R, 'package.json'), path.join(caja, 'package.json'));
+      fs.copyFileSync(path.join(R, 'scripts/estado.js'), path.join(caja, 'scripts/estado.js'));
+      fs.writeFileSync(path.join(caja, 'guion.js'), GUION_192);
+      const DIA = 86400000, MIN = 60000, T = Date.parse('2026-12-22T18:00:00Z');
+      const entorno = { ...process.env, OWNER_NUMBER: '33600000192', CO_OWNERS: '', LOG_LEVEL: 'error' };
+      const paso = (nombre, reloj) => {
+        const out = spawnSync('node', ['guion.js'], { cwd: caja, encoding: 'utf8', timeout: 90000, env: { ...entorno, PASO: nombre, RELOJ: String(reloj) } });
+        const l = (out.stdout || '').split('\n').find((x) => x.startsWith('R192'));
+        const r = l ? JSON.parse(l.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
+        if (r.error) throw new Error(`${nombre}: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
+        return r;
+      };
+      const guarda = (n) => { fs.cpSync(datos, path.join(caja, n), { recursive: true }); };
+      const pon = (n) => { fs.rmSync(datos, { recursive: true, force: true }); fs.cpSync(path.join(caja, n), datos, { recursive: true }); };
+      const lee = (n, f) => JSON.parse(fs.readFileSync(path.join(caja, n, f), 'utf8'));
+      // En qué se distinguen dos fotos. Los tiempos van en minutos que quedan:
+      // hasta dos de diferencia son los del propio paso.
+      const dif = (a, b, camino = '') => {
+        const out = [];
+        for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
+          const x = a?.[k], y = b?.[k];
+          if (x && y && typeof x === 'object') out.push(...dif(x, y, `${camino}${k}.`));
+          else if (camino.startsWith('objetos.') && Math.abs(x - y) <= 2) continue;
+          else if (j(x) !== j(y)) out.push(`${camino}${k}: ${j(x)} → ${j(y)}`);
+        }
+        return out;
+      };
+      // Lo que sigue corriendo porque en la pausa sirve: pase, indulto y el veto.
+      const CORRE = /^objetos\.(CARLOS\.(pase|indulto)|DANI\.vetoTienda)/;
 
+      paso('siembra', T); guarda('sembrado');
 
+      // Ponerla.
+      const p = paso('pausa', T + MIN);
+      exige(!p.ajenoPausa && !p.ajeno.length, `alguien que no es el dueño pone la pausa, o le contesta: ${j(p.ajeno)}`);
+      exige(p.pausa && p.orden.some((x) => x.borra) && !p.orden.some((x) => x.texto && x.j.endsWith('@g.us')) && p.orden.some((x) => /EN PAUSA/.test(x.texto)),
+        `*!pausaaura on* no pausa, o deja algo en el grupo («no anuncies la pausa en masa»): ${j(p.orden)}`);
+      exige(!p.estado.G && !p.estado.NUEVO && p.estado.propioG && !p.estado.propioApagado,
+        `la pausa no llega a todos los grupos, o pisa el on/off de cada uno: ${j(p.estado)}`);
+      exige(p.cartel.length > 0, 'sin pausa no sale el cartel del día: lo de abajo no probaría nada');
+      // Escribir un comando también es escribir, y eso paga: nada más.
+      const jugado = dif(p.s0, p.trasJuego).filter((d) => !/^EVA/.test(d)), deJugar = p.trasJuego.EVA - p.s0.EVA;
+      exige(!jugado.length && deJugar >= 0 && deJugar <= 50, `con la pausa puesta algo del juego mueve aura: ${dif(p.s0, p.trasJuego).join(' · ')}`);
+      for (const o of ['escudo', 'cebo', 'ganzua', 'amuleto', 'seguro', 'socio']) {
+        exige(p.tienda[o].cobra === 0, `la tienda vende ${o} en la pausa y cobra ${p.tienda[o].cobra}: no sirve hasta que vuelva`);
+      }
+      const compras = p.tienda.pase.cobra + p.tienda.indulto.cobra;
+      exige(p.tienda.pase.cobra > 0 && p.tienda.indulto.cobra > 0, `el pase y el indulto se siguen usando y ya no se venden: ${j(p.tienda)}`);
+
+      exige(p.foto.banco.ANA > 0 && p.foto.bote > 0 && p.foto.caja > 0 && p.foto.recompensas.CARLOS > 0, `la partida de prueba no tiene de todo, y comparar cero con cero no prueba nada: ${j(p.foto)}`);
+
+      // Dos días después.
+      const e = paso('enPausa', T + 2 * DIA); guarda('pausado');
+      const v7 = require(path.join(R, 'src/utils/economia')).RACHA.premioHito[7];
+      exige(e.escribir.gana > 0 && !e.escribir.dicho.length, `escribir en la pausa no paga, o el bot lo anuncia: ${j(e.escribir)}`);
+      exige(e.racha.gana > v7 && !e.racha.dicho.length, `en la pausa una racha de siete días no se paga, o se canta en el grupo: ${j(e.racha)}`);
+      exige(e.gratis.G.cobra === 0 && e.gratis.APAGADO.cobra === 0, `un comando con precio cobra en la pausa (dueño: «mientras esté la pausa los comandos no tienen precio»): ${j(e.gratis)}`);
+      exige(e.cartel.every((c) => !c) && e.franjaIgual, `el cartel del día sale con el aura en pausa, o gasta su franja: ${j(e.cartel)}`);
+      exige(/pausa/i.test(e.reset) && !dif(p.foto.saldos, e.foto.saldos).some((d) => !/^(DANI|EVA)/.test(d)), `*!resetaura* borra en plena pausa: ${j(e.reset)}`);
+      exige(e.propio.G === true && e.propio.APAGADO === false, `*!aura on/off* cambia el de un grupo en la pausa: ${j(e.propio)}`);
+
+      // Ocho días después, otro proceso, y se quita.
+      const v = paso('vuelve', T + 8 * DIA + MIN);
+      exige(Boolean(v.pausa) && /ha pasado la semana/i.test(v.ya), `a los ocho días y con un reinicio la pausa ya no está, o no se avisa al dueño: ${j(v.ya)}`);
+      exige(!v.despues && v.estado.G && v.estado.NUEVO && !v.estado.APAGADO, `al quitarla no vuelve cada grupo a como estaba: ${j(v.estado)}`);
+      const sobran = dif(p.foto, v.foto).filter((d) => !CORRE.test(d) && !/^(saldos\.(DANI|EVA)|objetos\.EVA|caja)/.test(d));
+      exige(!sobran.length, `ocho días de pausa han cambiado algo que no debía: ${sobran.join(' · ')}`);
+      exige(v.foto.saldos.DANI === p.foto.saldos.DANI + e.escribir.gana, `a quien escribe no le queda lo ganado: ${p.foto.saldos.DANI} → ${v.foto.saldos.DANI}, y ganó ${e.escribir.gana}`);
+      const deEva = v.foto.saldos.EVA - (p.foto.saldos.EVA - compras);
+      exige(deEva >= 0 && deEva <= 50, `a quien compró en la pausa le falta aura: ${p.foto.saldos.EVA} − ${compras} → ${v.foto.saldos.EVA}`);
+      exige(p.foto.objetos.ANA.escudo > 200 && Math.abs(v.foto.objetos.ANA.escudo - p.foto.objetos.ANA.escudo) <= 2 && v.foto.golpes === p.foto.golpes && p.foto.golpes > 0,
+        `el escudo o los golpes de la semana no conservan su tiempo: ${j(p.foto.objetos.ANA)} → ${j(v.foto.objetos.ANA)}, golpes ${p.foto.golpes} → ${v.foto.golpes}`);
+      exige(!dif(v.congelada, v.foto).length, `quitarla mueve algo por el camino: ${dif(v.congelada, v.foto).join(' · ')}`);
+      exige(v.racha.dicho.some((t) => /RACHA DE 7 D/.test(t)), `sin pausa no se canta una racha de siete días: lo de arriba no probaría nada (${j(v.racha)})`);
+      exige(v.cartel && v.cobraYa > 0 && v.cobraApagado > 0, `al volver no sale el cartel o los comandos siguen gratis (cartel ${v.cartel}, ${v.cobraYa} y ${v.cobraApagado})`);
+
+      // Un corte en cada mitad: ni se suma dos veces ni se queda a medias.
+      pon('pausado'); paso('corteAlVolver', T + 8 * DIA + MIN);
+      const cv = paso('mira', T + 8 * DIA + 2 * MIN);
+      exige(!cv.pausa && !dif(v.foto, cv.foto).length, `con un corte al quitarla, el tiempo se suma dos veces o se queda a medias: ${dif(v.foto, cv.foto).join(' · ')}`);
+      pon('sembrado'); paso('corteAlPausar', T + MIN);
+      const cp = paso('mira', T + DIA);
+      exige(cp.pausa && !dif(p.foto, cp.foto).filter((d) => !CORRE.test(d)).length, `con un corte al ponerla se pierde algo o se queda sin poner: ${dif(p.foto, cp.foto).join(' · ')}`);
+      pon('pausado'); fs.rmSync(path.join(datos, 'state.json'));
+      exige(paso('mira', T + 9 * DIA).pausa, 'sin state.json la pausa se pierde: los golpes se podarían en la siguiente lectura');
+      pon('pausado');
+      { const x = lee('pausado', 'robo.json'); delete x.__pausa; fs.writeFileSync(path.join(datos, 'robo.json'), j(x)); }
+      const sr = paso('mira', T + 9 * DIA);
+      exige(sr.pausa && !dif(e.foto, sr.foto).filter((d) => !CORRE.test(d) && !/^objetos\.EVA\.(pase|indulto)/.test(d)).length,
+        `con un robo.json sin su marca se pierde lo congelado: ${dif(e.foto, sr.foto).join(' · ')}`);
+
+      // Un duelo sin contestar y una apuesta cobrada, con la pausa en medio.
+      pon('sembrado'); const m = paso('aMedias', T + MIN);
+      exige(m.puesta > 0 && m.pausa && m.gana > 0, `la pausa cae entre el cobro de una apuesta y su pago y se pierde lo apostado: ${j(m)}`);
+      exige(m.beaIgual && m.dueloParado && m.suma === 0 && m.resuelto === 100, `un duelo pendiente pierde aura con la pausa, o no se puede contestar al volver: ${j(m)}`);
+
+      // Lo que dice npm run estado, con el fichero de verdad.
+      const PA = require(path.join(R, 'src/utils/pausaAura')), C = require(path.join(R, 'src/utils/consumo'));
+      const est = lee('pausado', 'state.json'), rob = lee('pausado', 'robo.json');
+      const [l2, l8, medio, nada] = [PA.lineaEstado(est, rob, T + 2 * DIA + 2 * MIN), PA.lineaEstado(est, rob, T + 8 * DIA), PA.lineaEstado(est, {}, T), PA.lineaEstado({}, {}, T)];
+      exige(l2?.tipo === 'bien' && /día 3 de 7/.test(l2.texto) && /2 golpes de la semana \(2 con recompensa\), 1 escudos/.test(l2.texto), `npm run estado no dice cómo va la pausa: ${j(l2)}`);
+      exige(l8?.tipo === 'aviso' && /decides tú/.test(l8.arreglo) && medio?.tipo === 'aviso' && nada === null, `npm run estado no avisa pasada la semana o con la pausa a medias: ${j([l8, medio, nada])}`);
+
+      // PASO 3. Los topes de lo que el bot mira solo.
+      const RT = require(path.join(R, 'src/utils/ritmo')).RITMOS;
+      const F = RT.profilePictureUrl, E = RT.getBusinessProfile;
+      for (const [n, c, [h, d, rh, rd]] of [['las fotos', F.propia, [6, 40, 4, 20]], ['los perfiles de empresa', E.propia, [5, 30, 3, 15]]]) {
+        exige(c && c.porHora <= h && c.porDia <= d && c.rodaje.porHora <= rh && c.rodaje.porDia <= rd, `el bot vuelve a mirar por su cuenta más de la cuenta en ${n}: ${j(c)} (se sube solo con el dueño)`);
+      }
+      const EL = require(path.join(R, 'src/utils/empresaLote')).TOPES;
+      exige(EL.porHora <= 8 && EL.porDia <= 40 && EL.rodaje.porHora <= 4 && EL.rodaje.porDia <= 20 && require(path.join(R, 'src/utils/precisionEmpresa')).MUESTRA <= 5,
+        `la consulta en lote al entrar o la muestra de la precisión han vuelto a subir (22 dic): ${j(EL)}`);
+      pon('sembrado'); const t = paso('topes', T);
+      for (const [k, sub] of [['hecho', (c) => c], ['nuevo', (c) => c.rodaje]]) {
+        const x = t[k], f = sub(F.propia), g = sub(E.propia);
+        exige(x.indice === Math.floor(f.porHora / 2) && x.indice + x.entrada === f.porHora && x.empresaFondo + x.empresaEscribe === g.porHora,
+          `en una hora el bot mira por su cuenta ${x.indice}+${x.entrada} fotos y ${x.empresaFondo}+${x.empresaEscribe} perfiles; su tope es ${f.porHora} y ${g.porHora} (número ${k})`);
+        exige(x.pide === sub(F).porHora - f.porHora && x.empresaPide === sub(E).porHora - g.porHora, `a quien pide *!pfp* o *!fk* no le queda todo lo que no puede gastar el bot: ${x.pide} fotos y ${x.empresaPide} perfiles (número ${k})`);
+        exige(x.dia.indice + x.dia.entrada === f.porDia && x.dia.empresaFondo + x.dia.empresaEscribe === g.porDia && x.mismoDia, `en un día el bot se pasa de su tope: ${j(x.dia)} (número ${k})`);
+        exige(x.reconecta === 0 && x.reinicia === 0, `una reconexión o un reinicio ponen a cero lo que el bot lleva mirado: ${x.reconecta} y ${x.reinicia} (número ${k})`);
+        exige(x.marcas === 0, 'la marca de lo propio le llega a Baileys');
+      }
+      exige(t.privadaSola === 1 && t.privadaPedida > 1, `una foto privada le cuesta al bot ${t.privadaSola} consultas por su cuenta (una basta), y a quien la pide, ${t.privadaPedida} (lo de siempre)`);
+      exige(t.entra.alEntrar === 1 && t.entra.luego === 0, `con el anti-fake encendido, la foto de quien entra se pide dos veces: ${j(t.entra)}`);
+      exige(t.indiceHora === Math.floor(F.propia.porHora / 2) && t.topes === 1 && t.insiste === 0, `con el cupo gastado el índice sigue insistiendo: ${j([t.indiceHora, t.topes, t.insiste])}`);
+      exige(t.eraSuTurno && t.repetidas === 0, `a quien no se pudo mirar por el tope se le da por mirado, o se repite: ${j([t.despues, t.repetidas])}`);
+      // Y que ninguna consulta se cuele sin clasificar: fuera de commands/ nadie
+      // ha pedido nada, así que va con `propia`; dentro, solo la llevan las dos
+      // de *fk.js* que saltan al entrar alguien.
+      const js = (d) => fs.readdirSync(path.join(R, d), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? js(`${d}/${f.name}`) : f.name.endsWith('.js') ? [`${d}/${f.name}`] : []));
+      let propiasEnComandos = 0;
+      for (const f of js('src').filter((x) => !/utils\/(wa|businessCheck|ritmo)\.js$/.test(x))) {
+        for (const [llamada] of soloCodigo(f).matchAll(/(?<!function )\b(?:businessEvidence|fetchPfpUrl|fetchPfp|isBusiness|profilePictureUrl|getBusinessProfile)\((?:[^()]|\([^()]*\))*\)/g)) {
+          const propia = /propia: true/.test(llamada);
+          if (!f.startsWith('src/commands/')) exige(propia, `${f} mira una foto o un perfil sin decir que es cosa del bot, y gasta el cupo de quien pide: ${llamada}`);
+          else if (propia) { propiasEnComandos++; exige(f.endsWith('/fk.js'), `${f}: lo ha pedido alguien con un comando y va con el tope del bot: ${llamada}`); }
+        }
+      }
+      exige(propiasEnComandos === 2, `en fk.js tienen que ir con el tope del bot el veto y la foto de quien entra, y son ${propiasEnComandos}`);
+
+      // LA MEDIDA. Recuentos, y nada que diga quién ni dónde.
+      pon('sembrado'); const d = paso('mide', T);
+      const dia = Object.values(JSON.parse(d.fichero).dias), n = dia[0]?.n || {};
+      exige(j(d.dia) === '[false,"parte"]', `el día en que se pone la pausa cuenta como un día normal: ${j(d.dia)}`);
+      exige(!d.sinArrancar, 'la puerta o npm run estado escriben en la medida del bot: solo la guarda el bot en marcha');
+      exige(dia.length === 1 && n.auraJuego === 3 && n.auraConsulta === 3 && n.dePago === 1 && n.mensajes === d.salen - 1 && n.borrados === 1,
+        `la medida no cuenta bien los envíos o los comandos de aura (y el dueño no cuenta): ${j(n)}, salieron ${d.salen}`);
+      exige(n.fotosPropias >= 1 && n.fotosPedidas === 1 && n.perfilesPropias === 1 && n.perfilesPedidas === 1 && n.latidos === 1, `la medida mezcla lo que mira el bot con lo que pide alguien: ${j(n)}`);
+      // Y que cuente todos los comandos de aura, también el que se añada mañana:
+      // los tres que faltan son solo del dueño, que no cuenta.
+      const { FAMILIAS, construirListas } = require(path.join(R, 'src/handlers/comandos'));
+      const { DE_AURA } = construirListas({ ALIAS_ACCION: require(path.join(R, 'src/commands/acciones')).ALIAS_ACTIVOS });
+      const delAura = FAMILIAS.filter((f) => f.nombres && /de\('(?:aura|robo|vault|duel|dar)'\)|\b(?:aura|robo|vault)\('|cmdCasino/.test(String(f.hace))).flatMap((f) => f.nombres);
+      const sinContar = delAura.filter((c) => !DE_AURA.has(c) && !['resetaura', 'premiaryo', 'despremiar'].includes(c));
+      exige(delAura.length > 40 && !sinContar.length, `la medida no cuenta estos comandos de aura (ponles deAura en comandos.js): ${sinContar.join(', ') || delAura.length}`);
+      const CLAVES = new Set(['mensajes', 'borrados', 'ediciones', 'reacciones', 'fotosPropias', 'fotosPedidas', 'perfilesPropias', 'perfilesPedidas', 'infoPropias', 'infoPedidas', 'numerosPropias', 'numerosPedidas', 'lotes', 'auraJuego', 'auraConsulta', 'dePago', 'latidos']);
+      exige(!/@|34600|120363|Privado/.test(d.fichero) && Object.entries(n).every(([k, x]) => CLAVES.has(k) && Number.isInteger(x)), `la medida guarda algo que no es un recuento («sin nombres ni números»): ${d.fichero}`);
+      const luego = paso('mideLuego', T + MIN);
+      exige(luego.hoy === n.fotosPropias && luego.lineas.some((l) => /142 envíos/.test(l.texto)), `tras un reinicio la medida empieza de cero, o no guarda lo que había de antes: ${j(luego)}`);
+      // Antes, durante y después: solo días enteros, y el día en que se pone o
+      // se quita no cuenta para ninguno.
+      const un = (pausa, mensajes, latidos = 144) => ({ pausa, n: { mensajes, latidos, auraJuego: 4 } });
+      const serie = { desde: T, dias: { '2026-12-22': un(false, 999), '2026-12-23': un(false, 100), '2026-12-24': un(false, 200), '2026-12-25': un('parte', 999), '2026-12-26': un(true, 50), '2026-12-27': un(true, 70), '2026-12-28': un(true, 999, 30), '2026-12-29': un('parte', 999), '2026-12-30': un(false, 300), '2026-12-31': un(false, 999) } };
+      const res = C.resumen(serie, Date.parse('2026-12-31T20:00:00Z'));
+      exige(res.antes?.dias === 2 && res.antes.n.mensajes === 150 && res.durante?.dias === 2 && res.durante.n.mensajes === 60 && res.despues?.dias === 1 && res.despues.n.mensajes === 300,
+        `las medias de antes, durante y después de la pausa no salen: ${j([res.antes, res.durante, res.despues])}`);
+      exige(C.lineasEstado(serie, Date.parse('2026-12-31T20:00:00Z')).filter((l) => l.clave).length === 4 && C.lineasEstado(null).length === 1, 'npm run estado no enseña la medida');
+      // Y el estado de verdad, con la pausa puesta hace dos días.
+      pon('pausado'); { const a = Date.now() - 2 * DIA; est.auraPausa.desde = a; fs.writeFileSync(path.join(datos, 'state.json'), j(est)); fs.writeFileSync(path.join(datos, 'robo.json'), j({ ...rob, __pausa: a })); fs.writeFileSync(path.join(datos, 'consumo.json'), d.fichero); }
+      const sale = spawnSync('node', ['scripts/estado.js'], { cwd: caja, encoding: 'utf8', timeout: 60000, env: entorno }).stdout || '';
+      exige(/Aura EN PAUSA en todos los grupos/.test(sale) && /Consumo /.test(sale), `npm run estado no enseña la pausa o la medida: ${sale.slice(0, 200)}`);
+      // Lo que lo une con el bot en marcha.
+      const bot192 = soloCodigo('src/bot.js');
+      exige(/\n\s*await initState\(\);\s*\n\s*await cuadrarPausa\(\)[^\n]*\n\s*consumo\.arrancar\(\);/.test(bot192), 'al arrancar ya no se cuadra la pausa ni se carga la medida justo después del estado');
+      exige(/isOpen !== false\) consumo\.latido\(\)/.test(bot192) && /consumo\.flush\(\)/.test(bot192), 'el bot ya no apunta que está en marcha, o pierde la medida al apagarse');
+    } catch (err) { exige(false, `no pude probarlo: ${String(err.stack || err).split('\n').slice(0, 3).join(' ')}`); } finally { fs.rmSync(caja, { recursive: true, force: true }); }
+    if (fallos === antes192) console.log(verde('   ✓ ocho días de pausa, un reinicio y cuatro cortes no pierden nada; lo que el bot mira solo tiene su tope y la medida solo lleva recuentos'));
+  }
 
   }
 

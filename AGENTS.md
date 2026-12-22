@@ -61,6 +61,44 @@ recompensas, tiradas del día, diana, esperas y duelos pendientes. La lista
 entera vive en `src/utils/reinicioEconomia.js`: un almacén o un reloj nuevo
 del aura se apunta ahí, o el reset lo deja vivo. La capa 12i lo comprueba.
 
+## La pausa del aura: una semana, y vuelve todo
+
+Lo pidió el dueño (22 dic), después de pensar en quitarla entera porque «hace
+que se vea exponencialmente la automatización»: «No borres nada del aura: es
+una pausa de una semana y tiene que poder deshacerse sin pérdidas».
+`!pausaaura on`, `!pausaaura off` y a secas (cómo va) son del dueño principal y
+de nadie más, ocultos como `!visto`: en un grupo la orden se borra y la
+respuesta le llega al privado, y al grupo no se le dice nada. **Quitarla o
+borrar el aura lo decide él**: a los siete días no pasa nada solo; `npm run
+estado` avisa y enseña los números.
+
+- **Un interruptor para todos los grupos**, también los nuevos (`auraPausa` en
+  `state.json`). El on/off de cada grupo no se toca, y mientras dura, `!aura
+  on/off` y `!resetaura` contestan que está en pausa y no hacen nada. No se
+  tira, apuesta, roba ni transfiere, y el banco solo se mira. Escribir paga
+  como siempre, sin avisos, y el cartel del día no sale ni gasta su franja.
+- **Los comandos no tienen precio** (dueño: «mientras esté la pausa los
+  comandos no tienen precio»), tampoco en un grupo con el aura apagada. Con
+  `!aura off` y sin la pausa se sigue cobrando como siempre.
+- **Se para el reloj de lo que no se puede usar**: golpes de la semana,
+  buscados y recompensas, escudo, cebo y socio (solo es un descuento en los
+  comandos, y ahora son gratis). Al volver, a cada uno le queda lo que le
+  quedaba. El pase, el indulto y el veto de la tienda siguen corriendo. En la
+  pausa solo se venden el pase y el indulto; lo demás contesta que no y no
+  cobra.
+- `roboStore.js` mira la hora con `ahoraJuego()`, no con `Date.now()`: una
+  caducidad nueva en `robo.json` se apunta en `ahoraDe` y en `moverFechas`, o
+  la pausa se la come. Son dos marcas en dos ficheros y **el orden de las
+  escrituras importa** (`src/utils/pausaAura.js`): un corte a medias se cuadra
+  al arrancar.
+
+**La medida** (`src/utils/consumo.js`, `data/consumo.json`): cada día, cuánto
+manda el bot, qué fotos y perfiles mira solo y cuáles porque alguien los pide,
+y cuántas veces se piden comandos de aura. Solo recuentos, sin nombres, números
+ni grupos, y el tier dueño no cuenta. `npm run estado` compara antes, durante y
+después; con `-- -v`, día a día. Solo la escribe el bot en marcha. Un comando de
+aura nuevo lleva `deAura` en su fila de `comandos.js`. Capa 192.
+
 ## El banco cobra al meter y al sacar
 
 Lo pidió el dueño (21 oct): «la peña sigue abusando». Guardar cuesta un 10 %,
@@ -621,7 +659,7 @@ interno (dueño, 22 oct). Capas 9 y 137. Ver `MOTOR.md`.
 
 **Nada pregunta a WhatsApp en masa** (30 oct): dos números del bot cayeron en
 revisión en pocos días, y el bot pedía cientos de perfiles nada más conectar.
-La precisión mira una muestra de 10 al día con pausas y espera a que el
+La precisión mira una muestra de 5 al día con pausas y espera a que el
 número lleve siete días; una cuenta normal comprobada no se vuelve a
 consultar en una semana. Ver `MOTOR.md` («Un número nuevo no pregunta en
 masa») y la capa 144. Debajo hay topes por hora y por día en el socket
@@ -644,14 +682,28 @@ perfil igual (15 nov): el índice de huellas, `!scan` y la limpieza van con
 `FONDO` y gastan la mitad como mucho; la otra mitad es para quien pide
 `!pfp` o `!fk`, que si llega al tope lo dice como tope. Capa 163.
 
+**Lo que el bot mira por su cuenta, con su propio tope** (dueño, 22 dic: «Baja
+solo las consultas que el bot hace por su cuenta. No toques las que pide una
+persona»). Una foto o un perfil que nadie ha pedido va con `{ propia: true }` y
+tiene un tope aparte, dentro del de siempre: fotos 6/h y 40/día (4 y 20 en
+rodaje), empresa 5/h y 30/día (3 y 15); lo de fondo gasta como mucho la mitad de
+las fotos y el 60 % de la empresa. Lo que pide alguien con un comando (`!pfp`,
+`!fk`, `!scan`) **no la lleva** y se queda con el resto. Se cuenta en disco: una reconexión o un reinicio ya no lo
+ponen a cero. Una foto se vuelve a mirar a los siete días, no a los tres, y
+nunca se insiste con las otras formas del número. La detección que sale del
+propio mensaje no consulta nada y no cambia. No van con la pausa del aura: al
+quitarla se quedan. **No se suben sin que lo pida el dueño**; la capa 192 busca
+las llamadas y falla si una sale sin clasificar.
+
 **Al entrar se mira en lote** (dueño, 9 nov: «no mola que ya no banee antes
 de que escriban»). `src/utils/empresaLote.js` pregunta con una consulta usync
 por el nombre de empresa verificado (solo lo tiene Business) de hasta veinte
-que acaban de entrar, con su propio tope (12/h y 80/día, la mitad en rodaje).
-Quien lo tiene se echa y va a la lista negra antes de escribir. **Las
-solicitudes de entrada no se filtran**: se llegó a rechazar a las cuentas
-Business que pedían entrar y el dueño lo quitó («mejor vetarlas de por vida
-que arriesgarse a no aceptar cuentas que también pueden parecer Business»).
+que acaban de entrar, con su propio tope (8/h y 40/día, la mitad en rodaje;
+eran 12 y 80 hasta el 22 dic). Quien lo tiene se echa y va a la lista negra
+antes de escribir. **Las solicitudes de entrada no se filtran**: se llegó a
+rechazar a las cuentas Business que pedían entrar y el dueño lo quitó («mejor
+vetarlas de por vida que arriesgarse a no aceptar cuentas que también pueden
+parecer Business»).
 No se vuelve a poner. Capa 152.
 
 **Fuera antes de que escriba** (dueño, 13 nov: «te dije que lo quiero fuera

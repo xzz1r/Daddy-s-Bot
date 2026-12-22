@@ -792,11 +792,18 @@ function variantesMx(jid) {
   return [m[1] ? `52${m[2]}@s.whatsapp.net` : `521${m[2]}@s.whatsapp.net`];
 }
 
-// `fondo`: lo que nadie ha pedido (índice de huellas, barridos). Va con la
-// marca FONDO del ritmo y solo puede gastar la mitad del cupo de fotos.
-async function fetchPfpUrl(sock, jid, tipo = 'image', intentos = 2, { fondo = false } = {}) {
-  const extra = fondo && sock?.__conRitmo ? [require('./ritmo').FONDO] : [];
+// `fondo`: va detrás y solo puede gastar la mitad del cupo de fotos (índice de
+// huellas, *!scan*, limpieza). `propia`: nadie la ha pedido con un comando, la
+// hace el bot por su cuenta, y lleva además su propio tope (utils/ritmo.js).
+//
+// LO PROPIO PREGUNTA UNA VEZ (22 dic). Los intentos de arriba son para quien
+// está esperando una foto. Al índice cada foto privada le costaba hasta cuatro
+// consultas (dos formas, y la miniatura de cada una) para acabar sin nada.
+async function fetchPfpUrl(sock, jid, tipo = 'image', intentos = 2, { fondo = false, propia = false } = {}) {
+  const marca = sock?.__conRitmo ? require('./ritmo').marcaDe({ fondo, propia }) : null;
+  const extra = marca ? [marca] : [];
   const canon = canonicalJid(jid);
+  if (propia) return intentarPfp(sock, canon || jid, tipo, 0, extra);
   const base = canon && canon !== bareJid(jid) ? [canon, jid] : [jid];
   const formas = [...base, ...base.flatMap(variantesMx).filter((f) => !base.includes(f))];
   let restringidaEnTodas = null;

@@ -10,6 +10,8 @@ const { streamToBuffer, MAX_MEDIA_BYTES } = require('../utils/helpers');
 const { resolveTarget, extractNumber } = require('./pfp');
 const { computeHash } = require('../utils/phash');
 const { recordAndMatch, matchOnly, markFake } = require('../utils/pfpStore');
+const pfpCache = require('../utils/pfpCache');
+const { yaMirada, esPasajero } = require('../utils/pfpIndexer');
 const { banAccount, unbanAccount, isBanned, vetoDe, banCount, listBanned } = require('../utils/banlist');
 const { pullaExpulsion, esperarAntesDeEchar, echarCallado } = require('../utils/pullaExpulsion');
 const { businessEvidence } = require('../utils/businessCheck');
@@ -51,10 +53,17 @@ function allForms(target, groupMeta) {
 }
 
 // Descarga la foto de perfil. Devuelve { url, buf } o null (sin foto/oculta).
-async function fetchPfp(sock, target) {
-  let url;
-  try { url = await fetchPfpUrl(sock, target, 'image', 1); }
-  catch { return null; }
+// `propia`: la mira el bot solo (el anti-fake al entrar), no la ha pedido nadie.
+async function fetchPfp(sock, target, { propia = false } = {}) {
+  let url = null, sinSaber = false;
+  try { url = await fetchPfpUrl(sock, target, 'image', 1, { propia }); }
+  catch (e) { sinSaber = esPasajero(e); }
+  if (!url) {
+    // Oculta o sin foto: eso ya se sabe, y el índice no la vuelve a pedir
+    // cuando esa persona escriba.
+    if (propia && !sinSaber) yaMirada(target);
+    return null;
+  }
   try {
     const res = await axios.get(url, {
       responseType: 'arraybuffer', timeout: 10000,
@@ -728,7 +737,7 @@ async function vetoDeEmpresaSigue(sock, obj, veto, forms) {
   let tel = candidatos.find((f) => f.endsWith('@s.whatsapp.net'));
   if (!tel) tel = await resolverLid(sock, obj.id).catch(() => null);
   if (!tel) return true;
-  const ev = await businessEvidence(sock, tel, { fondo: true }).catch(() => ({ estado: 'desconocido' }));
+  const ev = await businessEvidence(sock, tel, { propia: true, fondo: true }).catch(() => ({ estado: 'desconocido' }));
   if (ev.estado !== 'personal') return true;
   await unbanAccount([...forms, ...(veto.aka || []), tel]).catch(() => {});
   for (const f of new Set([...forms, tel])) await recordFacts(f, { empresa: false }).catch(() => {});
@@ -799,11 +808,17 @@ async function guardOnJoin(sock, groupJid, joiners, groupMeta) {
 
     // Huella de la foto en segundo plano: no bloquea el resto de entradas.
     (async () => {
-      const pfp = await fetchPfp(sock, obj.id);
+      const pfp = await fetchPfp(sock, obj.id, { propia: true });
       if (!pfp) return;
       const hash = await computeHash(pfp.buf);
       const acc = canonicalJid(obj.id);
       const matches = await recordAndMatch(groupJid, acc, hash, now);
+      // Y CUENTA COMO INDEXADA (22 dic). Con el anti-fake encendido, a quien
+      // entraba se le pedía la foto dos veces: aquí y en el índice. El índice
+      // ya no la pide (ver la entrada en bot.js), así que lo que él hacía con
+      // ella —guardar la de quien da sospecha— se hace aquí.
+      yaMirada(obj.id);
+      pfpCache.maybeStore({ group: groupJid, rawJid: obj.id, account: acc, matches }, pfp.buf).catch(() => {});
       if (!matches.length) return;
 
       const presentSet = new Set(

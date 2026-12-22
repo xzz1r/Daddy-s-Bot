@@ -21,8 +21,14 @@
 // de Oracle y la conversión tiene cuota mensual. El precio es lo que frena el
 // abuso, así que se queda puesto — y como los mensajes siguen dando bonos, el
 // saldo se sigue ganando escribiendo aunque no se pueda jugar.
+//
+// LA PAUSA DE TODOS LOS GRUPOS ES OTRA COSA (dueño, 22 dic; utils/pausaAura.js).
+// Apaga lo mismo que esto, en todos los grupos a la vez y sin tocar el on/off de
+// ninguno, y ademas para el reloj de lo que caduca. Y ahi los comandos NO tienen
+// precio: lo pidio el dueño («mientras esté la pausa los comandos no tienen
+// precio»). Con el *!aura off* de un grupo se sigue cobrando, como siempre.
 
-const { isAuraEnabled, toggleAura } = require('./state');
+const { isAuraEnabled, toggleAura, pausaDeAura, auraEncendidaAqui } = require('./state');
 
 // Cuánto se calla el bot entre avisos, por grupo.
 //
@@ -53,8 +59,11 @@ async function avisarApagada(sock, jid, msg) {
     // el interruptor tapaba tambien el bote, la caja y el cartel de buscados,
     // que no mueven un aura. Corregido eso, decirlo aqui es lo que hace que se
     // note, porque nadie prueba un comando que el bot acaba de negarle.
-    text: 'La dinámica de aura está apagada. Nadie roba, apuesta ni transfiere hasta que se vuelva a encender.\n'
-      + 'El saldo de cada uno sigue intacto, y siguen abiertos *!ranking*, *!bote*, *!caja*, *!buscados* y la tienda.',
+    text: pausaDeAura()
+      ? 'El aura está en pausa en todos los grupos. Nadie roba, apuesta ni transfiere hasta que vuelva.\n'
+        + 'Lo que tienes sigue ahí: saldo, banco y objetos, con el tiempo que les quedaba.'
+      : 'La dinámica de aura está apagada. Nadie roba, apuesta ni transfiere hasta que se vuelva a encender.\n'
+        + 'El saldo de cada uno sigue intacto, y siguen abiertos *!ranking*, *!bote*, *!caja*, *!buscados* y la tienda.',
   }, { quoted: msg }).catch(() => {});
 }
 
@@ -65,4 +74,12 @@ function reiniciarAviso(jid) {
   ultimoAviso.delete(jid);
 }
 
-module.exports = { auraApagada, avisarApagada, reiniciarAviso, isAuraEnabled, toggleAura, AVISO_MS };
+// Al poner o quitar la pausa de todos los grupos, lo mismo en todos.
+function reiniciarAvisos() {
+  ultimoAviso.clear();
+}
+
+module.exports = {
+  auraApagada, avisarApagada, reiniciarAviso, reiniciarAvisos,
+  isAuraEnabled, toggleAura, pausaDeAura, auraEncendidaAqui, AVISO_MS,
+};

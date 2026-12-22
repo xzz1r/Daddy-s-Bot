@@ -159,7 +159,7 @@ const STUB_SOLICITUD = new Set([144, 172]);
 // cinco solicitudes seguidas se hace UN barrido, no cinco.
 const autoAcceptPendiente = new Map();
 const { handleMessage, invalidateGroupMeta, getGroupMeta, metaFrescaParaBaileys, peekGroupMeta, sembrarGrupos, reabrirPendientes, castigarHistoriaCruda, borrarSpamReciente } = require('./handlers/messageHandler');
-const { initState, isAdminNotifyEnabled, isAntiAdminEnabled, isAntiBusinessEnabled, isAutoAceptarEnabled, isBotEnabled, flushState, vistoActivo, cuandoCambieVisto } = require('./utils/state');
+const { initState, isAdminNotifyEnabled, isAntiAdminEnabled, isAntiBusinessEnabled, isAntiFakeEnabled, isAutoAceptarEnabled, isBotEnabled, flushState, vistoActivo, cuandoCambieVisto } = require('./utils/state');
 const { isOwner, sameUser, isBotAdmin, phoneMatch, canonicalJid, rememberMapping, flushOwnerJids, flushLidMap, anotarRestriccionContacto, resolverLid, bareJid, aprenderLidsDeDueños } = require('./utils/wa');
 const { anotarDeuda, cobrarDeuda, flushDeuda } = require('./utils/adminDeuda');
 const { pullaExpulsion, avisarYEchar } = require('./utils/pullaExpulsion');
@@ -183,6 +183,8 @@ const { flushBanlist, banAccount, isBanned } = require('./utils/banlist');
 const { flushLinkPerms } = require('./utils/linkPerms');
 const { flushMutes } = require('./commands/group');
 const { flushRobo } = require('./utils/roboStore');
+const { cuadrarPausa } = require('./utils/pausaAura');
+const consumo = require('./utils/consumo');
 const { flushObjetivoDia } = require('./utils/objetivoDia');
 const { guardOnJoin, allForms, vetadosAlEntrar } = require('./commands/fk');
 const { businessEvidence } = require('./utils/businessCheck');
@@ -831,6 +833,13 @@ async function connectToWhatsApp() {
   if (huerfanos) logger.warn(`Barridos ${huerfanos} temporales que dejo un cierre brusco anterior`);
 
   await initState();
+  // La pausa del aura vive en dos ficheros: si un corte la dejo a medias, se
+  // cuadra ANTES de atender a nadie (utils/pausaAura.js). Un fallo aqui no
+  // impide arrancar: sin poder leer robo.json, el juego ya contesta que no.
+  await cuadrarPausa().catch((e) => logger.error(`pausa del aura: no he podido cuadrarla al arrancar: ${e.message}`));
+  // Y la medida de lo que gasta el bot cada día: antes de conectar, que de ella
+  // sale cuánto lleva hoy mirado por su cuenta (utils/ritmo.js).
+  consumo.arrancar();
 
   // Traza del arranque. Sin esto, un arranque que se atasca deja EXACTAMENTE el
   // mismo log que uno que va bien —el banner y nada más— y no hay forma de
@@ -1515,7 +1524,7 @@ async function connectToWhatsApp() {
       // No se quita la funcion, se quita la PRISA. Se espera media hora de
       // conexion estable antes de empezar, y solo si la sesion no es de hoy:
       // una recien vinculada es justo la que no puede permitirse ese patron.
-      // El indexado normal —una foto por persona que escribe, con tres dias de
+      // El indexado normal —una foto por persona que escribe, con siete dias de
       // margen— sigue igual y es el que de verdad mantiene !fk al dia; el
       // barrido solo rellena a los que no han escrito todavia.
       //
@@ -1572,6 +1581,9 @@ async function connectToWhatsApp() {
         timerCola = setInterval(() => {
           atomicWriteJson(path.join(__dirname, '../data/colaSalida.json'), estadoCola())
             .catch((e) => logger.unaVez('cola de salida', e));
+          // Y un latido para saber qué días ha estado en marcha enteros: con
+          // medio día parado, la media por día no diría nada.
+          if (sock && sock.ws?.isOpen !== false) consumo.latido();
         }, 10 * 60 * 1000);
         timerCola.unref();
       }
@@ -1751,9 +1763,14 @@ async function connectToWhatsApp() {
 //
 // Se ficha ANTES de echar por lo mismo que en el join: si el kick falla, la
 // prueba tiene que sobrevivir.
+//
+// Y SI LO QUE FALTA ES CUPO, NO SE REINTENTA (22 dic): no se ha llegado a
+// preguntar, y a los treinta segundos tampoco habra. Con SIN_REINTENTO se deja
+// ya para su primer mensaje.
+const ESPERAS_EMPRESA = [5000, 30000];
+const SIN_REINTENTO = ESPERAS_EMPRESA.length;
 function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0) {
-  const ESPERAS = [5000, 30000];
-  if (intento >= ESPERAS.length) {
+  if (intento >= SIN_REINTENTO) {
     // INFO y no WARN: en un grupo con mucho alta pasa decenas de veces al dia y
     // es lo previsto (lo recoge la guarda del primer mensaje). En WARN tapaba
     // los avisos de verdad: el 10 oct eran 30 de las 40 ultimas lineas.
@@ -1766,8 +1783,8 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
     if (!sock) return;
     if (!isAntiBusinessEnabled(groupJid)) return;
     try {
-      const ev = await businessEvidence(sock, phoneJid, { fondo: true });
-      if (ev.estado === 'desconocido') return reintentarBusiness(sock, groupJid, kickId, phoneJid, intento + 1);
+      const ev = await businessEvidence(sock, phoneJid, { propia: true, fondo: true });
+      if (ev.estado === 'desconocido') return reintentarBusiness(sock, groupJid, kickId, phoneJid, ev.tope ? SIN_REINTENTO : intento + 1);
       if (ev.estado !== 'biz') {
         // Lo dice ahora su perfil: una ficha de antes, si la hubiera, se va.
         for (const forma of new Set([kickId, phoneJid])) await recordFacts(forma, { empresa: false }).catch(() => {});
@@ -1789,7 +1806,7 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
     } catch (e) {
       logger.warn(`Anti-empresa: reintento fallo para ${kickId}: ${e.message}`);
     }
-  }, ESPERAS[intento]).unref?.();
+  }, ESPERAS_EMPRESA[intento]).unref?.();
 }
 
   sock.ev.on('group-participants.update', async ({ id: groupJid, author, authorPn, participants, action }) => {
@@ -1872,8 +1889,10 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
       }), meta).catch(e => logger.warn(`anti-fake guard: ${e.message}`));
 
       // Historial de huellas automático: indexa la foto de cada entrante aunque
-      // el anti-fake esté apagado (el guard de arriba solo actúa si está ON).
-      for (const p of (participants || [])) {
+      // el anti-fake esté apagado (el guard de arriba solo actúa si está ON). Y
+      // con él encendido, no: la acaba de pedir él y la deja indexada. Eran dos
+      // consultas por la misma foto en el mismo segundo (22 dic).
+      if (!isAntiFakeEnabled(groupJid)) for (const p of (participants || [])) {
         const id = typeof p === 'string' ? p : p?.id;
         if (id && !isBotJid(id)) maybeIndex(sock, id, groupJid);
       }
@@ -1975,7 +1994,7 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
           if (!biz && phoneJid) {
             let ev;
             try {
-              ev = await businessEvidence(sock, phoneJid, { fondo: true });
+              ev = await businessEvidence(sock, phoneJid, { propia: true, fondo: true });
             } catch (err) {
               logger.warn(`Anti-empresa: chequeo fallo para ${phoneJid}: ${err.message}`);
               ev = { estado: 'desconocido', fields: [] };
@@ -1989,7 +2008,7 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
               // los 30 segundos: en un join recien hecho la consulta de perfil
               // falla mucho, y treinta segundos despues suele ir. Si sigue sin
               // saberse, la guarda del primer mensaje lo recoge.
-              reintentarBusiness(sock, groupJid, kickId, phoneJid);
+              reintentarBusiness(sock, groupJid, kickId, phoneJid, ev.tope ? SIN_REINTENTO : 0);
               return;
             }
           }
@@ -2832,6 +2851,7 @@ async function gracefulShutdown(code = 0) {
     flushCasino(), flushPfpHashes(), flushBanlist(), flushPfpCache(), flushNicks(), flushLinkPerms(),
     flushJoinRequests(), flushRobo(), flushMutes(), flushRacha(), flushNames(), flushPickHistory(),
     flushObjetivoDia(), flushDeuda(), flushHistorial(), flushRencor(), registroMedios.flush(),
+    consumo.flush(),
   ]);
   await Promise.race([flushes, new Promise(r => setTimeout(r, 3000))]);
   if (sock) {

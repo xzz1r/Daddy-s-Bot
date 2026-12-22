@@ -50,7 +50,9 @@ const PRIMERA_MS = 2 * 60 * 60 * 1000;
 // 10 y no 30 (9 nov): con 60 consultas de empresa al día (utils/ritmo.js), 30
 // para medir se comían la mitad del cupo de fondo. Las fichas son de 30 días,
 // así que la cifra sigue saliendo de cientos de cuentas.
-const MUESTRA = 10;
+// 5 y no 10 (22 dic): el bot mira por su cuenta la mitad que antes, y medir no
+// puede llevarse lo que hace falta para mirar a quien entra.
+const MUESTRA = 5;
 const VIGENCIA = 30 * DIA;
 const DIAS_VINCULADO = numeroBot.DIAS_RODAJE;
 let PAUSA = () => 20000 + Math.random() * 20000;
@@ -101,7 +103,7 @@ async function medir(sock, { tope = MUESTRA, pausa = PAUSA } = {}) {
         for (const f of p.formas) { tel = await resolverLid(sock, f).catch(() => null); if (tel) break; }
       }
       const ev = tel
-        ? await businessEvidence(sock, tel, { fondo: true }).catch(() => ({ estado: 'desconocido' }))
+        ? await businessEvidence(sock, tel, { propia: true, fondo: true }).catch(() => ({ estado: 'desconocido' }))
         : { estado: 'desconocido' };
       if (ev.estado === 'biz' || ev.estado === 'personal') {
         fichas[p.cuenta] = { e: ev.estado === 'biz' ? 'biz' : 'normal', ts: Date.now(), tel: tel || null };

@@ -914,7 +914,10 @@ function createDebouncedSaver(getData, file, delayMs, onError) {
     for (const r of q) r();
   }
 
-  async function flush() {
+  // `estricto`: ademas de reintentarlo luego, LANZA si no se ha podido escribir.
+  // Para quien no puede seguir sin saberlo (la pausa del aura: o queda en disco
+  // o no se dice que esta puesta). Los demas se quedan con el reintento.
+  async function flush({ estricto = false } = {}) {
     if (timer) { clearTimeout(timer); timer = null; }
     for (;;) {
       // QUIEN ESPERA NO MARCA NADA. Aqui habia un `dirty = true` dentro de la
@@ -955,7 +958,7 @@ function createDebouncedSaver(getData, file, delayMs, onError) {
           // cede el tick: reintentar dentro del catch, con la escritura aun
           // marcada como en curso, solo consigue que schedule() se salga.
           setTimeout(() => { if (dirty) schedule(); }, delayMs).unref?.();
-          return;
+          if (!estricto) return;
         }
         throw e;
       } finally {

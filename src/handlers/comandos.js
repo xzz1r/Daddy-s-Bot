@@ -33,6 +33,11 @@
 //               el cobro central no le toca, pero la puerta del privado si
 //   aura        mueve aura: se congela con la economia apagada
 //   consulta    solo mira la economia, no la mueve: sigue con ella apagada
+//   deAura      es de la familia del aura, y `npm run estado` cuenta cuantas
+//               veces se pide (utils/consumo.js): 'juego' si la mueve o lo
+//               intenta, 'consulta' si solo la mira. Una fila con `aura` es
+//               'juego' y una con `consulta`, 'consulta', sin decirlo. Una
+//               funcion si depende de lo escrito
 //   media       su texto acompaña a una foto/video; la moderacion no lo toma
 //               por media suelta
 //   aOtro       va contra otra persona. Si esa persona resulta ser el BOT (lo
@@ -286,9 +291,11 @@ const FAMILIAS = [
       : c.de('wingman').cmdPiropo(c.sock, c.msg)) },
 
   // ─── El aura ───────────────────────────────────────────────────────────────
+  // A secas es la tirada; mencionando a alguien o con otra palabra, se mira.
   { nombres: ['aura'], meta: true,
+    deAura: ({ args, apuntado }) => ((args.length ? /^(\d|apostar|apuesta|mitad|x2|[oó]rdago|all-?in|todo|mesa|robar|robo)/i.test(args[0]) : !apuntado) ? 'juego' : 'consulta'),
     hace: (c) => c.de('aura').cmdAura(c.sock, c.msg, c.args, c.meta) },
-  { nombres: ['apostar', 'apuesta', 'apuestas'], meta: true, hace: aura('apostar') },
+  { nombres: ['apostar', 'apuesta', 'apuestas'], meta: true, deAura: 'juego', hace: aura('apostar') },
   // *!top 10 <tema>* ES *!top10 <tema>*. Alguien escribio "!top 10 que cojen
   // bien piola" y le salio el RANKING DE AURA: los argumentos se tiraban
   // enteros, asi que el numero y el tema se perdian. El que lo escribe no tiene
@@ -300,20 +307,20 @@ const FAMILIAS = [
   // palabra, es el ranking: no silencio.
   // En el menu sale como *!ranking*: *!top* a secas se confundia con *!top5* y
   // *!top10* (lo dijo el dueño, 11 oct). Sigue valiendo por costumbre.
-  { nombres: ['ranking', 'top', 'auratop'], meta: true,
+  { nombres: ['ranking', 'top', 'auratop'], meta: true, deAura: 'consulta',
     hace: (c) => (c.command === 'top' && ['5', '10'].includes(c.args[0]) && c.args.length > 1
       ? c.de('topsRandom').cmdTopRandom(c.sock, c.msg, Number(c.args[0]), c.args.slice(1), c.meta)
       : aura('top')(c)) },
-  { nombres: ['hoy'], meta: true, hace: aura('hoy') },
+  { nombres: ['hoy'], meta: true, deAura: 'consulta', hace: aura('hoy') },
   // Estos dos iban a 'hoy', que enseña mensajes del dia y racha. Se llaman
   // saldo y no enseñaban ningun saldo; ahora van al numero.
-  { nombres: ['saldo', 'miaura'], meta: true, hace: aura('saldo') },
+  { nombres: ['saldo', 'miaura'], meta: true, deAura: 'consulta', hace: aura('saldo') },
   // La guia del aura, como comando propio. Existia solo como *!aura info*, que
   // nadie descubre por su cuenta, y lo alternativo era meter la explicacion
   // entera en !commands — que es exactamente lo que lo tenia hinchado. Con
   // puerta propia el menu se queda en una linea y la guia puede ser todo lo
   // larga que haga falta sin estorbar a nadie. Sin argumentos: es la guia.
-  { nombres: ['guia', 'aurahelp', 'guiaaura'], meta: true,
+  { nombres: ['guia', 'aurahelp', 'guiaaura'], meta: true, deAura: 'consulta',
     hace: (c) => c.de('aura').cmdAura(c.sock, c.msg, ['info'], c.meta) },
   { nombres: ['resetaura'], meta: true,
     hace: (c) => c.de('aura').cmdResetAura(c.sock, c.msg, c.meta) },
@@ -347,7 +354,7 @@ const FAMILIAS = [
   // La tienda y el bote tienen nombre propio para quien los usa, aunque por
   // dentro cuelguen de !robo.
   { nombres: ['tienda', 'shop'], meta: true, consulta: true, hace: robo('tienda') },
-  { nombres: ['comprar'], meta: true, consulta: true, hace: robo('comprar') },
+  { nombres: ['comprar'], meta: true, consulta: true, deAura: 'juego', hace: robo('comprar') },
   { nombres: ['bote'], meta: true, consulta: true, hace: robo('bote') },
   // El contraataque, con nombre propio. Vivia solo como *!robo contra*, y un
   // subcomando obliga a saberse la sintaxis justo cuando hay noventa segundos
@@ -362,11 +369,17 @@ const FAMILIAS = [
   // WhatsApp. Oculto y solo del dueño principal: ver commands/inmune.js.
   { nombres: ['inmune', 'inmunes'], meta: true,
     hace: (c) => c.de('inmune').cmdInmune(c.sock, c.msg, c.args, c.meta) },
+  // !pausaaura — la pausa del aura en todos los grupos. Oculto y solo del dueño
+  // principal: ver commands/pausaAura.js. Sin `aura`: con la pausa puesta tiene
+  // que poder quitarla, y el aviso de «en pausa» lo delataria.
+  { nombres: ['pausaaura'], meta: true,
+    hace: (c) => c.de('pausaAura').cmdPausaAura(c.sock, c.msg, c.args, c.meta) },
   // LA CAJA. Los verbos tienen nombre propio porque nadie escribe "!vault lock"
   // cuando lo que piensa es "lock". Nombres cortos y en ingles porque es lo que
   // se escribe con prisa, y las dos opciones castellanas obvias estaban pilladas
   // de antes: *!sacar* es alias de expulsar y *!abrir* abre el grupo.
   { nombres: ['banco', 'vault', 'safe'], meta: true, consulta: true,
+    deAura: ({ args }) => (args.length && !args[0].startsWith('@') ? 'juego' : 'consulta'),
     hace: (c) => c.de('vault').cmdVault(c.sock, c.msg, c.args, c.meta) },
   { nombres: ['lock', 'stash'], meta: true, aura: true, hace: vault('lock') },
   { nombres: ['unlock'], meta: true, aura: true, hace: vault('unlock') },
@@ -408,7 +421,7 @@ const FAMILIAS = [
     hace: (c) => c.de('social').cmdPing(c.sock, c.msg) },
   { nombres: ['info', 'estado', 'status'],
     hace: (c) => c.de('social').cmdInfo(c.sock, c.msg) },
-  { nombres: ['casino'], meta: true,
+  { nombres: ['casino'], meta: true, deAura: 'consulta',
     hace: (c) => c.de('social').cmdCasino(c.sock, c.msg, c.meta) },
   { nombres: ['menu', 'help', 'ayuda', 'commands'], meta: true,
     hace: (c) => c.de('social').cmdHelp(c.sock, c.msg, c.meta, c.args) },
@@ -440,6 +453,8 @@ function construirListas({ ALIAS_ACCION, familiaDe = null }) {
   const EJECUTA = new Map();
   // Nombre -> true | 'mencion' (ver `aOtro`).
   const A_OTRO = new Map();
+  // Nombre -> 'juego' | 'consulta' | funcion (ver `deAura`).
+  const DE_AURA = new Map();
   FAMILIAS.forEach((f, i) => {
     const nombres = f.grupo ? [...(grupos[f.grupo] || [])] : f.nombres;
     if (typeof f.hace !== 'function') {
@@ -459,13 +474,15 @@ function construirListas({ ALIAS_ACCION, familiaDe = null }) {
       if (f.consulta) SOLO_CONSULTA.add(n);
       if (f.media) MEDIA_CMDS.add(n);
       if (f.aOtro) A_OTRO.set(n, f.aOtro);
+      const deAura = f.deAura || (f.aura ? 'juego' : f.consulta ? 'consulta' : null);
+      if (deAura) DE_AURA.set(n, deAura);
       const c = f.cobro && (typeof f.cobro === 'string' ? f.cobro : f.cobro[n]);
       if (c) COBRO_CENTRAL[n] = c;
     }
   });
   // Los de porcentaje, sacados de su precio: comparten concepto y son los unicos.
   const CMDS_PORCENTAJE = Object.keys(COBRO_CENTRAL).filter((n) => COBRO_CENTRAL[n] === 'percent');
-  return { NEEDS_META, LENTOS, COBRAN_SOLOS, CMDS_AURA, SOLO_CONSULTA, MEDIA_CMDS, COBRO_CENTRAL, CMDS_PORCENTAJE, FAMILIA, EJECUTA, A_OTRO, ESPERA };
+  return { NEEDS_META, LENTOS, COBRAN_SOLOS, CMDS_AURA, SOLO_CONSULTA, MEDIA_CMDS, COBRO_CENTRAL, CMDS_PORCENTAJE, FAMILIA, EJECUTA, A_OTRO, DE_AURA, ESPERA };
 }
 
 module.exports = { FAMILIAS, construirListas, cargarComando };

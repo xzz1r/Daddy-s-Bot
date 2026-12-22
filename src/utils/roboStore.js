@@ -11,7 +11,10 @@
 //       bote: <numero>,
 //       objetos: { [personaCanonica]: { escudo: <ts fin>, ganzua: <usos>, cebo: <ts fin> } },
 //       golpes:  [ { quien, cuanto, premio, victima?, ts } ]  // solo los de la última semana
-//   } }
+//   },
+//   __pausa: <ts>        // solo con el aura en pausa: la hora en que se paró el reloj
+//   __reanudada: <ts>    // el `__pausa` de la última pausa que se quitó
+//   }
 
 const path = require('path');
 const { canonicalJid, sameUser } = require('./wa');
@@ -83,6 +86,129 @@ function scheduleSave() { saver.schedule(); }
 
 async function flushRobo() {
   await saver.flush();
+}
+
+// ─── LA PAUSA DEL AURA: EL RELOJ DEL JUEGO SE PARA ───────────────────────────
+//
+// Lo pidio el dueño (22 dic): «congela lo que caduca y no se puede usar en la
+// pausa… Al reanudar, cada uno conserva el tiempo que le quedaba». Los golpes
+// (los buscados y las recompensas) se podan a los siete dias, y un escudo se
+// compra por horas: con el juego parado una semana, se perdia todo sin que
+// nadie pudiera usarlo.
+//
+// NO SE TOCA NI UN DATO AL PAUSAR. Se apunta la hora (`__pausa`) y lo congelado
+// se mide contra ELLA en vez de contra el reloj: a efectos del juego no pasa el
+// tiempo. Al reanudar se suma lo que ha durado la pausa a cada fecha congelada,
+// en la MISMA escritura que quita la marca: o se hace entero o no se hace, y no
+// hay forma de sumarlo dos veces.
+//
+// LA MARCA VIVE AQUI, junto a lo que congela, y no solo en state.json. Si ese
+// fichero se perdiera a media semana, sin esta marca la siguiente lectura
+// podaria los golpes. Ver utils/pausaAura.js, que es quien pone las dos.
+//
+// Que se congela y que no:
+//   · golpes, seguridad de la tienda (atracos), escudo, cebo, socio y el limite
+//     de los objetos de ventaja: CONGELADOS. En la pausa no sirven para nada (el
+//     socio es un descuento, y en la pausa los comandos no tienen precio);
+//   · pase, indulto y el veto de la tienda: SIGUEN CORRIENDO. Los dos primeros
+//     son permisos que se usan igual, y la tienda los sigue vendiendo.
+//   · ganzua, amuleto y seguro van por usos: no caducan, no hay nada que parar.
+const MARCA_PAUSA = '__pausa';
+const MARCA_HECHA = '__reanudada';
+const CON_RELOJ_DEL_JUEGO = new Set(['escudo', 'cebo', 'socio', 'ultimaVentaja']);
+
+const pausadoDesde = () => (store && Number.isFinite(store[MARCA_PAUSA]) ? store[MARCA_PAUSA] : null);
+
+// La hora del juego: la de la pausa mientras dura, la de verdad si no. Todo lo
+// congelado se lee Y SE ESCRIBE con esta. Sin await a proposito: quien pregunta
+// ya ha leido el almacen.
+const ahoraJuego = () => pausadoDesde() ?? Date.now();
+// Y la que le toca a cada campo del cajon de una persona.
+const ahoraDe = (campo) => (CON_RELOJ_DEL_JUEGO.has(campo) ? ahoraJuego() : Date.now());
+
+async function marcasDePausa() {
+  await load();
+  return { desde: pausadoDesde(), reanudada: store[MARCA_HECHA] ?? null };
+}
+
+// Las dos escriben con flush({ estricto: true }): el normal se traga el error de
+// disco y reintenta luego, y aqui hay que SABER si se ha escrito, para decir «en
+// pausa» o deshacerlo.
+async function congelar(desde) {
+  await load();
+  if (pausadoDesde() !== null) return pausadoDesde();
+  store[MARCA_PAUSA] = desde;
+  scheduleSave();
+  try {
+    await saver.flush({ estricto: true });
+  } catch (e) {
+    delete store[MARCA_PAUSA];
+    throw e;
+  }
+  return desde;
+}
+
+// Suma `d` a cada fecha congelada. Con un `d` negativo la deshace.
+function moverFechas(d) {
+  for (const g of Object.keys(store)) {
+    const x = store[g];
+    if (!esObjeto(x)) continue;
+    for (const gp of Array.isArray(x.golpes) ? x.golpes : []) {
+      if (gp && Number.isFinite(gp.ts)) gp.ts += d;
+    }
+    if (Array.isArray(x.atracos)) x.atracos = x.atracos.map((ts) => (Number.isFinite(ts) ? ts + d : ts));
+    for (const o of Object.values(esObjeto(x.objetos) ? x.objetos : {})) {
+      if (!esObjeto(o)) continue;
+      for (const campo of CON_RELOJ_DEL_JUEGO) if (Number.isFinite(o[campo])) o[campo] += d;
+    }
+  }
+}
+
+async function descongelar(hasta) {
+  await load();
+  const desde = pausadoDesde();
+  if (desde === null) return 0;
+  const pasado = Math.max(0, hasta - desde);
+  const antes = store[MARCA_HECHA];
+  moverFechas(pasado);
+  delete store[MARCA_PAUSA];
+  store[MARCA_HECHA] = desde;
+  scheduleSave();
+  try {
+    await saver.flush({ estricto: true });
+  } catch (e) {
+    moverFechas(-pasado);
+    store[MARCA_PAUSA] = desde;
+    if (antes === undefined) delete store[MARCA_HECHA]; else store[MARCA_HECHA] = antes;
+    throw e;
+  }
+  return pasado;
+}
+
+// Lo que hay parado, en recuentos y sin nombres: para la respuesta al dueño y
+// para `npm run estado`, que lee el fichero por su cuenta y se lo pasa a
+// `contarParado`: ese proceso no carga el almacen del bot en marcha.
+async function recuentoCongelado() {
+  await load();
+  return contarParado(store, ahoraJuego());
+}
+
+function contarParado(todo, t) {
+  const r = { golpes: 0, recompensas: 0, escudos: 0, cebos: 0, socios: 0 };
+  for (const x of Object.values(esObjeto(todo) ? todo : {})) {
+    if (!esObjeto(x)) continue;
+    for (const gp of Array.isArray(x.golpes) ? x.golpes : []) {
+      if (!gp || !(gp.ts > t - VENTANA_RANKING_MS)) continue;
+      r.golpes++;
+      if (gp.premio > 0) r.recompensas++;
+    }
+    for (const o of Object.values(esObjeto(x.objetos) ? x.objetos : {})) {
+      if (o?.escudo > t) r.escudos++;
+      if (o?.cebo > t) r.cebos++;
+      if (o?.socio > t) r.socios++;
+    }
+  }
+  return r;
 }
 
 // Junta inventario LID/teléfono. Sin esto, el escudo comprado bajo @lid
@@ -171,7 +297,7 @@ async function sacarDeCaja(g, fraccion) {
 async function seguridadTienda(g, { subePorIntento, maximo, enfriaMs }) {
   await load();
   const x = grupo(g);
-  const ahora = Date.now();
+  const ahora = ahoraJuego();
   // De paso se podan los ya enfriados: si no, la lista crece sin parar.
   x.atracos = x.atracos.filter((ts) => ahora - ts < enfriaMs);
   const suma = x.atracos.reduce((acc, ts) => acc + subePorIntento * (1 - (ahora - ts) / enfriaMs), 0);
@@ -181,7 +307,7 @@ async function seguridadTienda(g, { subePorIntento, maximo, enfriaMs }) {
 async function anotarAtraco(g) {
   await load();
   const x = grupo(g);
-  x.atracos.push(Date.now());
+  x.atracos.push(ahoraJuego());
   scheduleSave();
 }
 
@@ -201,7 +327,7 @@ async function anotarVentaja(g, quien) {
   const x = grupo(g);
   const k = foldObjetos(x.objetos, quien);
   if (!x.objetos[k]) x.objetos[k] = {};
-  x.objetos[k].ultimaVentaja = Date.now();
+  x.objetos[k].ultimaVentaja = ahoraJuego();
   scheduleSave();
 }
 
@@ -337,7 +463,7 @@ async function gastarGanzua(g, persona) {
 async function tieneEscudo(g, persona) {
   const o = await objetosDe(g, persona);
   if (!o.escudo) return false;
-  if (o.escudo > Date.now()) return true;
+  if (o.escudo > ahoraJuego()) return true;
   olvidarCaducado(persona, 'escudo');
   return false;
 }
@@ -345,7 +471,7 @@ async function tieneEscudo(g, persona) {
 // Lo caducado, fuera de todos los grupos donde este: el escudo se lee de todos
 // (DE_LA_PERSONA), asi que limpiarlo solo en uno dejaba los demas engordando.
 function olvidarCaducado(persona, campo) {
-  const ahora = Date.now();
+  const ahora = ahoraDe(campo);
   for (const g of Object.keys(store)) {
     const x = store[g];
     if (!esObjeto(x) || !esObjeto(x.objetos)) continue;
@@ -389,7 +515,7 @@ async function gastarIndulto(g, persona) {
 async function tieneSocio(g, persona) {
   const o = await objetosDe(g, persona);
   if (!o.socio) return false;
-  if (o.socio > Date.now()) return true;
+  if (o.socio > ahoraJuego()) return true;
   await darObjeto(g, persona, 'socio', undefined);
   return false;
 }
@@ -415,7 +541,7 @@ async function tieneUso(g, persona, objeto) {
 
 async function tieneCebo(g, persona) {
   const o = await objetosDe(g, persona);
-  return Boolean(o.cebo && o.cebo > Date.now());
+  return Boolean(o.cebo && o.cebo > ahoraJuego());
 }
 
 // ─── El reset del aura ───────────────────────────────────────────────────────
@@ -449,7 +575,7 @@ async function vaciarTodo() {
 async function anotarGolpe(g, quien, cuanto, premio = 0, victima = null) {
   await load();
   const x = grupo(g);
-  const gp = { quien: canonicalJid(quien), cuanto: Math.round(cuanto), premio: Math.round(premio), ts: Date.now() };
+  const gp = { quien: canonicalJid(quien), cuanto: Math.round(cuanto), premio: Math.round(premio), ts: ahoraJuego() };
   if (victima) gp.victima = canonicalJid(victima);
   x.golpes.push(gp);
   podar(x);
@@ -466,7 +592,7 @@ async function anotarGolpe(g, quien, cuanto, premio = 0, victima = null) {
 // el ladron salia DOS veces en *!buscados* y al cazarlo se cobraba solo la
 // mitad nueva. Se renombran aqui porque por aqui pasa toda lectura.
 function podar(x) {
-  const corte = Date.now() - VENTANA_RANKING_MS;
+  const corte = ahoraJuego() - VENTANA_RANKING_MS;
   x.golpes = x.golpes.filter(gp => gp && gp.ts > corte);
   if (x.golpes.length > MAX_GOLPES) x.golpes = x.golpes.slice(-MAX_GOLPES);
   let renombrados = false;
@@ -553,5 +679,6 @@ module.exports = {
   objetosDe, darObjeto, gastarGanzua, tieneEscudo, tieneCebo,
   anotarGolpe, rankingLadrones, robosContra, masBuscado, recompensaDe, cobrarRecompensa,
   flushRobo,
+  ahoraJuego, ahoraDe, congelar, descongelar, marcasDePausa, recuentoCongelado, contarParado,
   VENTANA_RANKING_MS,
 };

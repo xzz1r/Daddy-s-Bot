@@ -38,7 +38,10 @@ const logger = require('./logger');
 // Ahora va de una en una, con una pausa entre cada consulta. El barrido de un
 // grupo de 200 pasa de trece segundos a unos siete minutos, que para algo que
 // corre en segundo plano y sin prisa es exactamente lo que debe tardar.
-const INDEX_TTL_MS = 3 * 86400000; // no re-indexar la misma cuenta antes de 3 días
+// SIETE DÍAS Y NO TRES (22 dic). El dueño: «Baja solo las consultas que el bot
+// hace por su cuenta». Con menos cupo, volver a mirar a los de siempre cada
+// tres días se lo comía y a la gente nueva no le tocaba nunca.
+const INDEX_TTL_MS = 7 * 86400000; // no re-indexar la misma cuenta antes de 7 días
 const MAX_CONCURRENT = 1;          // de una en una: esto no es una descarga masiva
 const PAUSA_MS = 2000;             // y con dos segundos entre consulta y consulta
 const MAX_TRACKED = 8000;
@@ -51,12 +54,19 @@ const MAX_QUEUE = 500; // tope de trabajos en cola (protege RAM en el barrido in
 const BARRIDO_CADA_MS = 6 * 3600 * 1000;
 let ultimoBarrido = 0;
 
+// CON EL CUPO GASTADO NO SE INSISTE (22 dic). Lo que quedaba en la cola iba a
+// recibir el mismo «no» uno detrás de otro —cientos de topes al día en `npm
+// run estado`—, así que se suelta y se deja de encolar un rato. Nadie se
+// ficha: quien vuelva a escribir se encola solo.
+const FRENO_MS = 10 * 60 * 1000;
+let frenoHasta = 0;
+
 const lastIndexed = new Map(); // account -> ts (última vez que se intentó)
 
 // LA MEMORIA DE QUE YA SE INDEXO SOBREVIVE AL REINICIO, y antes no.
 //
 // `lastIndexed` vivia solo en RAM, asi que cada arranque empezaba en blanco:
-// el TTL de tres dias se reseteaba y el bot volvia a bajarse la foto de TODO el
+// el TTL (tres dias entonces) se reseteaba y el bot volvia a bajarse la foto de TODO el
 // grupo. Con el barrido inicial y dos segundos de pausa entre consulta y
 // consulta, un grupo de 200 son siete minutos seguidos de peticiones de perfil
 // a WhatsApp justo despues de conectar. Y eso pasaba en CADA despliegue y en
@@ -84,6 +94,13 @@ let active = 0;
 let nextAt = 0;
 let pauseTimer = null;
 const enCola = new Set();
+
+// UN FALLO QUE NO DICE NADA DE LA CUENTA: la red, WhatsApp frenando o el tope de
+// consultas del propio bot (utils/ritmo.js). Con uno de esos no se ficha: quien
+// no se ha podido mirar no está mirado.
+const esTopeDeConsultas = (e) => Boolean(e && (e.code === 'TOPE_HORA' || e.code === 'TOPE_DIARIO'));
+const esPasajero = (e) => esTopeDeConsultas(e)
+  || /rate-overlimit|429|timeout|ETIMEDOUT|ECONNRESET|ENOTFOUND/i.test(String(e?.message || e?.data || ''));
 
 function markTracked(account, ts) {
   if (lastIndexed.size >= MAX_TRACKED && !lastIndexed.has(account)) {
@@ -119,6 +136,7 @@ function maybeIndex(sock, pfpJid, groupJid) {
   if (!semillaLista) return;   // aun leyendo lo que ya se sabia; el proximo mensaje lo reintenta
   const account = canonicalJid(pfpJid);
   const now = Date.now();
+  if (now < frenoHasta) return;
   const prev = lastIndexed.get(account);
   if (prev && now - prev < INDEX_TTL_MS) return; // ya indexado hace poco
   // Cap the backlog: on first boot sweepAllGroups enqueues every member of every
@@ -131,7 +149,7 @@ function maybeIndex(sock, pfpJid, groupJid) {
 
   queue.push(async () => {
     try {
-      const url = await fetchPfpUrl(sock, pfpJid, 'image', 0, { fondo: true });
+      const url = await fetchPfpUrl(sock, pfpJid, 'image', 0, { propia: true, fondo: true });
       if (!url) { markTracked(account, Date.now()); return; }
       const res = await axios.get(url, {
         responseType: 'arraybuffer', timeout: 10000,
@@ -146,7 +164,7 @@ function maybeIndex(sock, pfpJid, groupJid) {
       //
       // Si esta ocupado se vuelve a encolar y se prueba en la siguiente vuelta,
       // con la misma pausa de dos segundos que ya lleva la cola. NO se ficha la
-      // cuenta: fichar aqui la dejaria tres dias sin indexar por haber pasado
+      // cuenta: fichar aqui la dejaria una semana sin indexar por haber pasado
       // en mal momento.
       const hash = await computeHash(buf, { sinEsperar: true });
       const matches = await recordAndMatch(groupJid || null, account, hash, Date.now());
@@ -157,7 +175,7 @@ function maybeIndex(sock, pfpJid, groupJid) {
       markTracked(account, Date.now());
     } catch (e) {
       // 429 / timeout: NO se ficha. El markTracked optimista de antes
-      // bloqueaba la cuenta 3 días tras un rate-overlimit.
+      // bloqueaba la cuenta el TTL entero tras un rate-overlimit.
       // EL FFMPEG OCUPADO NO ES UN FALLO DE ESTA CUENTA: se suelta sin fichar,
       // igual que un rate-overlimit. La siguiente vez que esa persona escriba,
       // `maybeIndex` la vuelve a encolar sola.
@@ -169,10 +187,14 @@ function maybeIndex(sock, pfpJid, groupJid) {
       // que esa cuenta hable otra vez.
       if (e && e.ffmpegOcupado) return;
       // Ni el tope de consultas (utils/ritmo.js): no dice nada de esa cuenta,
-      // y ficharla la dejaría tres días sin mirar.
-      if (e && (e.code === 'TOPE_HORA' || e.code === 'TOPE_DIARIO')) return;
-      const msg = String(e?.message || e?.data || '');
-      if (/rate-overlimit|429|timeout|ETIMEDOUT|ECONNRESET|ENOTFOUND/i.test(msg)) return;
+      // y ficharla la dejaría una semana sin mirar.
+      if (esTopeDeConsultas(e)) {
+        frenoHasta = Date.now() + FRENO_MS;
+        queue.length = 0;
+        enCola.clear();
+        return;
+      }
+      if (esPasajero(e)) return;
       markTracked(account, Date.now());
     } finally {
       enCola.delete(account);
@@ -213,4 +235,8 @@ async function sweepAllGroups(sock, yaPedidos = null) {
   if (enqueued) logger.info(`pfpIndexer: barrido inicial de ${enqueued} miembros en cola.`);
 }
 
-module.exports = { maybeIndex, sweepAllGroups };
+// La foto de esta cuenta la acaba de mirar otra parte (el anti-fake al entrar,
+// commands/fk.js): cuenta como indexada y no se vuelve a pedir.
+const yaMirada = (jid) => { if (jid) markTracked(canonicalJid(jid), Date.now()); };
+
+module.exports = { maybeIndex, sweepAllGroups, yaMirada, esPasajero };

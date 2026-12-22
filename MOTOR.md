@@ -323,7 +323,7 @@ vinculado se parecía a un raspador:
 
 - **La precisión del anti-empresa** pedía el perfil de empresa de TODAS las
   vetadas seguidas, unas 630, a los diez minutos de conectar. Ahora mira una
-  muestra de 10 al día (eran 30 hasta el 9 nov), con 20-40 s entre una y otra, empieza a las dos horas,
+  muestra de 5 al día (30 hasta el 9 nov y 10 hasta el 22 dic), con 20-40 s entre una y otra, empieza a las dos horas,
   y no mide nada hasta que el número lleva **siete días** vinculado
   (`desde` en `data/numeroBot.json`, que se conserva mientras el número sea
   el mismo). La precisión sale de las fichas de los últimos 30 días.
@@ -368,7 +368,7 @@ con `business` › `verified_name` (formato de whatsmeow, `GetUserInfo`: modo
 `full`, contexto `background`, JID de teléfono). Ese certificado solo lo tiene
 una cuenta Business, el mismo que viaja en sus mensajes. Junta a los que entran
 en tres segundos y pregunta por hasta veinte de una vez, con su propio tope:
-12 consultas por hora y 80 al día, la mitad en rodaje. Lo que no cabe espera y
+8 consultas por hora y 40 al día (12 y 80 hasta el 22 dic), la mitad en rodaje. Lo que no cabe espera y
 sale en la siguiente. Business → fuera y a la lista negra antes de escribir;
 «sin nombre» → no se gasta el perfil al entrar, lo mira la guarda de mensajes
 si escribe; «no se sabe» → el camino de antes. `npm run estado` dice cuántos
@@ -399,6 +399,38 @@ dos segundos entre consultas caben mil ochocientas en una hora. Ahora:
   como cuenta normal esta semana, ni la entrada al grupo tampoco, y *!scan*
   dice a cuántos no pudo mirar en vez de darlos por limpios.
 - Las purgas echan en tandas de cinco, no a todos en una sola petición.
+
+**Lo que nadie ha pedido tiene su propio tope** (22 dic). El dueño, al pausar
+el aura: «Baja solo las consultas que el bot hace por su cuenta. No toques las
+que pide una persona». Los topes de arriba siguen siendo el techo; dentro, lo
+que el bot mira solo lleva la marca `PROPIA` (`{ propia: true }` en
+`fetchPfpUrl` y `businessEvidence`) y no pasa de esto:
+
+| Qué mira solo | Antes, como mucho | Ahora | Número en rodaje |
+|---|---|---|---|
+| Fotos de quien escribe o entra (índice) | 7/h, 50/día | 3/h, 20/día | 2/h, 10/día |
+| Foto de quien entra, con el anti-fake encendido | 15/h, 100/día | 6/h, 40/día entre esto y el índice | 4/h, 20/día |
+| Perfil de empresa de quien escribe | 10/h, 60/día | 5/h, 30/día | 3/h, 15/día |
+| Perfil de empresa de fondo (entradas, repesca, precisión, vetos) | 6/h, 36/día | 3/h, 18/día | 1/h, 9/día |
+| En lote al entrar (hasta 20 personas por consulta) | 12/h, 80/día | 8/h, 40/día | 4/h, 20/día |
+
+- **Lo gastado sale del disco** (`utils/consumo.js`). Los topes de siempre viven
+  en memoria y por socket, así que cada reconexión los ponía a cero y el bot
+  miraba más de lo que dicen las cifras. Los propios son del módulo y al
+  arrancar siguen donde iban ese día; la ventana de la hora sí empieza de nuevo.
+- **Una consulta, no tres.** Con una foto privada se probaban otras formas del
+  número y la miniatura: por su cuenta, el bot pregunta una vez. Con `!pfp` se
+  sigue probando todo.
+- **La misma foto, cada siete días** (eran tres), y quien acaba de pasar por el
+  anti-fake al entrar no vuelve a pasar por el índice.
+- **Con el cupo gastado no se insiste**: el índice suelta su cola diez minutos
+  sin dar a nadie por mirado, y a quien entra no se le reintenta a los 5 y 30 s.
+- Lo que se pierde: una foto repetida o una cuenta falsa se ven más tarde, y una
+  cuenta Business cuyo nombre no viaje en sus mensajes ni salga en el lote
+  puede tardar hasta la repesca. La que se delata en su mensaje cae igual.
+
+`npm run estado` separa los avisos: lo que no cupo de lo que pide la gente (es
+lo que se nota) y lo que el bot dejó de mirar por su cuenta. Capa 192.
 
 El guardián ya no se reinicia por una promesa suelta de Baileys (la anota y
 sigue, como el bot): cada reinicio era otra conexión a WhatsApp con su
@@ -929,6 +961,35 @@ despliegues son ocho carteles, y desde fuera eso es un bot pesado y nada más.
 Ahora se guarda junto a la decisión del día, en el mismo fichero y con el mismo
 saver, así que un reinicio ya no reabre la puerta. Y son dos con **cuatro horas
 de hueco**: dos seguidas no son dos veces al día, son la misma cosa repetida.
+
+Con el aura en pausa (*!pausaaura*, 22 dic) no sale ni gasta su franja, y
+tampoco en un grupo con el aura apagada: antes no lo miraba.
+
+## La pausa del aura (22 dic)
+
+Qué hace y por qué está en `AGENTS.md`; aquí, cómo. Son dos marcas en dos
+ficheros: `auraPausa.desde` en `state.json` apaga el juego (`isAuraEnabled`) y
+`__pausa` en `robo.json` para el reloj de lo que caduca. Con esa marca,
+`ahoraJuego()` devuelve siempre la hora de la pausa, así que `podar()` no borra
+golpes y un escudo no se acaba. Al volver, `descongelar` suma a cada fecha lo
+que duró la pausa, quita la marca y deja `__reanudada` en la misma escritura.
+
+Pausar: se vuelca la economía, se para el reloj y luego se apaga el juego.
+Volver: se suma el tiempo y luego se enciende. Un corte entre las dos lo cuadra
+`cuadrarPausa()` al arrancar, antes de conectar: si el reloj está parado, sigue
+en pausa; si el tiempo ya estaba sumado (`__reanudada` es esta pausa), se
+termina de quitar; y si `robo.json` no sabe nada (es una copia), se vuelve a
+parar desde la misma hora. Todas van con `flush({ estricto: true })`: si el
+disco falla, se dice y el aura sigue como estaba.
+
+Una apuesta cobra y paga en la misma vuelta, y la pausa no la corta; un duelo
+sin contestar se queda esperando y no ha cobrado nada. Lo que vive en memoria
+(esperas de tiradas y robos, los 90 s del contrarrobo) no se para: se acaba.
+
+La copia de `npm run seguro` es el paracaídas, no la forma de volver: se vuelve
+con *!pausaaura off*. Restaurarla se llevaría también lo que se ha escrito esa
+semana. La capa 192 siembra una partida, la pausa, avanza ocho días, arranca
+otro proceso, la quita y compara, con un corte en cada mitad.
 
 ## El remate del día
 

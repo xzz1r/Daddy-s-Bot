@@ -45,6 +45,7 @@ const fs = require('fs');
 const path = require('path');
 const { crearTope, crearRitmo, apuntarTope, esperar } = require('./ritmo');
 const { withTimeout } = require('./helpers');
+const consumo = require('./consumo');
 const logger = require('./logger');
 
 const POR_CONSULTA = 20;
@@ -53,13 +54,18 @@ const POR_CONSULTA = 20;
 const VENTANA_MS = 1500;
 const ESPERA_MAX_MS = 20 * 60 * 1000;
 const REINTENTO_TOPE_MS = 5 * 60 * 1000;
-const TOPES = { porHora: 12, porDia: 80, rodaje: { porHora: 6, porDia: 40 } };
+// 8 y 40, y 4 y 20 en rodaje (22 dic); eran 12 y 80, y 6 y 40. El dueño: «Baja
+// solo las consultas que el bot hace por su cuenta». Una consulta lleva hasta
+// veinte personas: lo que no cabe espera y sale junto en la siguiente.
+const TOPES = { porHora: 8, porDia: 40, rodaje: { porHora: 4, porDia: 20 } };
 const HUECO = { hueco: 3000, azar: 2000 };
 
 let FICHERO = path.join(__dirname, '../../data/empresaLote.json');
 let enRodaje = () => require('./numeroBot').enRodaje();
 const limites = () => (enRodaje() ? TOPES.rodaje : { porHora: TOPES.porHora, porDia: TOPES.porDia });
-let gastar = crearTope(0, Date.now, { limites });
+// Lo gastado hoy sale de la medida en disco: un reinicio no lo pone a cero.
+const nuevoTope = () => crearTope(0, Date.now, { limites, diaDe: consumo.diaDe, previos: () => consumo.hoy('lotes') });
+let gastar = nuevoTope();
 let turno = crearRitmo(HUECO);
 
 // El protocolo, con la forma de la librería (WAUSync/Protocols).
@@ -129,6 +135,7 @@ async function consultar(sock, telefonos) {
     return salida;
   }
   await esperar(turno());
+  consumo.sumar('lotes');
   const { USyncQuery, USyncUser, getBinaryNodeChild } = require('@whiskeysockets/baileys');
   const q = new USyncQuery().withMode('full').withContext('background');
   q.protocols.push(protocoloEmpresa());
@@ -292,7 +299,7 @@ module.exports = {
     if (fichero) FICHERO = fichero;
     if (rodaje) enRodaje = rodaje;
     datos = null;
-    gastar = crearTope(0, Date.now, { limites });
+    gastar = nuevoTope();
     turno = crearRitmo(hueco || HUECO);
     cola.clear(); clearTimeout(reloj); reloj = null;
   },

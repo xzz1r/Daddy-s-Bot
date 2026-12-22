@@ -59,6 +59,7 @@ const ALIAS_ACCION = acciones.ALIAS_ACTIVOS;
 // switch de 790 lineas que repetia los alias; ahora un comando es UNA fila alli
 // y hereda todo. Los comentarios de cada lista se quedan donde estaban: siguen
 // explicando por que cada comando esta en cada una.
+const consumo = require('../utils/consumo');
 const LISTAS = construirListas({
   ALIAS_ACCION,
   familiaDe: (c) => NOMBRES_ACCION.find((n) => acciones.ACCIONES[n].cmds.includes(c)),
@@ -841,7 +842,7 @@ async function repescar() {
     if (!isAntiBusinessEnabled(p.jid)) continue;
     const sock = repescaSock;
     if (!sock) { pendientesEmpresa.set(tel, p); return 'sin socket'; }
-    const perfil = await businessEvidence(sock, tel).catch(() => ({ estado: 'desconocido' }));
+    const perfil = await businessEvidence(sock, tel, { propia: true }).catch(() => ({ estado: 'desconocido' }));
     if (perfil.estado === 'desconocido') {
       // Con el cupo gastado no se ha preguntado: no cuenta como intento, se
       // espera (lo que caduca es el día, REPESCA_VALE_MS).
@@ -1386,7 +1387,7 @@ const MAX_AVISOS_GRUPO = 500;
 // "p" tiene un caracter y el regex pide dos: se oculta por coincidencia.
 // "purge" tiene cinco: sin esta lista, escribir "!pure" o "!purga" lo delataria.
 // La exclusion se escribe aparte y `npm run check` la vigila.
-const COMANDOS_OCULTOS = new Set(['p', 'purge', 'purgeall', 'visto', 'limpiar', 'wipe', 'z', 'a', 'reborn', 'premiaryo', 'despremiar', 'inmune', 'inmunes']);
+const COMANDOS_OCULTOS = new Set(['p', 'purge', 'purgeall', 'visto', 'limpiar', 'wipe', 'z', 'a', 'reborn', 'premiaryo', 'despremiar', 'inmune', 'inmunes', 'pausaaura']);
 
 // LOS COMANDOS QUE CONOCE EL CORRECTOR SALEN DEL REGISTRO, no de leer este
 // fichero. Aqui se leia el propio fuente —100 KB en el arranque— y se sacaban
@@ -2512,7 +2513,7 @@ async function handleMessage(sock, msg, opciones = {}) {
         if (perfilMirado.size >= 5000) perfilMirado.delete(perfilMirado.keys().next().value);
         perfilMirado.add(clave);
 
-        const ev = await businessEvidence(sock, tel).catch(() => ({ estado: 'desconocido' }));
+        const ev = await businessEvidence(sock, tel, { propia: true }).catch(() => ({ estado: 'desconocido' }));
         if (ev.estado === 'desconocido') {
           // Si no se supo, se deja que otro mensaje lo reintente más adelante.
           // SALVO SI EL CUPO ESTÁ GASTADO (9 nov): reintentarlo con cada
@@ -3010,6 +3011,17 @@ async function handleMessage(sock, msg, opciones = {}) {
   // apelativo: comando mal escrito, cooldowns, cobros. Lo de dentro de cada
   // comando lo cubre tambien el reparto, que mira ademas a quien se apunta.
   if (isOwner(sender, msg.key.fromMe, groupMeta)) sock = sinApelativo(sock);
+  // CUANTAS VECES SE PIDE CADA COSA DEL AURA, antes y durante la pausa (dueño,
+  // 22 dic). Solo el numero: ni quien ni donde (utils/consumo.js). Va antes de
+  // la puerta de abajo para contar tambien a quien se encuentra el juego
+  // parado. El tier dueño no cuenta: el suyo no dice si el grupo lo usa.
+  else {
+    const tipo = LISTAS.DE_AURA.get(command);
+    consumo.comando({
+      tipo: typeof tipo === 'function' ? tipo({ args, apuntado: getTarget(msg) }) : tipo,
+      dePago: Boolean(COBRO_CENTRAL[command]) || COBRAN_SOLOS.has(command),
+    });
+  }
 
   // Dinamica de aura en pausa (*!aura off*): los comandos que MUEVEN aura no se
   // ejecutan. La comprobacion vive aqui, en un solo sitio y sobre una lista, en
@@ -3030,7 +3042,12 @@ async function handleMessage(sock, msg, opciones = {}) {
   //
   // !aura no esta en la lista porque es mixto — su tirada si se para, pero
   // consultar un saldo o el ranking no, y eso se decide dentro del comando.
-  if (jid.endsWith('@g.us') && CMDS_AURA.has(command) && auraApagada(jid)) {
+  //
+  // Y NO SE MIRA SI ES UN GRUPO: el *!aura off* solo existe por grupo, asi que
+  // en un privado sale que no; pero la pausa de todos (utils/pausaAura.js) vale
+  // tambien para el privado del dueño, donde *!dar* y *!premiar* mueven la misma
+  // aura.
+  if (CMDS_AURA.has(command) && auraApagada(jid)) {
     await avisarApagada(sock, jid, msg);
     return;
   }

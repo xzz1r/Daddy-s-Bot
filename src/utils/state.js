@@ -246,8 +246,32 @@ const toggleAntiLink        = (jid, enable) => setMembership('antiLinkDisabled',
 // se congela el JUEGO — los saldos, el ranking y los precios de los comandos
 // siguen intactos, así que apagarla y volver a encenderla no le quita el aura a
 // nadie ni regala descargas gratis.
-const isAuraEnabled         = (jid)         => !hasMembership('auraDisabled',        jid);
+//
+// Y ENCIMA, LA PAUSA DE TODOS LOS GRUPOS (dueño, 22 dic). Es un campo aparte
+// (`auraPausa: { desde }`) y no una lista de grupos: vale tambien para los que
+// entren despues, y al quitarla cada grupo vuelve a su propio on/off porque
+// nadie lo ha tocado. El on/off de cada uno se lee con auraEncendidaAqui. Quien
+// pone y quita la pausa es utils/pausaAura.js, que ademas congela lo que caduca.
+const pausaDeAura           = ()            => (Number.isFinite(_state?.auraPausa?.desde) ? { ..._state.auraPausa } : null);
+const auraEncendidaAqui     = (jid)         => !hasMembership('auraDisabled',        jid);
+const isAuraEnabled         = (jid)         => !pausaDeAura() && auraEncendidaAqui(jid);
 const toggleAura            = (jid, enable) => setMembership('auraDisabled',         jid, !enable);
+
+// Se escribe al momento, y si el disco falla la memoria vuelve a lo de antes:
+// un bot que cree estar en pausa y un fichero que dice que no es justo lo que
+// no puede pasar.
+async function ponerPausaDeAura(pausa) {
+  const antes = _state.auraPausa;
+  if (pausa) _state.auraPausa = { ...pausa };
+  else delete _state.auraPausa;
+  try {
+    await saveState(_state);
+  } catch (e) {
+    if (antes === undefined) delete _state.auraPausa; else _state.auraPausa = antes;
+    throw e;
+  }
+  return pausaDeAura();
+}
 
 // AUTOACEPTAR ES OPT-IN (por defecto APAGADO), y al reves que los demas modos.
 //
@@ -257,5 +281,5 @@ const toggleAura            = (jid, enable) => setMembership('auraDisabled',    
 const isAutoAceptarEnabled  = (jid)         => hasMembership('autoAceptar',          jid);
 const toggleAutoAceptar     = (jid, enable) => setMembership('autoAceptar',          jid, enable);
 
-module.exports = { vistoActivo, ponerVisto, cuandoCambieVisto, inmunesSpamGuardados, ponerInmuneSpam, lidsInmunesAprendidos, aprenderLidInmune, initState, getState, setState, isBotEnabled, toggleGroup, incrementStat, flushState, isAdminNotifyEnabled, toggleAdminNotify, isAntiAdminEnabled, toggleAntiAdmin, isAntiBusinessEnabled, toggleAntiBusiness, isAntiLinkEnabled, toggleAntiLink, isAntiFakeEnabled, toggleAntiFake, isSoloAdminsEnabled, toggleSoloAdmins, isAuraEnabled, toggleAura, isAutoAceptarEnabled, toggleAutoAceptar };
+module.exports = { vistoActivo, ponerVisto, cuandoCambieVisto, inmunesSpamGuardados, ponerInmuneSpam, lidsInmunesAprendidos, aprenderLidInmune, initState, getState, setState, isBotEnabled, toggleGroup, incrementStat, flushState, isAdminNotifyEnabled, toggleAdminNotify, isAntiAdminEnabled, toggleAntiAdmin, isAntiBusinessEnabled, toggleAntiBusiness, isAntiLinkEnabled, toggleAntiLink, isAntiFakeEnabled, toggleAntiFake, isSoloAdminsEnabled, toggleSoloAdmins, isAuraEnabled, toggleAura, pausaDeAura, ponerPausaDeAura, auraEncendidaAqui, isAutoAceptarEnabled, toggleAutoAceptar };
 

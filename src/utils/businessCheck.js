@@ -63,7 +63,9 @@ const SIN_CATEGORIA = /^(?:undefined|none|null|sin\s+definir|no\s+definida)$/i;
 // `fondo`: la consulta no la ha pedido alguien que acaba de escribir (una
 // entrada, un reintento, la precisión, un escaneo). Sale detrás de lo urgente
 // y solo gasta su parte del tope (ver getBusinessProfile en utils/ritmo.js).
-async function businessEvidence(sock, jid, { fondo = false } = {}) {
+// `propia`: no la ha pedido nadie con un comando. Es casi todo lo de aquí
+// (*!fk*, *!scan* y *!antiempresa scan* no), y lleva su propio tope, más bajo.
+async function businessEvidence(sock, jid, { fondo = false, propia = false } = {}) {
   if (!jid || typeof jid !== 'string' || !jid.endsWith('@s.whatsapp.net')) {
     // Un @lid no admite la consulta de perfil. Eso NO quiere decir que sea una
     // cuenta personal: quiere decir que por aquí no se puede saber. Antes esto
@@ -76,13 +78,13 @@ async function businessEvidence(sock, jid, { fondo = false } = {}) {
   let profile;
   try {
     const { withTimeout } = require('./helpers');
-    const { FONDO } = require('./ritmo');
+    const marca = require('./ritmo').marcaDe({ fondo, propia });
     // EL PLAZO CUENTA TAMBIÉN LA ESPERA EN LA COLA. Con 8 s, una consulta que
     // esperaba turno detrás de otras tres vencía aquí, salía «no se sabe» y la
     // consulta se hacía igual un poco después: cupo gastado y nadie leyendo la
     // respuesta, y el siguiente mensaje volvía a pedirla. Baileys ya corta él
     // solo una consulta que no contesta.
-    profile = await withTimeout(fondo ? sock.getBusinessProfile(jid, FONDO) : sock.getBusinessProfile(jid), fondo ? 120000 : 30000);
+    profile = await withTimeout(marca ? sock.getBusinessProfile(jid, marca) : sock.getBusinessProfile(jid), fondo ? 120000 : 30000);
   } catch (e) {
     // `tope`: no se preguntó, el cupo está gastado. Quien llama no lo reintenta
     // con cada mensaje: espera (ver la repesca en messageHandler).
