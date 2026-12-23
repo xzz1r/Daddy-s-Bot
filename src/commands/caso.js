@@ -29,6 +29,7 @@ const { verRacha, diaDe } = require('../utils/rachaStore');
 const { rankedUsers } = require('./count');
 const { SIN_SERVICIO } = require('../utils/auraCobro');
 const { SOLO_GRUPOS } = require('../data/avisos');
+const { pausaDeAura } = require('../utils/state');
 const { fmt, pickFresh, aviso } = require('../utils/helpers');
 
 // Rico y pobre con los mismos cortes que el resto del bot: rico es lo que
@@ -111,15 +112,21 @@ function diasEntre(a, b) {
   return Math.round((t(b) - t(a)) / 86400000);
 }
 
+//
+// `d.sinAura` es la pausa del aura: ni se mira lo que tiene ni se le juzga por
+// ello.
 function dictamen(d) {
   if (d.mensajes === 0 && !d.ultimo) return 'nunca';
   if (d.silencio !== null && d.silencio >= 30) return 'fantasmaLargo';
   if (d.silencio !== null && d.silencio >= 7) return 'fantasma';
-  if (d.aura < 0) return 'insolvente';
-  if (d.golpes >= 3) return 'reincidente';
-  if (d.cabeza > 0) return 'buscado';
+  if (!d.sinAura) {
+    if (d.aura < 0) return 'insolvente';
+    if (d.golpes >= 3) return 'reincidente';
+    if (d.cabeza > 0) return 'buscado';
+  }
   if (d.silencio !== null && d.silencio >= 2) return 'ausente';
   if (d.puestoMensajes > 0 && d.puestoMensajes <= 3) return 'pilar';
+  if (d.sinAura) return 'normal';
   // Rico y pobre miran TODO lo que tiene, caja incluida, igual que el top.
   // Con el saldo a secas, quien lo guarda todo saldria de muerto de hambre.
   const tiene = d.aura + (d.caja || 0);
@@ -164,14 +171,18 @@ async function cmdCaso(sock, msg, args, groupMeta) {
   const ladron = ladrones.find((l) => sameUser(l.jid, persona));
   const golpes = ladron ? ladron.golpes : 0;
   const botin = ladron ? ladron.total : 0;
+  // CON LA PAUSA DEL AURA, EL EXPEDIENTE SOLO HABLA DE LO QUE ESCRIBE (dueño, 23
+  // dic: «el aura debería estar callada por completo»). Ni saldo, ni banco, ni
+  // robos, ni objetivo del día, ni un veredicto sobre nada de eso.
+  const sinAura = Boolean(pausaDeAura());
   // El mismo objetivo que anuncia el cartel, con el mismo ranking que *!top*.
   // Si falla, el expediente sale igual: es un dato de mas, no el parte.
-  const objetivo = await objetivoDelDia(jid, groupMeta, porAura).catch(() => null);
+  const objetivo = sinAura ? null : await objetivoDelDia(jid, groupMeta, porAura).catch(() => null);
   const hoy = diaDe(Date.now());
   const silencio = racha.ultimo ? Math.max(0, diasEntre(racha.ultimo, hoy)) : null;
 
   const d = {
-    mensajes, aura, caja, golpes, cabeza, silencio, ultimo: racha.ultimo,
+    sinAura, mensajes, aura, caja, golpes, cabeza, silencio, ultimo: racha.ultimo,
     puestoMensajes: iM >= 0 ? iM + 1 : 0,
   };
   const tipo = dictamen(d);
@@ -180,15 +191,15 @@ async function cmdCaso(sock, msg, args, groupMeta) {
   const tag = `@${persona.split('@')[0]}`;
   const lineas = [`*EXPEDIENTE* · ${tag}`];
   lineas.push(`Mensajes: *${fmt(mensajes)}*${iM >= 0 ? ` · ${iM + 1}.º del grupo` : ''}`);
-  lineas.push(`Aura: *${fmt(aura)}*${iA >= 0 ? ` · ${iA + 1}.º` : ''}`);
+  if (!sinAura) lineas.push(`Aura: *${fmt(aura)}*${iA >= 0 ? ` · ${iA + 1}.º` : ''}`);
   // EL BANCO, EN SU LINEA Y SIEMPRE (dueño, 21 oct). Iba pegado al aura y
   // solo si habia algo dentro, y no se veia. A cero tambien se dice: que no
   // tenga nada guardado es un dato del expediente.
-  lineas.push(`Banco: *${fmt(caja)}*`);
+  if (!sinAura) lineas.push(`Banco: *${fmt(caja)}*`);
   // Sin golpes ni precio no hay linea: una fila de ceros es ruido.
   // Los golpes se podan a los siete dias (roboStore), asi que la linea lo dice:
   // «3 golpes» a secas sonaria a historial de toda la vida.
-  if (golpes > 0 || cabeza > 0) {
+  if (!sinAura && (golpes > 0 || cabeza > 0)) {
     const partes = [];
     if (golpes > 0) partes.push(`*${fmt(golpes)}* ${golpes === 1 ? 'golpe' : 'golpes'} esta semana`);
     if (botin > 0) partes.push(`*${fmt(botin)}* de botín`);
@@ -196,7 +207,7 @@ async function cmdCaso(sock, msg, args, groupMeta) {
     lineas.push(`Robos: ${partes.join(' · ')}`);
   }
   if (esObjetivoDelDia(objetivo, persona)) lineas.push('Hoy es *el objetivo del día*: robarle paga más.');
-  if (veto > 0) lineas.push('Intentó atracar la tienda y le salió mal: tiene la entrada vetada.');
+  if (!sinAura && veto > 0) lineas.push('Intentó atracar la tienda y le salió mal: tiene la entrada vetada.');
   // La racha empezo a guardarse despues que el contador: hay gente con cientos
   // de mensajes y ningun dia apuntado. A esa gente «Última vez: nunca» le
   // mentiria, asi que sin dato no hay linea.

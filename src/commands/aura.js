@@ -916,12 +916,9 @@ async function interruptor(sock, msg, sub, groupMeta) {
   // CON LA PAUSA DE TODOS LOS GRUPOS PUESTA, EL DE ESTE NO SE TOCA (dueño, 22
   // dic: «no pises el estado on/off que ya tenga cada grupo»). Contestar
   // «reanudada» seria mentira —la pausa manda—, y apagarlo por las buenas
-  // dejaria este grupo apagado al volver sin que nadie se acordara.
-  if (pausaDeAura()) {
-    return sock.sendMessage(jid, {
-      text: 'El aura está en pausa en todos los grupos, así que aquí no cambio nada. Cuando vuelva, este grupo sigue como lo tenías.',
-    }, { quoted: msg });
-  }
+  // dejaria este grupo apagado al volver sin que nadie se acordara. Y sin
+  // contestar: en la pausa el aura no habla en los grupos (dueño, 23 dic).
+  if (pausaDeAura()) return;
 
   const encender = sub === 'on' || sub === 'encender';
   await toggleAura(jid, encender);
@@ -1294,12 +1291,9 @@ async function cmdResetAura(sock, msg, groupMeta) {
   }
   // EN LA PAUSA DEL AURA NO SE RESETEA NADA (dueño, 22 dic: «no borres nada del
   // aura… tiene que poder deshacerse sin pérdidas»). Se quita la pausa y luego,
-  // si se quiere, se resetea.
-  if (pausaDeAura()) {
-    return sock.sendMessage(jid, {
-      text: 'El aura está en pausa y no se borra nada mientras dure. Primero tiene que volver.',
-    }, { quoted: msg });
-  }
+  // si se quiere, se resetea. El manejador ya no lo deja llegar: esto es la
+  // segunda cerradura, porque lo que se borra aqui no vuelve.
+  if (pausaDeAura()) return;
   // TODA LA ECONOMIA, NO SOLO LOS SALDOS. Lo pidio el dueño: la tienda, el
   // bote, los buscados, los tops, la diana del dia y las esperas se van con el
   // aura. La lista entera vive en utils/reinicioEconomia.js.

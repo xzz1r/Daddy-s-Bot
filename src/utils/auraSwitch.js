@@ -45,7 +45,13 @@ function auraApagada(jid) {
 
 // Contesta que está apagada, como mucho una vez cada AVISO_MS por grupo.
 // Devuelve siempre undefined para poder hacer `return avisarApagada(...)`.
+//
+// EN LA PAUSA DE TODOS LOS GRUPOS, EN UN GRUPO NO SE DICE NADA (dueño, 23 dic:
+// «el aura debería estar callada por completo, no enviar un aviso»). El
+// manejador ya corta antes; esto es para que ningún camino de dentro lo diga
+// por su cuenta. Lo de abajo solo lo lee el dueño, por privado.
 async function avisarApagada(sock, jid, msg) {
+  if (pausaDeAura() && String(jid).endsWith('@g.us')) return;
   const ahora = Date.now();
   const last = ultimoAviso.get(jid) || 0;
   if (ahora - last < AVISO_MS) return;

@@ -108,10 +108,12 @@ function salida(metodo, args, propia = false) {
 }
 
 // Un comando escrito por alguien que no es del tier dueño.
-//   tipo: 'juego' (tirar, apostar, robar…) | 'consulta' (saldo, top, tienda…)
+//   tipo: 'juego' (tirar, apostar, robar…) | 'consulta' (saldo, top, tienda…).
+//         Lo demas ('orden', las del dueño) no se cuenta
 //   dePago: cuesta aura cuando no hay pausa
 function comando({ tipo = null, dePago = false } = {}) {
-  if (tipo) sumar(tipo === 'juego' ? 'auraJuego' : 'auraConsulta');
+  if (tipo === 'juego') sumar('auraJuego');
+  else if (tipo === 'consulta') sumar('auraConsulta');
   if (dePago) sumar('dePago');
 }
 

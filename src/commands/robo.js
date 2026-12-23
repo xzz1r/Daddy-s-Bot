@@ -1,6 +1,6 @@
 const { isOwner, isMainOwner, isAdmin, getSender, getTarget, canonicalJid, sameUser, soloMiembros, sinEsperaAura } = require('../utils/wa');
 const { apel } = require('../utils/vocativo');
-const { auraApagada, avisarApagada, pausaDeAura, auraEncendidaAqui } = require('../utils/auraSwitch');
+const { auraApagada, avisarApagada } = require('../utils/auraSwitch');
 // ─── POR QUE HAY VOLCADOS DE AURA A MANO EN ESTE FICHERO ────────────────────
 //
 // Un robo mueve DOS ficheros: el saldo esta en aura.json y el bote, los golpes y
@@ -490,17 +490,6 @@ async function asaltarBote(sock, msg, jid, sender, groupMeta) {
   }, { quoted: msg });
 }
 
-// EN LA PAUSA DEL AURA SOLO SE VENDEN LOS PERMISOS (dueño, 22 dic).
-//
-// «Mientras dure, la tienda no vende escudo, cebo, ganzúa, amuleto ni seguro.
-// Quien lo intente no paga nada.» El socio tampoco: es un descuento, y en la
-// pausa los comandos no tienen precio, asi que se venderia algo que no hace
-// nada. El pase y el indulto si: sirven igual, y se pagan como siempre.
-//
-// Solo en la pausa de todos los grupos. Con el *!aura off* de un grupo la tienda
-// de ese grupo sigue como estaba: catalogo si, comprar no.
-const SE_VENDE_EN_PAUSA = new Set(['pase', 'indulto']);
-
 // ─── !robo tienda / !robo comprar <objeto> ───────────────────────────────────
 async function laTienda(sock, msg, jid, sender, args, groupMeta) {
   const que = (args[1] || '').toLowerCase();
@@ -516,14 +505,11 @@ async function laTienda(sock, msg, jid, sender, args, groupMeta) {
         .filter((k) => OBJETOS[k])
         .map((k) => `· *${k}* — ${fmt(OBJETOS[k].precio)} · ${OBJETOS[k].desc}`)
         .join('\n');
-    const enPausa = Boolean(pausaDeAura());
-    const lineas = enPausa
-      ? familia('PERMISOS', ['pase', 'indulto']) + '\n\n_El aura está en pausa: el resto no se vende hasta que vuelva._'
-      : [
-        familia('PARA SALIR DE CAZA', ['escudo', 'cebo', 'ganzua']),
-        familia('PARA LA MESA', ['amuleto', 'seguro', 'socio']),
-        familia('PERMISOS', ['pase', 'indulto']),
-      ].join('\n\n');
+    const lineas = [
+      familia('PARA SALIR DE CAZA', ['escudo', 'cebo', 'ganzua']),
+      familia('PARA LA MESA', ['amuleto', 'seguro', 'socio']),
+      familia('PERMISOS', ['pase', 'indulto']),
+    ].join('\n\n');
 
     // Lo que YA llevas encima. Una tienda que no te enseña tu inventario te
     // obliga a comprar a ciegas, y comprar dos escudos seguidos porque no
@@ -558,13 +544,11 @@ async function laTienda(sock, msg, jid, sender, args, groupMeta) {
 
     return sock.sendMessage(jid, {
       text: `*LA TIENDA DEL LADRÓN*\n\n${lineas}\n\n` +
-        (enPausa ? '' : `${avisoVentaja}\n\n`) +
+        `${avisoVentaja}\n\n` +
         `*LLEVAS ENCIMA*\n` +
         (llevo.length ? llevo.map(l => `· ${l}`).join('\n') : `_${pickFresh(RX.INVENTARIO_VACIO, `${jid}|inv|vacio`)}_`) +
-        (enPausa && ['escudo', 'cebo', 'socio'].some((k) => leQueda(k) > 0) ? '\n_En la pausa no corre el tiempo del escudo, el cebo ni el socio._' : '') +
         `\n\n_Se compra con *!comprar <lo que sea>*._` +
-        // En la pausa no se atraca, asi que no se invita a hacerlo.
-        (enPausa ? '' : `\n_En la caja hay *${fmt(enCaja)}*. Un ${Math.round(ATRACO.fraccionDeCompra * 100)}% de cada compra va ahí, y con *!atraco* se entra a por ella._`),
+        `\n_En la caja hay *${fmt(enCaja)}*. Un ${Math.round(ATRACO.fraccionDeCompra * 100)}% de cada compra va ahí, y con *!atraco* se entra a por ella._`,
       mentions: [sender],
     }, { quoted: msg });
   }
@@ -577,17 +561,8 @@ async function laTienda(sock, msg, jid, sender, args, groupMeta) {
   // entero dejaba el escaparate a oscuras sin motivo, y dejarlo pasar entero
   // permitia comprar con la economia en pausa. La linea esta aqui, que es donde
   // se sabe cual de las dos cosas esta pasando.
-  //
-  // EN LA PAUSA DE TODOS LOS GRUPOS SI SE VENDEN DOS COSAS (ver
-  // SE_VENDE_EN_PAUSA). Lo demas se contesta aqui, antes de mirar el saldo: no se
-  // cobra nada. Y si este grupo ademas tiene el aura apagada, manda eso.
-  if (pausaDeAura() && auraEncendidaAqui(jid)) {
-    if (!SE_VENDE_EN_PAUSA.has(que)) {
-      return sock.sendMessage(jid, {
-        text: `El aura está en pausa, así que ahora no vendo *${que}*. No te he cobrado nada.\n_Mientras tanto se venden *pase* e *indulto*._`,
-      }, { quoted: msg });
-    }
-  } else if (auraApagada(jid)) return avisarApagada(sock, jid, msg);
+  // Con la pausa de todos los grupos no se llega: ahi la tienda no contesta.
+  if (auraApagada(jid)) return avisarApagada(sock, jid, msg);
 
   // UNA COMPRA A LA VEZ POR PERSONA. El limite de un objeto de ventaja cada
   // 12 h se lee con un await y se apunta despues de cobrar, asi que dos

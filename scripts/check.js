@@ -28418,7 +28418,8 @@ const [ANA, BEA, CARLOS, DANI, EVA, FITO, GINA] = [1, 2, 3, 4, 5, 6, 7].map(g);
 const partes = [{ id: BOT, admin: 'admin' }, { id: DUENO, admin: 'superadmin' }, ...[ANA, BEA, CARLOS, DANI, EVA, FITO, GINA].map((id) => ({ id }))];
 const meta = { id: G, subject: 'G', participants: partes };
 let enviados = [];
-const sock = { user: { id: BOT }, sendPresenceUpdate: async () => {}, readMessages: async () => {}, sendReaction: async () => {},
+let presencias = 0;
+const sock = { user: { id: BOT }, sendPresenceUpdate: async () => { presencias++; }, readMessages: async () => {}, sendReaction: async () => { presencias++; },
   sendMessage: async (j, c, o) => { enviados.push({ j, c, o }); return { key: { id: 'B' + Math.random(), remoteJid: j } }; },
   groupMetadata: async (j) => ({ ...meta, id: j }), groupFetchAllParticipating: async () => ({ [G]: meta }),
   onWhatsApp: async (j) => [{ exists: true, jid: j }], groupParticipantsUpdate: async (x, ids) => ids.map((jid) => ({ jid, status: '200' })) };
@@ -28536,6 +28537,28 @@ pasos.vuelve = async () => {
 };
 pasos.corteAlVolver = async () => { await arranca(); await RB.descongelar(Date.now()); return { marcas: await RB.marcasDePausa(), estado: st.pausaDeAura() }; };
 pasos.corteAlPausar = async () => { await arranca(); await RB.congelar(Date.now()); return { marcas: await RB.marcasDePausa(), estado: st.pausaDeAura() }; };
+// CALLADA DEL TODO (dueño, 23 dic: «el aura debería estar callada por completo,
+// no enviar un aviso»). Cada nombre de la familia, de un miembro y del dueño.
+pasos.callada = async () => {
+  await arranca(); const r = {};
+  const { DE_AURA } = require('./src/handlers/comandos').construirListas({ ALIAS_ACCION: require('./src/commands/acciones').ALIAS_ACTIVOS });
+  const dice = async (q, t, o) => (await di(q, t, { ms: 60, ...o })).map((y) => y.texto).filter(Boolean).join('|');
+  const MIRAN = ['!saldo', '!ranking', '!top 5', '!tienda', '!buscados', '!guia', '!hoy', '!caja', '!bote', '!salod', '!top 5 los mas feos'];
+  r.antes = {}; for (const t of MIRAN) { r.antes[t] = await dice(EVA, t); extra += 31000; }
+  r.casoAntes = await dice(EVA, '!caso', { mencion: CARLOS }); r.menuAntes = await dice(DUENO, '!menu'); r.todoAntes = await dice(DUENO, '!help todo');
+  await di(DUENO, '!pausaaura on'); r.pausa = Boolean(st.pausaDeAura()); presencias = 0; r.hablan = [];
+  const nombres = [...DE_AURA.keys()].filter((n) => !['premiaryo', 'despremiar'].includes(n));
+  const prueba = async (q, t, mencion) => { const x = await di(q, t, { mencion, ms: 8 }); if (x.length || presencias) r.hablan.push(t + ': ' + (x.map((y) => y.texto).join('|') || 'escribiendo…').slice(0, 60)); presencias = 0; };
+  for (const [quien, otro] of [[EVA, BEA], [DUENO, EVA]]) for (const n of nombres) { await prueba(quien, '!' + n); await prueba(quien, '!' + n + ' 100', otro); }
+  for (const t of ['!premiaryo 500', '!despremiar 10', '!aura on', '!aura off', '!aura top', '!banco meter 10', '!comprar pase', '!robo tienda', '!top 5', '!top 10', '!salod', '!robr']) await prueba(DUENO, t);
+  r.cuantos = nombres.length; await new Promise((q) => setTimeout(q, 400)); r.tarde = enviados.length; extra += 31000;
+  r.tema = await dice(EVA, '!top 5 los mas feos'); r.otraErrata = await dice(EVA, '!pign');
+  r.caso = await dice(EVA, '!caso', { mencion: CARLOS }); r.menus = [];
+  for (const q of [EVA, DUENO]) for (const t of ['!menu', '!help todo']) r.menus.push(await dice(q, t));
+  r.privado = await dice(DUENO, '!saldo', { en: DUENO, ms: 200 }); r.privadoTira = await dice(DUENO, '!aura', { en: DUENO, ms: 200 });
+  await di(DUENO, '!pausaaura off'); r.vuelve = !st.pausaDeAura(); r.luego = await dice(EVA, '!saldo');
+  return r;
+};
 // Un duelo pendiente y una apuesta ya cobrada, con la pausa cayendo en medio.
 pasos.aMedias = async () => {
   await arranca(); const r = {}; const dos = async () => [await A.getAura(G, EVA), await A.getAura(G, BEA)];
@@ -28691,11 +28714,8 @@ pasos.mideLuego = async () => { await arranca(); C.arrancar(); return { hoy: C.h
       // Escribir un comando también es escribir, y eso paga: nada más.
       const jugado = dif(p.s0, p.trasJuego).filter((d) => !/^EVA/.test(d)), deJugar = p.trasJuego.EVA - p.s0.EVA;
       exige(!jugado.length && deJugar >= 0 && deJugar <= 50, `con la pausa puesta algo del juego mueve aura: ${dif(p.s0, p.trasJuego).join(' · ')}`);
-      for (const o of ['escudo', 'cebo', 'ganzua', 'amuleto', 'seguro', 'socio']) {
-        exige(p.tienda[o].cobra === 0, `la tienda vende ${o} en la pausa y cobra ${p.tienda[o].cobra}: no sirve hasta que vuelva`);
-      }
-      const compras = p.tienda.pase.cobra + p.tienda.indulto.cobra;
-      exige(p.tienda.pase.cobra > 0 && p.tienda.indulto.cobra > 0, `el pase y el indulto se siguen usando y ya no se venden: ${j(p.tienda)}`);
+      for (const [o, x] of Object.entries(p.tienda)) exige(x.cobra === 0 && !x.dice, `en la pausa la tienda vende ${o}, cobra o contesta: ${j(x)}`);
+      exige(!p.catalogo && Object.values(p.juego).every((x) => !x), `en la pausa el aura contesta en el grupo («callada por completo»): ${j([p.catalogo.slice(0, 80), p.juego])}`);
 
       exige(p.foto.banco.ANA > 0 && p.foto.bote > 0 && p.foto.caja > 0 && p.foto.recompensas.CARLOS > 0, `la partida de prueba no tiene de todo, y comparar cero con cero no prueba nada: ${j(p.foto)}`);
 
@@ -28706,18 +28726,18 @@ pasos.mideLuego = async () => { await arranca(); C.arrancar(); return { hoy: C.h
       exige(e.racha.gana > v7 && !e.racha.dicho.length, `en la pausa una racha de siete días no se paga, o se canta en el grupo: ${j(e.racha)}`);
       exige(e.gratis.G.cobra === 0 && e.gratis.APAGADO.cobra === 0, `un comando con precio cobra en la pausa (dueño: «mientras esté la pausa los comandos no tienen precio»): ${j(e.gratis)}`);
       exige(e.cartel.every((c) => !c) && e.franjaIgual, `el cartel del día sale con el aura en pausa, o gasta su franja: ${j(e.cartel)}`);
-      exige(/pausa/i.test(e.reset) && !dif(p.foto.saldos, e.foto.saldos).some((d) => !/^(DANI|EVA)/.test(d)), `*!resetaura* borra en plena pausa: ${j(e.reset)}`);
+      exige(!e.reset && !e.on && !e.off && !dif(p.foto.saldos, e.foto.saldos).some((d) => !/^(DANI|EVA)/.test(d)), `*!resetaura* borra en plena pausa, o el aura contesta al dueño en el grupo: ${j([e.reset, e.on, e.off])}`);
       exige(e.propio.G === true && e.propio.APAGADO === false, `*!aura on/off* cambia el de un grupo en la pausa: ${j(e.propio)}`);
 
       // Ocho días después, otro proceso, y se quita.
       const v = paso('vuelve', T + 8 * DIA + MIN);
       exige(Boolean(v.pausa) && /ha pasado la semana/i.test(v.ya), `a los ocho días y con un reinicio la pausa ya no está, o no se avisa al dueño: ${j(v.ya)}`);
       exige(!v.despues && v.estado.G && v.estado.NUEVO && !v.estado.APAGADO, `al quitarla no vuelve cada grupo a como estaba: ${j(v.estado)}`);
-      const sobran = dif(p.foto, v.foto).filter((d) => !CORRE.test(d) && !/^(saldos\.(DANI|EVA)|objetos\.EVA|caja)/.test(d));
+      const sobran = dif(p.foto, v.foto).filter((d) => !CORRE.test(d) && !/^saldos\.(DANI|EVA)/.test(d));
       exige(!sobran.length, `ocho días de pausa han cambiado algo que no debía: ${sobran.join(' · ')}`);
       exige(v.foto.saldos.DANI === p.foto.saldos.DANI + e.escribir.gana, `a quien escribe no le queda lo ganado: ${p.foto.saldos.DANI} → ${v.foto.saldos.DANI}, y ganó ${e.escribir.gana}`);
-      const deEva = v.foto.saldos.EVA - (p.foto.saldos.EVA - compras);
-      exige(deEva >= 0 && deEva <= 50, `a quien compró en la pausa le falta aura: ${p.foto.saldos.EVA} − ${compras} → ${v.foto.saldos.EVA}`);
+      const deEva = v.foto.saldos.EVA - p.foto.saldos.EVA;
+      exige(deEva >= 0 && deEva <= 50, `a quien intentó jugar y comprar en la pausa le falta aura: ${p.foto.saldos.EVA} → ${v.foto.saldos.EVA}`);
       exige(p.foto.objetos.ANA.escudo > 200 && Math.abs(v.foto.objetos.ANA.escudo - p.foto.objetos.ANA.escudo) <= 2 && v.foto.golpes === p.foto.golpes && p.foto.golpes > 0,
         `el escudo o los golpes de la semana no conservan su tiempo: ${j(p.foto.objetos.ANA)} → ${j(v.foto.objetos.ANA)}, golpes ${p.foto.golpes} → ${v.foto.golpes}`);
       exige(!dif(v.congelada, v.foto).length, `quitarla mueve algo por el camino: ${dif(v.congelada, v.foto).join(' · ')}`);
@@ -28736,8 +28756,22 @@ pasos.mideLuego = async () => { await arranca(); C.arrancar(); return { hoy: C.h
       pon('pausado');
       { const x = lee('pausado', 'robo.json'); delete x.__pausa; fs.writeFileSync(path.join(datos, 'robo.json'), j(x)); }
       const sr = paso('mira', T + 9 * DIA);
-      exige(sr.pausa && !dif(e.foto, sr.foto).filter((d) => !CORRE.test(d) && !/^objetos\.EVA\.(pase|indulto)/.test(d)).length,
+      exige(sr.pausa && !dif(e.foto, sr.foto).filter((d) => !CORRE.test(d)).length,
         `con un robo.json sin su marca se pierde lo congelado: ${dif(e.foto, sr.foto).join(' · ')}`);
+
+      // Callada del todo: ni un aviso, ni «escribiendo…», ni el nombre en un menú.
+      pon('sembrado'); const c = paso('callada', T + MIN);
+      const mudos = Object.entries(c.antes).filter(([, x]) => !x).map(([t]) => t);
+      exige(!mudos.length && /Aura:/.test(c.casoAntes) && /saldo/.test(c.antes['!salod']) && /AURA Y ROBO/.test(c.menuAntes) && /resetaura/.test(c.todoAntes), `sin pausa el aura no contesta (${mudos.join(', ')}): lo de abajo no probaría nada`);
+      exige(c.pausa && c.cuantos > 45 && !c.hablan.length && !c.tarde, `con la pausa puesta el aura habla en el grupo («callada por completo, no enviar un aviso»): ${c.hablan.slice(0, 6).join(' · ')} (${c.hablan.length} de ${c.cuantos})`);
+      exige(c.tema && /pin/.test(c.otraErrata), `la pausa calla también lo que no es aura: *!top 5 <tema>* → ${j(c.tema)}, *!pign* → ${j(c.otraErrata)}`);
+      exige(/Mensajes:/.test(c.caso) && !/aura|banco:|robo|objetivo del día|tienda/i.test(c.caso), `el expediente sigue hablando de aura en la pausa: ${j(c.caso)}`);
+      const { _dictamen } = require(path.join(R, 'src/commands/caso')), vecino = { mensajes: 9, silencio: 0, ultimo: 'hoy', puestoMensajes: 9, caja: 0 };
+      const juzga = [{ aura: -5 }, { aura: 9, golpes: 9 }, { aura: 9, cabeza: 9 }, { aura: 99999 }, { aura: 1 }].map((x) => ({ golpes: 0, cabeza: 0, ...vecino, ...x }));
+      exige(new Set(juzga.map(_dictamen)).size === 5 && juzga.every((x) => _dictamen({ ...x, sinAura: true }) === 'normal'), `el veredicto del expediente juzga por el aura en la pausa: ${j(juzga.map((x) => _dictamen({ ...x, sinAura: true })))}`);
+      const nombra = c.menus.flatMap((t) => t.split('\n').filter((l) => /aura|robo|!(saldo|banco|tienda|ranking|hoy|casino|duel|dar|premiar|lock)\b|`\d|cuesta|pausa/i.test(l)));
+      exige(c.menus.every((t) => /HERRAMIENTAS/.test(t) && /ACTIVIDAD/.test(t) && !/\n{3}/.test(t)) && !nombra.length, `el menú sigue nombrando el aura en la pausa, o sale roto: ${nombra.slice(0, 4).join(' · ')}`);
+      exige(c.privado && c.privadoTira && c.vuelve && c.luego, `por privado el dueño se queda sin respuesta, o *!pausaaura off* desde el grupo no la quita: ${j([c.privado, c.privadoTira, c.vuelve, c.luego])}`);
 
       // Un duelo sin contestar y una apuesta cobrada, con la pausa en medio.
       pon('sembrado'); const m = paso('aMedias', T + MIN);
@@ -28797,11 +28831,11 @@ pasos.mideLuego = async () => { await arranca(); C.arrancar(); return { hoy: C.h
         `la medida no cuenta bien los envíos o los comandos de aura (y el dueño no cuenta): ${j(n)}, salieron ${d.salen}`);
       exige(n.fotosPropias >= 1 && n.fotosPedidas === 1 && n.perfilesPropias === 1 && n.perfilesPedidas === 1 && n.latidos === 1, `la medida mezcla lo que mira el bot con lo que pide alguien: ${j(n)}`);
       // Y que cuente todos los comandos de aura, también el que se añada mañana:
-      // los tres que faltan son solo del dueño, que no cuenta.
+      // los tres del dueño van como 'orden', que no se cuenta.
       const { FAMILIAS, construirListas } = require(path.join(R, 'src/handlers/comandos'));
       const { DE_AURA } = construirListas({ ALIAS_ACCION: require(path.join(R, 'src/commands/acciones')).ALIAS_ACTIVOS });
       const delAura = FAMILIAS.filter((f) => f.nombres && /de\('(?:aura|robo|vault|duel|dar)'\)|\b(?:aura|robo|vault)\('|cmdCasino/.test(String(f.hace))).flatMap((f) => f.nombres);
-      const sinContar = delAura.filter((c) => !DE_AURA.has(c) && !['resetaura', 'premiaryo', 'despremiar'].includes(c));
+      const sinContar = delAura.filter((c) => !DE_AURA.has(c));
       exige(delAura.length > 40 && !sinContar.length, `la medida no cuenta estos comandos de aura (ponles deAura en comandos.js): ${sinContar.join(', ') || delAura.length}`);
       const CLAVES = new Set(['mensajes', 'borrados', 'ediciones', 'reacciones', 'fotosPropias', 'fotosPedidas', 'perfilesPropias', 'perfilesPedidas', 'infoPropias', 'infoPedidas', 'numerosPropias', 'numerosPedidas', 'lotes', 'auraJuego', 'auraConsulta', 'dePago', 'latidos']);
       exige(!/@|34600|120363|Privado/.test(d.fichero) && Object.entries(n).every(([k, x]) => CLAVES.has(k) && Number.isInteger(x)), `la medida guarda algo que no es un recuento («sin nombres ni números»): ${d.fichero}`);

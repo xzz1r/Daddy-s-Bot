@@ -324,4 +324,9 @@ function textoSinSaldo(concepto, { precio, saldo }, jid) {
     `_Cuesta *${fmt(precio)}*${doble} y tienes *${fmt(saldo)}*. ${cierre}_`;
 }
 
-module.exports = { cobrar, devolver, textoSinSaldo, MISERIA, HABLA_MAS, SIN_SERVICIO, esSinServicio, RAFAGA, SIN_RAFAGA, usosDe, _usos: usos };
+// LA COLETILLA DE LOS FALLOS. En la pausa del aura nada cuesta, asi que decir que
+// no se ha cobrado es hablar del aura sin venir a cuento (dueño, 23 dic: «el
+// aura debería estar callada por completo»).
+const notaSinCobro = () => (pausaDeAura() ? '' : ' No te he cobrado.');
+
+module.exports = { cobrar, devolver, textoSinSaldo, notaSinCobro, MISERIA, HABLA_MAS, SIN_SERVICIO, esSinServicio, RAFAGA, SIN_RAFAGA, usosDe, _usos: usos };

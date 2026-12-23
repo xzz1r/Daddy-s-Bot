@@ -13,7 +13,7 @@
 const fs = require('fs-extra');
 const { traer, buscar, buscarVarios, enlaceDe, plataformaDe, esPerfil, hayComoTraer, datosDeGif, prepararGif, PLATAFORMAS } = require('../utils/redes');
 const { getSender, canonicalJid } = require('../utils/wa');
-const { cobrar, devolver, textoSinSaldo, SIN_SERVICIO } = require('../utils/auraCobro');
+const { cobrar, devolver, textoSinSaldo, notaSinCobro, SIN_SERVICIO } = require('../utils/auraCobro');
 const logger = require('../utils/logger');
 const progreso = require('../utils/progreso');
 const miniatura = require('../utils/miniatura');
@@ -310,14 +310,14 @@ async function hazRed(sock, msg, args, groupMeta, plataforma, consultaDada = nul
     if (colaLlena) olvidarUso(quien);
     const num = `@${String(quienCanon).split('@')[0]}`;
     const texto = colaLlena
-      ? `${num} ahora mismo hay cola de descargas. Espera un momento y vuelve a pedirlo. No te he cobrado.`
+      ? `${num} ahora mismo hay cola de descargas. Espera un momento y vuelve a pedirlo.${notaSinCobro()}`
       : porTamano
-      ? `${num} ese vídeo ${e.message.replace(/^.*?(pesa)/, '$1')} MB. No te he cobrado.`
+      ? `${num} ese vídeo ${e.message.replace(/^.*?(pesa)/, '$1')} MB.${notaSinCobro()}`
       : sinVideo || sinResultados
-        ? `${num} ${e.message}. No te he cobrado.`
+        ? `${num} ${e.message}.${notaSinCobro()}`
         : busqueda
-          ? `${num} no he podido buscar en ${nombre} ahora mismo. No te he cobrado.`
-          : `${num} no he podido traerlo de ${nombre}. No te he cobrado.`;
+          ? `${num} no he podido buscar en ${nombre} ahora mismo.${notaSinCobro()}`
+          : `${num} no he podido traerlo de ${nombre}.${notaSinCobro()}`;
     // La busqueda no borra el mensaje, asi que el aviso puede citarlo y no
     // hace falta la mencion.
     // Sin la mención por delante, la frase empezaba en minúscula: «no he
@@ -349,7 +349,7 @@ async function hazRed(sock, msg, args, groupMeta, plataforma, consultaDada = nul
     } catch (e) {
       logger.warn(`${plataforma}: no pude mandar el texto del tuit (${e.message})`);
       await devolverAura();
-      return sock.sendMessage(jid, { text: `@${String(quienCanon).split('@')[0]} no he podido mandarlo. No te he cobrado.`, ...deQuien });
+      return sock.sendMessage(jid, { text: `@${String(quienCanon).split('@')[0]} no he podido mandarlo.${notaSinCobro()}`, ...deQuien });
     }
     return undefined;
   }
@@ -530,7 +530,7 @@ async function hazRed(sock, msg, args, groupMeta, plataforma, consultaDada = nul
     logger.warn(`${plataforma}: no pude mandarlo (${e.message})`);
     await devolverAura();
     return sock.sendMessage(jid, {
-      text: `@${String(quienCanon).split('@')[0]} lo bajé pero WhatsApp no lo aceptó. No te he cobrado.`,
+      text: `@${String(quienCanon).split('@')[0]} lo bajé pero WhatsApp no lo aceptó.${notaSinCobro()}`,
       ...deQuien,
     });
   } finally {

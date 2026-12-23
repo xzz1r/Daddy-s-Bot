@@ -72,20 +72,28 @@ respuesta le llega al privado, y al grupo no se le dice nada. **Quitarla o
 borrar el aura lo decide él**: a los siete días no pasa nada solo; `npm run
 estado` avisa y enseña los números.
 
+- **Callada del todo en los grupos** (dueño, 23 dic, con el aviso de «está en
+  pausa» que salía cada cinco minutos: «el aura debería estar callada por
+  completo, no enviar un aviso, se supone que no debe hacer más spam ni parecer
+  automatización»). Ningún comando de aura contesta en un grupo, ni los de
+  mirar (`!saldo`, `!ranking`, `!hoy`, `!banco`, `!tienda`), ni al dueño: ni
+  aviso ni «escribiendo…». Es una sola puerta en `messageHandler.js`, por el
+  `deAura` de la fila; `!pausaaura` no lo lleva porque es la que la quita. El
+  menú, `!help todo`, el corrector, `!caso` y el «No te he cobrado» de los
+  fallos tampoco la nombran. Por privado al dueño se le sigue contestando. No
+  se vuelve a poner un aviso.
 - **Un interruptor para todos los grupos**, también los nuevos (`auraPausa` en
   `state.json`). El on/off de cada grupo no se toca, y mientras dura, `!aura
-  on/off` y `!resetaura` contestan que está en pausa y no hacen nada. No se
-  tira, apuesta, roba ni transfiere, y el banco solo se mira. Escribir paga
-  como siempre, sin avisos, y el cartel del día no sale ni gasta su franja.
+  on/off` y `!resetaura` no hacen nada. Escribir paga como siempre, sin avisos,
+  y el cartel del día no sale ni gasta su franja.
 - **Los comandos no tienen precio** (dueño: «mientras esté la pausa los
   comandos no tienen precio»), tampoco en un grupo con el aura apagada. Con
   `!aura off` y sin la pausa se sigue cobrando como siempre.
 - **Se para el reloj de lo que no se puede usar**: golpes de la semana,
   buscados y recompensas, escudo, cebo y socio (solo es un descuento en los
   comandos, y ahora son gratis). Al volver, a cada uno le queda lo que le
-  quedaba. El pase, el indulto y el veto de la tienda siguen corriendo. En la
-  pausa solo se venden el pase y el indulto; lo demás contesta que no y no
-  cobra.
+  quedaba. El pase, el indulto y el veto de la tienda siguen corriendo: los
+  comprados valen hasta que se acaben, y en la pausa no se vende nada.
 - `roboStore.js` mira la hora con `ahoraJuego()`, no con `Date.now()`: una
   caducidad nueva en `robo.json` se apunta en `ahoraDe` y en `moverFechas`, o
   la pausa se la come. Son dos marcas en dos ficheros y **el orden de las
@@ -97,7 +105,8 @@ manda el bot, qué fotos y perfiles mira solo y cuáles porque alguien los pide,
 y cuántas veces se piden comandos de aura. Solo recuentos, sin nombres, números
 ni grupos, y el tier dueño no cuenta. `npm run estado` compara antes, durante y
 después; con `-- -v`, día a día. Solo la escribe el bot en marcha. Un comando de
-aura nuevo lleva `deAura` en su fila de `comandos.js`. Capa 192.
+aura nuevo lleva `deAura` en su fila de `comandos.js` (`'orden'` si es del
+dueño: no se cuenta): sin eso, ni se cuenta ni se calla en la pausa. Capa 192.
 
 ## El banco cobra al meter y al sacar
 

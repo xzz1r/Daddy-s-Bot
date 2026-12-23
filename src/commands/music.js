@@ -3,7 +3,7 @@ const { cleanTemp } = require('../utils/helpers');
 const { incrementStat } = require('../utils/state');
 const { getCached, setCached, listCached, clearCache } = require('../utils/musicCache');
 const { getSender, canonicalJid, isMainOwner } = require('../utils/wa');
-const { cobrar, devolver, textoSinSaldo, SIN_SERVICIO } = require('../utils/auraCobro');
+const { cobrar, devolver, textoSinSaldo, notaSinCobro, SIN_SERVICIO } = require('../utils/auraCobro');
 const { fraseCooldown, PLAY } = require('../data/cooldownPhrases');
 const { bloqueCooldown } = require('../utils/formatoJuego');
 const logger = require('../utils/logger');
@@ -150,7 +150,7 @@ async function cmdPlay(sock, msg, args, groupMeta) {
     if (bytes > MAX_BYTES) {
       await reembolsar();
       salida = await sock.sendMessage(jid, {
-        text: `Esa canción pesa ${(bytes / 1048576).toFixed(1)}MB y WhatsApp no deja pasar de 16MB. No te he cobrado.`,
+        text: `Esa canción pesa ${(bytes / 1048576).toFixed(1)}MB y WhatsApp no deja pasar de 16MB.${notaSinCobro()}`,
       }, { quoted: msg });
       return salida;
     }

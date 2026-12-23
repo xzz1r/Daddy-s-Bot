@@ -36,8 +36,12 @@
 //   deAura      es de la familia del aura, y `npm run estado` cuenta cuantas
 //               veces se pide (utils/consumo.js): 'juego' si la mueve o lo
 //               intenta, 'consulta' si solo la mira. Una fila con `aura` es
-//               'juego' y una con `consulta`, 'consulta', sin decirlo. Una
-//               funcion si depende de lo escrito
+//               'juego' y una con `consulta`, 'consulta', sin decirlo. 'orden'
+//               si es del dueño: no se cuenta. Una funcion si depende de lo
+//               escrito, y null si lo escrito no es de aura (*!top 5 <tema>*).
+//               Con la pausa de todos los grupos, lo que sea de la familia no
+//               contesta NADA en un grupo (dueño, 23 dic): lo que no lo diga
+//               aqui, seguira hablando
 //   media       su texto acompaña a una foto/video; la moderacion no lo toma
 //               por media suelta
 //   aOtro       va contra otra persona. Si esa persona resulta ser el BOT (lo
@@ -89,6 +93,8 @@ const porcentaje = (nombres, fn) => ({
 // en su cabeza, y el contenedor se lo inventa el bot. Se reinyecta el
 // subcomando delante de los argumentos y se llama al mismo sitio de siempre:
 // una sola implementacion, dos puertas.
+// *!top 5 los mas feos*: un sorteo con tema, no el ranking del aura.
+const esTopDeTema = (command, args) => command === 'top' && ['5', '10'].includes(args[0]) && args.length > 1;
 const aura = (sub) => (c) => c.de('aura').cmdAura(c.sock, c.msg, [sub, ...c.args], c.meta);
 const robo = (sub) => (c) => c.de('robo').cmdRobo(c.sock, c.msg, [sub, ...c.args], c.meta);
 const vault = (sub) => (c) => c.de('vault').cmdVault(c.sock, c.msg, [sub, ...c.args], c.meta);
@@ -307,8 +313,9 @@ const FAMILIAS = [
   // palabra, es el ranking: no silencio.
   // En el menu sale como *!ranking*: *!top* a secas se confundia con *!top5* y
   // *!top10* (lo dijo el dueño, 11 oct). Sigue valiendo por costumbre.
-  { nombres: ['ranking', 'top', 'auratop'], meta: true, deAura: 'consulta',
-    hace: (c) => (c.command === 'top' && ['5', '10'].includes(c.args[0]) && c.args.length > 1
+  { nombres: ['ranking', 'top', 'auratop'], meta: true,
+    deAura: ({ command, args }) => (esTopDeTema(command, args) ? null : 'consulta'),
+    hace: (c) => (esTopDeTema(c.command, c.args)
       ? c.de('topsRandom').cmdTopRandom(c.sock, c.msg, Number(c.args[0]), c.args.slice(1), c.meta)
       : aura('top')(c)) },
   { nombres: ['hoy'], meta: true, deAura: 'consulta', hace: aura('hoy') },
@@ -322,7 +329,7 @@ const FAMILIAS = [
   // larga que haga falta sin estorbar a nadie. Sin argumentos: es la guia.
   { nombres: ['guia', 'aurahelp', 'guiaaura'], meta: true, deAura: 'consulta',
     hace: (c) => c.de('aura').cmdAura(c.sock, c.msg, ['info'], c.meta) },
-  { nombres: ['resetaura'], meta: true,
+  { nombres: ['resetaura'], meta: true, deAura: 'orden',
     hace: (c) => c.de('aura').cmdResetAura(c.sock, c.msg, c.meta) },
   { nombres: ['mog', 'moggear'], meta: true, cobro: 'mog', aOtro: true,
     hace: (c) => c.de('mog').cmdMog(c.sock, c.msg, c.meta) },
@@ -337,11 +344,11 @@ const FAMILIAS = [
   // La misma aura para uno mismo, OCULTA (COMANDOS_OCULTOS). Sin `aura`: con el
   // aura apagada, el aviso de «apagada» le contestaria a cualquiera y
   // delataria que el comando existe.
-  { nombres: ['premiaryo'], meta: true,
+  { nombres: ['premiaryo'], meta: true, deAura: 'orden',
     hace: (c) => c.de('dar').cmdPremiarYo(c.sock, c.msg, c.args, c.meta) },
   // Y quemar aura propia, también OCULTO y solo del dueño principal. Sin
   // `aura`, por lo mismo que *!premiaryo*. Ver cmdDespremiar en dar.js.
-  { nombres: ['despremiar'], meta: true,
+  { nombres: ['despremiar'], meta: true, deAura: 'orden',
     hace: (c) => c.de('dar').cmdDespremiar(c.sock, c.msg, c.args, c.meta) },
 
   // ─── El robo y su tienda ───────────────────────────────────────────────────
@@ -370,8 +377,8 @@ const FAMILIAS = [
   { nombres: ['inmune', 'inmunes'], meta: true,
     hace: (c) => c.de('inmune').cmdInmune(c.sock, c.msg, c.args, c.meta) },
   // !pausaaura — la pausa del aura en todos los grupos. Oculto y solo del dueño
-  // principal: ver commands/pausaAura.js. Sin `aura`: con la pausa puesta tiene
-  // que poder quitarla, y el aviso de «en pausa» lo delataria.
+  // principal: ver commands/pausaAura.js. Sin `aura` ni `deAura`: con la pausa
+  // puesta el aura no contesta en los grupos, y esta es la que la quita.
   { nombres: ['pausaaura'], meta: true,
     hace: (c) => c.de('pausaAura').cmdPausaAura(c.sock, c.msg, c.args, c.meta) },
   // LA CAJA. Los verbos tienen nombre propio porque nadie escribe "!vault lock"
@@ -453,7 +460,7 @@ function construirListas({ ALIAS_ACCION, familiaDe = null }) {
   const EJECUTA = new Map();
   // Nombre -> true | 'mencion' (ver `aOtro`).
   const A_OTRO = new Map();
-  // Nombre -> 'juego' | 'consulta' | funcion (ver `deAura`).
+  // Nombre -> 'juego' | 'consulta' | 'orden' | funcion (ver `deAura`).
   const DE_AURA = new Map();
   FAMILIAS.forEach((f, i) => {
     const nombres = f.grupo ? [...(grupos[f.grupo] || [])] : f.nombres;

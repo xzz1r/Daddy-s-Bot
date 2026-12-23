@@ -986,6 +986,13 @@ Una apuesta cobra y paga en la misma vuelta, y la pausa no la corta; un duelo
 sin contestar se queda esperando y no ha cobrado nada. Lo que vive en memoria
 (esperas de tiradas y robos, los 90 s del contrarrobo) no se para: se acaba.
 
+En un grupo no contesta nada del aura (dueño, 23 dic). La puerta está en
+`messageHandler.js`, después de contar el comando y antes del «escribiendo…» y
+del cobro: `deAura` de la fila, resuelto con lo escrito, y `pausaDeAura()`. Por
+eso *!top 5 <tema>*, que es un sorteo, devuelve `null` y sigue saliendo.
+`avisarApagada` tampoco habla en un grupo con la pausa puesta, por si un camino
+de dentro la llama; el *!aura off* de un grupo sigue avisando como siempre.
+
 La copia de `npm run seguro` es el paracaídas, no la forma de volver: se vuelve
 con *!pausaaura off*. Restaurarla se llevaría también lo que se ha escrito esa
 semana. La capa 192 siembra una partida, la pausa, avanza ocho días, arranca

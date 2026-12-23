@@ -2,7 +2,7 @@ const fs = require('fs');
 const { pickFresh, withTimeout } = require('../utils/helpers');
 const config = require('../config');
 const { isBotEnabled, incrementStat, isAntiLinkEnabled, isSoloAdminsEnabled, isAntiBusinessEnabled, vistoActivo } = require('../utils/state');
-const { auraApagada, avisarApagada } = require('../utils/auraSwitch');
+const { auraApagada, avisarApagada, pausaDeAura } = require('../utils/auraSwitch');
 const { cobrar: cobrarAura, devolver: devolverAura, textoSinSaldo, esSinServicio } = require('../utils/auraCobro');
 const { increment: incrementMsgCount } = require('../utils/messageCounter');
 const { aprenderDeMensaje } = require('../utils/usuarios');
@@ -1473,7 +1473,12 @@ function sugerenciasComando(escrito) {
   // luego del mas corto al mas largo, para que el orden en que se ofrecen no
   // dependa de en que linea se escribio cada comando.
   const porFamilia = new Map();
+  // En la pausa del aura, lo suyo no se ofrece: seria mandar a alguien a un
+  // comando que no contesta. Se quita AQUI y no de la lista de arriba, para que
+  // *!robr* se quede sin respuesta en vez de llevarse el siguiente parecido.
+  const enPausa = Boolean(pausaDeAura());
   for (const c of cerca) {
+    if (enPausa && LISTAS.DE_AURA.has(c)) continue;
     const f = LISTAS.FAMILIA.get(c) || c;
     if (!porFamilia.has(f)) porFamilia.set(f, c);
   }
@@ -3010,18 +3015,26 @@ async function handleMessage(sock, msg, opciones = {}) {
   // Si escribe el tier dueño, nada de lo que conteste el bot desde aqui lleva
   // apelativo: comando mal escrito, cooldowns, cobros. Lo de dentro de cada
   // comando lo cubre tambien el reparto, que mira ademas a quien se apunta.
+  // Si lo escrito es de la familia del aura, y de que tipo (`deAura` en
+  // comandos.js). Lo miran la medida y el silencio de la pausa, aqui debajo.
+  let deAura = LISTAS.DE_AURA.get(command) || null;
+  if (typeof deAura === 'function') deAura = deAura({ command, args, apuntado: getTarget(msg) });
   if (isOwner(sender, msg.key.fromMe, groupMeta)) sock = sinApelativo(sock);
   // CUANTAS VECES SE PIDE CADA COSA DEL AURA, antes y durante la pausa (dueño,
   // 22 dic). Solo el numero: ni quien ni donde (utils/consumo.js). Va antes de
   // la puerta de abajo para contar tambien a quien se encuentra el juego
   // parado. El tier dueño no cuenta: el suyo no dice si el grupo lo usa.
   else {
-    const tipo = LISTAS.DE_AURA.get(command);
-    consumo.comando({
-      tipo: typeof tipo === 'function' ? tipo({ args, apuntado: getTarget(msg) }) : tipo,
-      dePago: Boolean(COBRO_CENTRAL[command]) || COBRAN_SOLOS.has(command),
-    });
+    consumo.comando({ tipo: deAura, dePago: Boolean(COBRO_CENTRAL[command]) || COBRAN_SOLOS.has(command) });
   }
+
+  // CON LA PAUSA DE TODOS LOS GRUPOS, EL AURA NO DICE NADA EN NINGUNO (dueño, 23
+  // dic: «el aura debería estar callada por completo, no enviar un aviso, se
+  // supone que no debe hacer más spam ni parecer automatización»). Ni el juego
+  // ni las consultas ni las ordenes, lo escriba quien lo escriba, y sin el
+  // «escribiendo…». La pausa se pone y se quita con *!pausaaura*, que no es de
+  // esta familia; y por privado al dueño se le sigue contestando.
+  if (deAura && jid.endsWith('@g.us') && pausaDeAura()) return;
 
   // Dinamica de aura en pausa (*!aura off*): los comandos que MUEVEN aura no se
   // ejecutan. La comprobacion vive aqui, en un solo sitio y sobre una lista, en
@@ -3046,7 +3059,8 @@ async function handleMessage(sock, msg, opciones = {}) {
   // Y NO SE MIRA SI ES UN GRUPO: el *!aura off* solo existe por grupo, asi que
   // en un privado sale que no; pero la pausa de todos (utils/pausaAura.js) vale
   // tambien para el privado del dueño, donde *!dar* y *!premiar* mueven la misma
-  // aura.
+  // aura. Ahi si se contesta que esta en pausa; en un grupo ya se ha salido
+  // arriba sin decir nada.
   if (CMDS_AURA.has(command) && auraApagada(jid)) {
     await avisarApagada(sock, jid, msg);
     return;

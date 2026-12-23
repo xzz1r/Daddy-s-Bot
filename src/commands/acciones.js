@@ -22,7 +22,7 @@ const { urlSegura, DestinoProhibido } = require('../utils/redSegura');
 const fs = require('fs-extra');
 const path = require('path');
 const { getSender, getTarget, sameUser, isOwner, isMainOwner, canonicalJid, indexGroupMeta, resolverLid } = require('../utils/wa');
-const { cobrar, devolver, textoSinSaldo } = require('../utils/auraCobro');
+const { cobrar, devolver, textoSinSaldo, notaSinCobro } = require('../utils/auraCobro');
 const { pickFresh, tempFile, cleanTemp, ffmpegSemaphore } = require('../utils/helpers');
 const { ffmpegPath } = require('../utils/ffmpeg');
 const { spawn } = require('child_process');
@@ -1340,7 +1340,7 @@ function hazAccion(nombre) {
       // caida sin adivinar: desde el grupo los dos se leen igual.
       if (sinResolver) logger.warn(`accion ${nombre}: niego, la mencion es un @lid que no puedo traducir a telefono`);
       return sock.sendMessage(jid, {
-        text: `No he podido traer el gif. No te he cobrado.`,
+        text: `No he podido traer el gif.${notaSinCobro()}`,
       }, { quoted: msg });
     }
 
@@ -1358,7 +1358,7 @@ function hazAccion(nombre) {
       logger.warn(`accion ${nombre}: ${e.message}`);
       await devolver(jid, quien, pago, concepto).catch((e) => logger.unaVez('acciones: devolver', e));
       return sock.sendMessage(jid, {
-        text: `No he podido traer el gif. No te he cobrado.`,
+        text: `No he podido traer el gif.${notaSinCobro()}`,
       }, { quoted: msg });
     }
 

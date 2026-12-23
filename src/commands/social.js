@@ -320,12 +320,10 @@ async function cmdCasino(sock, msg, groupMeta) {
   const text =
     `*AURA — HOY*\n\n` +
     `Mensajes hoy: *${fmt(count)}*\n` +
-    // En la pausa del aura no se tira ni se compra, pero escribir sigue pagando:
-    // la racha y el bono son verdad, y las tiradas y la coletilla no.
-    (pausaDeAura() ? '' : `Tiradas que pagan: *${fmt(quedan)}* de ${TIRADAS_PAGADAS}, entre todos los grupos\n`) +
+    `Tiradas que pagan: *${fmt(quedan)}* de ${TIRADAS_PAGADAS}, entre todos los grupos\n` +
     `${lineaRacha}\n` +
     `${lineaBono}\n` +
-    `${pausaDeAura() ? 'El aura está en pausa: esto se sigue sumando, sin avisar.' : pickFresh(AURA_LINES, `${jid}|auralines`)}\n\n` +
+    `${pickFresh(AURA_LINES, `${jid}|auralines`)}\n\n` +
     `_Reset en ${resetStr}_`;
 
   await sock.sendMessage(jid, { text }, { quoted: msg });
@@ -430,7 +428,11 @@ function bloqueAcciones(p, c) {
 // CORTO (25 nov: «coherencia»). Solo nombres: lo que hace cada uno lo dice el
 // menu corto. « · » une las formas de un mismo comando; «  ·  », comandos
 // distintos.
-function textoCompleto(p, c, esAdmin, esOwner) {
+//
+// EN LA PAUSA DEL AURA, SIN LO DEL AURA (dueño, 23 dic: «callada por completo»):
+// esos comandos no contestan en un grupo, y anunciarlos seria mandar a la gente
+// a hablarle a la pared.
+function textoCompleto(p, c, esAdmin, esOwner, enPausa) {
   return `*TODOS LOS COMANDOS*
 _Cada comando, con todas sus formas. Cualquiera vale._
 
@@ -451,7 +453,7 @@ ${p}puta ${p}guarra ${p}maricon ${p}incel ${p}gay ${p}femboy ${p}cerdo ${p}rata
 ${p}simp ${p}friki ${p}inutil ${p}perdedor · ${p}l  ·  ${p}fea ${p}gorda ${p}infiel ${p}iq
 ${p}feminidad ${p}masculinidad ${p}linda ${p}lindo ${p}hot ${p}sexy ${p}fiel ${p}crack ${p}ganador
 ${bloqueAccionesTodo(p)}
-*AURA Y ROBO*
+${enPausa ? '' : `*AURA Y ROBO*
 ${p}aura  ·  ${p}saldo · ${p}miaura  ·  ${p}ranking · ${p}auratop · ${p}top
 ${p}hoy · ${p}casino  ·  ${p}guia · ${p}aurahelp · ${p}guiaaura
 ${p}apostar · ${p}apuesta · ${p}apuestas  ·  ${p}duel · ${p}duelo · ${p}1v1
@@ -463,7 +465,7 @@ ${p}buscados · ${p}cartel · ${p}wanted · ${p}mostwanted · ${p}recompensas
 ${p}asalto · ${p}asaltar  ·  ${p}atraco · ${p}atracar
 ${p}banco · ${p}vault · ${p}safe  ·  ${p}lock · ${p}stash  ·  ${p}unlock  ·  ${p}robarbanco
 
-*ACTIVIDAD*
+`}*ACTIVIDAD*
 ${p}relevancia · ${p}importancia · ${p}relevance
 ${p}caso · ${p}expediente
 ${p}vs · ${p}versus  ·  ${p}fantasmas · ${p}fantasma · ${p}muertos
@@ -480,14 +482,14 @@ ${p}fkban · ${p}banear · ${p}ban  ·  ${p}fkunban · ${p}desbanear · ${p}unba
 ${p}fklist  ·  ${p}antifake · ${p}antifk
 ${p}pfp · ${p}foto  ·  ${p}fk · ${p}verificar · ${p}verify · ${p}check
 ${p}notifadmin  ·  ${p}autoaccept · ${p}autoaceptar · ${p}autoapprove · ${p}autoaprobar
-` : ''}
+` : ''}${enPausa && !esOwner ? '' : `
 *ADMINS PREMIUM*
-${p}premiar · ${p}bonificar · ${p}otorgar
-${esOwner ? `${p}on  ·  ${p}off  ·  ${p}demote · ${p}degradar
+`}${enPausa ? '' : `${p}premiar · ${p}bonificar · ${p}otorgar
+`}${esOwner ? `${p}on  ·  ${p}off  ·  ${p}demote · ${p}degradar
 ${p}listanegra  ·  ${p}inactivos purge
 ${p}antilink  ·  ${p}antifoto  ·  ${p}antiempresa · ${p}antibusiness  ·  ${p}antiadmin
-${p}adminmode · ${p}soloadmins · ${p}soloadmin  ·  ${p}aura on/off
-${p}resetcount · ${p}resetconteo  ·  ${p}resetaura
+${p}adminmode · ${p}soloadmins · ${p}soloadmin${enPausa ? '' : `  ·  ${p}aura on/off`}
+${p}resetcount · ${p}resetconteo${enPausa ? '' : `  ·  ${p}resetaura`}
 ${p}clearcache · ${p}borracache  ·  ${p}diag
 ` : ''}
 ${p}ping  ·  ${p}info · ${p}estado · ${p}status  ·  ${p}whoami
@@ -551,8 +553,8 @@ async function cmdHelp(sock, msg, groupMeta, args = []) {
   // otra. Hay un test que compara este menu con la tabla real.
   //
   // EN LA PAUSA DEL AURA NO SE COBRA, ASI QUE NO SE ANUNCIA NINGUN PRECIO
-  // (dueño, 22 dic). Sale el menu sin cifras, con una linea que lo dice, y de los
-  // comandos de aura solo los que contestan.
+  // (dueño, 22 dic). Y del aura no sale NADA, ni que esta en pausa (23 dic:
+  // «debería estar callada por completo, no enviar un aviso»).
   const enPausa = Boolean(pausaDeAura());
   const c = (n) => (enPausa ? '' : `\`${PRECIOS[n]}\``);
 
@@ -569,10 +571,10 @@ async function cmdHelp(sock, msg, groupMeta, args = []) {
   // entera la pide, y entonces si la lee porque la ha buscado.
   const completo = ['todo', 'todos', 'all', 'completo', 'full'].includes(String(args[0] || '').toLowerCase());
 
-  const text = completo ? textoCompleto(p, c, esAdmin, esOwner) :
+  const text = completo ? textoCompleto(p, c, esAdmin, esOwner, enPausa) :
 `*${config.botName}*
 ${enPausa
-    ? `_Con ${PREFIJOS} delante. El aura está en pausa: ahora no cuesta nada._`
+    ? `_Con ${PREFIJOS} delante._`
     : `_Con ${PREFIJOS} delante. El número es lo que cuesta; sin número, gratis._`}
 
 *HERRAMIENTAS*
@@ -590,20 +592,18 @@ _Sin @ va sobre ti; con @, sobre esa persona._
 _Porcentajes${enPausa ? '' : `, ${c('percent')} cada uno`}:_ *${p}puta ${p}guarra ${p}maricon ${p}incel ${p}gay ${p}femboy ${p}cerdo ${p}rata ${p}simp ${p}friki ${p}inutil ${p}perdedor*
 *${p}fea ${p}gorda ${p}infiel ${p}iq ${p}feminidad ${p}masculinidad ${p}linda ${p}lindo ${p}hot ${p}sexy ${p}fiel ${p}crack ${p}ganador*
 ${bloqueAcciones(p, c)}
-${enPausa ? `*AURA (EN PAUSA)*
-_No se tira, ni se apuesta, ni se roba. Lo de cada uno sigue ahí._
-*${p}saldo* · *${p}banco* · *${p}ranking* · *${p}hoy* · *${p}buscados* · *${p}tienda*`
+${enPausa ? ''
     : `*AURA Y ROBO*
 *${p}aura* — tu tirada · *${p}saldo* · *${p}ranking* · *${p}hoy* · *${p}guia*
 *${p}apostar* mitad/todo/2k · *${p}duel* @user · *${p}dar* @user <cant.>
 *${p}tienda* · *${p}comprar* <objeto> · *${p}bote* · *${p}caja*
 *${p}robo* @user <cant.> · *${p}contrarobo* · *${p}buscados* · *${p}quienmerobo*
 *${p}asalto* · *${p}atraco* — contra la casa, no contra nadie
-*${p}banco* · *${p}lock* · *${p}unlock* <cant.> — a salvo del *${p}robo*, no del *${p}robarbanco* @user`}
+*${p}banco* · *${p}lock* · *${p}unlock* <cant.> — a salvo del *${p}robo*, no del *${p}robarbanco* @user
 
-*ACTIVIDAD*
+`}*ACTIVIDAD*
 *${p}fantasmas* ${c('fantasmas')} · *${p}relevancia* ${c('relevancia')} · *${p}vs* ${c('vs')} @a @b
-*${p}caso* ${c('caso')} @user — su expediente: mensajes, aura, robos y cuánto lleva callado
+*${p}caso* ${c('caso')} @user — su expediente: mensajes${enPausa ? '' : ', aura, robos'} y cuánto lleva callado
 ${esAdmin ? `
 *ADMINS*
 *${p}kick* · *${p}del* · *${p}tagall* · *${p}allow* · *${p}close* · *${p}open* · *${p}promote*
@@ -616,10 +616,10 @@ ${enPausa ? '' : `_Por ser admin pagas un *${Math.round(ADMIN.descuento * 100)} 
 `}` : ''}
 ${enPausa && !esOwner ? '' : `*ADMINS PREMIUM*
 `}${enPausa ? '' : `*${p}premiar* @user <cant.> — regalan aura nueva, sin quitársela a nadie
-`}${esOwner ? `*${p}demote* · *${p}resetaura* · *${p}resetcount* · *${p}on*/*${p}off* · *${p}clearcache* · *${p}diag*
+`}${esOwner ? `*${p}demote* ·${enPausa ? '' : ` *${p}resetaura* ·`} *${p}resetcount* · *${p}on*/*${p}off* · *${p}clearcache* · *${p}diag*
 *${p}listanegra* — ver, meter y sacar números de la lista negra global
 *${p}inactivos purge* — echa a los de *${p}inactivos* (pide confirmar)
-_on/off:_ *${p}antiadmin* *${p}antilink* *${p}antiempresa* *${p}antifoto* *${p}adminmode* *${p}aura*
+_on/off:_ *${p}antiadmin* *${p}antilink* *${p}antiempresa* *${p}antifoto* *${p}adminmode*${enPausa ? '' : ` *${p}aura*`}
 ` : ''}
 _${p}ping · ${p}info · ${p}whoami · *${p}help todo*: la lista entera_${config.contacto ? `
 _Contacto: wa.me/${config.contacto}_` : ''}`;

@@ -5,7 +5,7 @@ const path = require('path');
 const logger = require('../utils/logger');
 const miniatura = require('../utils/miniatura');
 const config = require('../config');
-const { toggleAdminNotify, isAdminNotifyEnabled, toggleAntiAdmin, isAntiAdminEnabled, toggleAntiBusiness, isAntiBusinessEnabled, toggleAntiLink, isAntiLinkEnabled, toggleSoloAdmins, isSoloAdminsEnabled, toggleAutoAceptar, isAutoAceptarEnabled, vistoActivo, ponerVisto } = require('../utils/state');
+const { toggleAdminNotify, isAdminNotifyEnabled, toggleAntiAdmin, isAntiAdminEnabled, toggleAntiBusiness, isAntiBusinessEnabled, toggleAntiLink, isAntiLinkEnabled, toggleSoloAdmins, isSoloAdminsEnabled, toggleAutoAceptar, isAutoAceptarEnabled, vistoActivo, ponerVisto, pausaDeAura } = require('../utils/state');
 const { aceptarPendientes } = require('../utils/joinRequests');
 const { businessEvidence } = require('../utils/businessCheck');
 const { getMemberFacts, recordFacts } = require('../utils/nickStore');
@@ -1313,7 +1313,7 @@ async function cmdAntiLink(sock, msg, args, groupMeta) {
       // que eso tambien se dice, que es justo lo que nadie adivina.
       ? `Anti-link *activado*.\n\n` +
         `· Invitaciones a otros grupos o canales: expulsión directa. *No las salva ni el !allow*.\n` +
-        `· Cualquier otro enlace: expulsión, salvo que tengas *!allow* o el *pase*.\n` +
+        `· Cualquier otro enlace: expulsión, salvo que tengas *!allow*${pausaDeAura() ? '' : ' o el *pase*'}.\n` +
         `· YouTube e Instagram: se borran y avisan ${MAX_AVISOS - 1} veces; al ${MAX_AVISOS === 3 ? 'tercero' : `aviso ${MAX_AVISOS}`}, ban.\n\n` +
         `_Los admins quedan exentos de todo._`
       : 'Anti-link *desactivado*.',
