@@ -461,7 +461,11 @@ function duracionDeVerdad(segundos) {
 
 // Ordena los candidatos de mejor a peor para la consulta. Cada uno sale con
 // `puntos`, `cobertura` y `variantes`, y con `motivos` para el log.
-function ordenar(consulta, candidatos) {
+//
+// `segundos` es lo que dura la canción cuando se sabe de antemano, porque venía
+// en un enlace de Spotify o de Apple Music (24 dic): manda sobre lo que se deduce
+// de los resultados, y lo que dura justo eso es la misma grabación.
+function ordenar(consulta, candidatos, { segundos: exactos = null } = {}) {
   const { estrictas: pedidas, opcionales } = palabrasDeConsulta(consulta);
   // La frase entera, con sus artículos: «la bachata» está en «La Bachata -
   // Manuel Turizo» y no en «Bailando Bachata».
@@ -489,7 +493,7 @@ function ordenar(consulta, candidatos) {
   const { grupos, dominante } = agrupar(datos, [...pedidas, ...opcionales]);
   const buenos = (d) => !d.sinPedir.length && d.c.segundos >= 60 && d.c.segundos <= 900;
   const deLaCancion = datos.filter((d) => d.grupo != null && d.grupo === dominante && buenos(d));
-  const duracion = duracionDeVerdad(deLaCancion.map((d) => d.c.segundos));
+  const duracion = exactos || duracionDeVerdad(deLaCancion.map((d) => d.c.segundos));
   // Las vistas, contra las de la subida más vista de su misma canción: lo que
   // separan es la del artista de las resubidas.
   const maxGlobal = Math.max(0, ...datos.filter((d) => d.encaja).map((d) => d.c.vistas || 0));
@@ -544,7 +548,8 @@ function ordenar(consulta, candidatos) {
     if (s != null) {
       if (s < MIN_SEGUNDOS || s > MAX_SEGUNDOS) { p -= 30; motivos.push('no cabe'); }
       else if (s < 90) { p -= 8; motivos.push('corto'); }
-      else if (s > 600 && !pideLargo) { p -= 8; motivos.push('largo'); }
+      else if (s > 600 && !pideLargo && !(exactos > 600)) { p -= 8; motivos.push('largo'); }
+      if (exactos && Math.abs(s - exactos) <= 3) { p += 2; motivos.push('dura lo mismo'); }
       if (duracion && s >= MIN_SEGUNDOS && s <= MAX_SEGUNDOS && !pideLargo) {
         const dif = Math.abs(s - duracion);
         const ratio = dif / duracion;

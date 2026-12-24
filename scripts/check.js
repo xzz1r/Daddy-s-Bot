@@ -16983,7 +16983,7 @@ const ok = (c, t) => { if (!c) quejas.push(t); };
   // resultados en vez de coger el primer id), y el orden sigue siendo el mismo.
   const iTry = codigo.indexOf('async function tryRapidApi');
   const cuerpoTry = codigo.slice(iTry, codigo.indexOf('\n}', iTry));
-  ok(/buscarCandidatos\(query\)/.test(cuerpoTry), 'tryRapidApi ya no busca con buscarCandidatos');
+  ok(/buscarCandidatos\(query[,)]/.test(cuerpoTry), 'tryRapidApi ya no busca con buscarCandidatos');
   ok(/buscarLista\(query\)/.test(codigo.slice(codigo.indexOf('async function buscarCandidatos'), codigo.indexOf('\n}', codigo.indexOf('async function buscarCandidatos')))),
     'buscarCandidatos ya no busca con buscarLista');
   const iBus = codigo.indexOf('async function buscarLista');
@@ -29115,6 +29115,145 @@ const salen = (f) => [...new Set(Array.from({ length: 400 }, f))].sort();
         && /const \{ ficherosAntes, respaldo \} = AL_EMPEZAR;/.test(yo), '`npm run check` vuelve a escribir en data/ con el bot en marcha');
     } catch (err) { exige(false, `no pude probarlo: ${String(err.stack || err).split('\n').slice(0, 3).join(' ')}`); } finally { fs.rmSync(caja, { recursive: true, force: true }); }
     if (fallos === antes193) console.log(verde('   ✓ *!ttp* entero, nombres en vez de números, nada cobrado sin servir y ni una palabra del aura mientras calla'));
+  }
+
+  // ── 194. *!play* CON UN ENLACE (24 dic) ───────────────────────────────────
+  // El bot decía «Uso: !play <canción o enlace>» y el antilink castigaba a quien
+  // le hacía caso: aviso con uno de YouTube, a la calle con uno de Spotify, y
+  // silencio para quien tenía el *!allow*. Y con Spotify o Apple Music se buscaba
+  // en YouTube el propio enlace. Con el manejador de verdad, la red de mentira y
+  // un bajador que apunta lo que le piden.
+  {
+    console.log('\n194. *!play* CON UN ENLACE');
+    const antes194 = fallos;
+    const exige = (cond, queja) => { if (!cond) { fallos++; console.log(rojo(`   ✗ ${queja}`)); } };
+    const j = (x) => JSON.stringify(x);
+    const GUION_194 = String.raw`
+const fs = require('fs'), path = require('path');
+const axios = require('axios');
+const DRAKE = '0wwPcA6wtMf6HUMpIRdeP7', SOL = '6dGnYIeXmHdcikdzNNDMm2', MUSE = '2takcwOaAZWiXQijPHIx7B', NADA = '0000000000000000000000', CAIDA = '1111111111111111111111';
+const ficha = (name, artista, duration, type = 'track') => '<html><script id="__NEXT_DATA__" type="application/json">' + JSON.stringify({ props: { pageProps: { state: { data: { entity: { type, name, artists: artista.map((n) => ({ name: n })), duration } } } } } }) + '</script></html>';
+let red = [];
+axios.get = async (url) => {
+  red.push(url);
+  if (url === 'https://open.spotify.com/embed/track/' + DRAKE) return { status: 200, headers: {}, data: ficha('Hotline Bling', ['Drake'], 267066) };
+  if (url === 'https://open.spotify.com/embed/track/' + SOL) return { status: 200, headers: {}, data: ficha('Here Comes The Sun - Remastered 2009', ['The Beatles'], 185733) };
+  if (url === 'https://open.spotify.com/embed/track/' + MUSE) return { status: 200, headers: {}, data: ficha('Time is Running Out', ['Muse'], 236535) };
+  if (url === 'https://open.spotify.com/embed/track/' + NADA) return { status: 200, headers: {}, data: '<html><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"status":404}}}</script></html>' };
+  if (url === 'https://spotify.link/cancion194') return { status: 200, headers: {}, data: '<a href="https://open.spotify.com/track/' + SOL + '?si=x">' };
+  if (url === 'https://spotify.link/lista194') return { status: 307, headers: { location: 'https://open.spotify.com/playlist/5Feu87dNQukKcbmVZn2twF?si=x' }, data: '' };
+  if (url === 'https://itunes.apple.com/lookup?id=1000000002&country=es') return { status: 200, headers: {}, data: { resultCount: 0, results: [] } };
+  if (url === 'https://itunes.apple.com/lookup?id=1000000002&country=us') return { status: 200, headers: {}, data: { resultCount: 1, results: [{ wrapperType: 'track', kind: 'song', trackName: 'One Dance (feat. Wizkid & Kyla)', artistName: 'Drake', trackTimeMillis: 173987 }] } };
+  throw new Error('red cortada en la prueba');
+};
+const st = require('./src/utils/state'), A = require('./src/utils/auraStore'), PA = require('./src/utils/pausaAura'), D = require('./src/utils/downloader'), L = require('./src/utils/linkPerms');
+const { handleMessage } = require('./src/handlers/messageHandler');
+const { FAMILIAS } = require('./src/handlers/comandos');
+const G = '120363000000194000@g.us', BOT = '34600000194@s.whatsapp.net';
+const GENTE = Array.from({ length: 40 }, (_, i) => '34600' + (194000 + i) + '@s.whatsapp.net');
+const JEFE = GENTE[39], CON_PERMISO = GENTE[38];
+const meta = { id: G, subject: 'G', participants: [{ id: BOT, admin: 'admin' }, ...GENTE.map((id) => ({ id, admin: id === JEFE ? 'admin' : null }))] };
+let salen = [], bajadas = [], fuera = [], n = 0;
+D._conBajador(async (q, pista) => { bajadas.push([q, pista?.segundos || null]); const f = path.join(__dirname, 'temp', 'c' + (++n) + '.mp3'); fs.writeFileSync(f, 'x'.repeat(2000)); await new Promise((r) => setTimeout(r, 15)); return { filePath: f, title: q, mimetype: 'audio/mpeg', ext: 'mp3', segundos: 200 }; });
+const sock = { user: { id: BOT }, sendPresenceUpdate: async () => {}, readMessages: async () => {}, groupMetadata: async () => meta, groupFetchAllParticipating: async () => ({ [G]: meta }), onWhatsApp: async (x) => [{ exists: true, jid: x }],
+  groupParticipantsUpdate: async (g, quienes, que) => { fuera.push(que); return quienes.map((jid) => ({ status: '200', jid })); },
+  sendMessage: async (jj, c, o) => {
+    const id = 'B' + (++n);
+    salen.push({ que: c.audio ? 'AUDIO' : c.delete ? 'BORRA ' + c.delete.id : c.text || '', nombra: (c.mentions || []).join(), cita: o?.quoted?.key?.id || null, id });
+    return { key: { id, remoteJid: jj } };
+  } };
+let turno = 0;
+// Cada una de una persona distinta: entre dos descargas de la misma hay espera.
+const pone = async (texto, yo = GENTE[turno++]) => {
+  await A.addAura(G, yo, 5000);
+  salen = []; bajadas = []; red = []; fuera = []; const antes = await A.getAura(G, yo); const id = 'M' + (++n);
+  await handleMessage(sock, { key: { remoteJid: G, participant: yo, fromMe: false, id }, pushName: 'Ana', messageTimestamp: Math.floor(Date.now() / 1000), message: { conversation: texto } });
+  await new Promise((r) => setTimeout(r, 60));
+  const textos = salen.filter((x) => x.que !== 'AUDIO' && !x.que.startsWith('BORRA')), audio = salen.find((x) => x.que === 'AUDIO');
+  return { dice: textos.map((x) => x.que.replace('@' + yo.split('@')[0], '@YO')), suena: Boolean(audio), borra: salen.some((x) => x.que === 'BORRA ' + id), citaBorrado: salen.some((x) => x.cita === id),
+    cuelga: audio ? audio.cita === id ? 'comando' : audio.cita && audio.cita === textos[0]?.id ? 'aviso' : audio.cita || 'nada' : null, nombra: textos.every((x) => x.nombra === yo), baja: bajadas, red, fuera, cuesta: antes - (await A.getAura(G, yo)) };
+};
+(async () => {
+  await st.initState(); await PA.cuadrarPausa(); await L.allow(G, CON_PERMISO);
+  const r = {}, YT = 'https://youtu.be/uxpDa-c-4Mc?si=uno';
+  r.spotify = await pone('!play https://open.spotify.com/intl-es/track/' + DRAKE + '?si=uno');
+  r.otraVez = await pone('!play mira esta https://open.spotify.com/track/' + DRAKE + '?si=dos');
+  r.aMano = await pone('!play drake hotline bling');
+  r.antesAMano = [await pone('!play muse time is running out'), await pone('!play https://open.spotify.com/track/' + MUSE)];
+  r.apple = await pone('!play https://music.apple.com/es/album/one-dance/1000000001?i=1000000002');
+  r.disco = await pone('!play https://open.spotify.com/album/40GMAhriYJRO1rsY4YdrZb?si=x');
+  r.discoApple = await pone('!play https://music.apple.com/es/album/views/1000000001');
+  r.soundcloud = await pone('!play https://soundcloud.com/octobersveryown/drake-hotline-bling');
+  r.corto = await pone('!play https://spotify.link/cancion194');
+  r.lista = await pone('!play https://spotify.link/lista194');
+  r.noEsta = await pone('!play https://open.spotify.com/track/' + NADA);
+  r.sinRed = await pone('!play spotify:track:' + CAIDA);
+  r.youtube = await pone('!play ' + YT);
+  r.youtubeOtra = await pone('!play https://www.youtube.com/watch?v=uxpDa-c-4Mc&list=RDx&index=2');
+  r.nombre = await pone('!play blinding lights the weeknd');
+  r.jefe = await pone('!play https://youtu.be/aaaaaaaaa01', JEFE);
+  r.conPermiso = await pone('!play https://youtu.be/aaaaaaaaa02', CON_PERMISO);
+  r.permisoOtraWeb = await pone('!play https://example.com/cancion', CON_PERMISO);
+  r.permisoSuelto = await pone('mirad https://example.com/cancion', CON_PERMISO);
+  r.alias = {};
+  for (const a of FAMILIAS.flat().concat().find((f) => f?.nombres?.includes('play'))?.nombres || []) r.alias[a] = (await pone('!' + a + ' ' + YT)).suena;
+  r.cuela = {};
+  for (const [k, t] of Object.entries({ invitacion: '!play https://chat.whatsapp.com/ABC123', mezcla: '!play ' + YT + ' y https://chat.whatsapp.com/ABC123', otraWeb: '!play https://example.com/cancion', suelto: YT })) { const x = await pone(t); r.cuela[k] = { suena: x.suena, castigo: x.fuera.length > 0 || /Aviso \d de \d/.test(x.dice.join()), borra: x.borra }; }
+  await st.toggleSoloAdmins(G, true); r.soloAdmins = await pone('!play ' + YT); r.soloAdminsTt = await pone('!tt https://vt.tiktok.com/ZSqDyW1bA/');
+  console.log('R194' + JSON.stringify(r)); process.exit(0);
+})().catch((e) => { console.log('R194' + JSON.stringify({ error: String(e && e.stack || e) })); process.exit(0); });
+`;
+    const caja = fs.mkdtempSync(path.join(os.tmpdir(), 'enlaces194-'));
+    try {
+      fs.cpSync(path.join(R, 'src'), path.join(caja, 'src'), { recursive: true });
+      for (const d of ['data', 'temp']) fs.mkdirSync(path.join(caja, d));
+      fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
+      fs.copyFileSync(path.join(R, 'package.json'), path.join(caja, 'package.json'));
+      fs.writeFileSync(path.join(caja, 'guion.js'), GUION_194);
+      const out = spawnSync('node', ['guion.js'], { cwd: caja, encoding: 'utf8', timeout: 90000, env: { ...process.env, OWNER_NUMBER: '33600000194', CO_OWNERS: '', LOG_LEVEL: 'error' } });
+      const l = (out.stdout || '').split('\n').find((x) => x.startsWith('R194'));
+      const r = l ? JSON.parse(l.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
+      if (r.error) throw new Error(String(r.error).split('\n').slice(0, 3).join(' '));
+
+      // Qué canción se busca.
+      exige(r.spotify.suena && j(r.spotify.baja) === '[["Hotline Bling Drake",267]]' && r.spotify.cuesta > 0, `un enlace de Spotify no se busca por su canción: ${j(r.spotify)}`);
+      exige(r.otraVez.suena && !r.otraVez.baja.length && !r.otraVez.red.length, `el mismo enlace, con otro «?si=», se vuelve a leer o a bajar: ${j(r.otraVez)}`);
+      exige(r.aMano.suena && !r.aMano.baja.length && r.antesAMano[0].baja.length === 1 && r.antesAMano[1].suena && !r.antesAMano[1].baja.length, `el enlace y el nombre escrito no comparten la canción guardada: ${j([r.aMano, r.antesAMano])}`);
+      exige(r.apple.suena && j(r.apple.baja) === '[["One Dance Drake",174]]', `un enlace de Apple Music no se busca por su canción: ${j(r.apple)}`);
+      exige(r.corto.suena && j(r.corto.baja) === '[["Here Comes The Sun The Beatles",186]]', `un enlace corto de Spotify no se sigue: ${j(r.corto)}`);
+      exige(r.youtube.suena && j(r.youtube.baja) === '[["https://youtu.be/uxpDa-c-4Mc",null]]' && r.youtubeOtra.suena && !r.youtubeOtra.baja.length, `el mismo vídeo de YouTube, con otro enlace, se baja dos veces: ${j([r.youtube, r.youtubeOtra])}`);
+      for (const k of ['disco', 'discoApple', 'soundcloud', 'lista']) exige(/^@YO ese enlace no me sirve\./.test(r[k].dice.at(-1)) && !r[k].baja.length && r[k].cuesta <= 0 && r[k].borra, `un enlace que no es de una canción (${k}) no se dice, se cobra o se queda en el grupo: ${j(r[k])}`);
+      exige(!r.disco.red.length && !r.discoApple.red.length, 'por un disco se sale a la red sin falta');
+      for (const k of ['noEsta', 'sinRed']) exige(/^@YO no he podido leer ese enlace\./.test(r[k].dice.at(-1)) && !r[k].baja.length && r[k].cuesta <= 0, `un enlace que no se puede leer (${k}) busca otra cosa, o se cobra: ${j(r[k])}`);
+
+      // El antilink lo deja pasar, el enlace no se queda y la cita no lo enseña.
+      const conEnlace = ['spotify', 'otraVez', 'apple', 'corto', 'youtube', 'youtubeOtra', 'jefe', 'conPermiso'];
+      const mal = conEnlace.filter((k) => !r[k].suena || !r[k].borra || r[k].citaBorrado || r[k].fuera.length || !r[k].nombra || /Aviso/.test(r[k].dice.join()));
+      exige(!mal.length, `pedir una canción con su enlace castiga, deja el enlace en el grupo o lo vuelve a enseñar citándolo: ${mal.map((k) => `${k} ${j(r[k])}`).join(' · ')}`);
+      exige(r.spotify.dice[0] === '@YO buscando...' && r.spotify.cuelga === 'aviso' && r.otraVez.cuelga === 'nada', `la canción no cuelga del aviso que dice quién la pidió: ${j([r.spotify, r.otraVez])}`);
+      exige(r.nombre.suena && j(r.nombre.baja) === '[["blinding lights the weeknd",null]]' && !r.nombre.red.length && !r.nombre.borra && r.nombre.cuelga === 'comando' && /^Buscando[^]*Pon también el artista/.test(r.nombre.dice[0]), `un *!play* con el nombre ya no va como siempre: ${j(r.nombre)}`);
+      const alias = Object.entries(r.alias);
+      exige(alias.length >= 6 && alias.every(([, x]) => x), `con estos nombres, el enlace de una canción se castiga: ${alias.filter(([, x]) => !x).map(([a]) => a).join(', ') || `solo miré ${alias.length}`}`);
+      for (const [k, x] of Object.entries(r.cuela)) exige(!x.suena && x.castigo && x.borra, `escribir *!play* delante cuela un enlace que no toca (${k}): ${j(x)}`);
+      exige(/^Ese enlace no me sirve\./.test(r.permisoOtraWeb.dice[0]) && !r.permisoOtraWeb.borra && !r.permisoOtraWeb.fuera.length, `a quien tiene el *!allow* no se le contesta un comando con un enlace: ${j(r.permisoOtraWeb)}`);
+      for (const k of ['soloAdmins', 'soloAdminsTt']) exige(r[k].borra && !r[k].dice.length && !r[k].suena && !r[k].fuera.length, `en modo solo admins, un comando que no se hace deja su enlace en el grupo (${k}): ${j(r[k])}`);
+      exige(!r.permisoSuelto.dice.length && !r.permisoSuelto.borra && !r.permisoSuelto.fuera.length, `a quien tiene el *!allow* se le toca un enlace suelto: ${j(r.permisoSuelto)}`);
+
+      const { enlaceDeMusica: E, _consultaDe: Q } = require(path.join(R, 'src/utils/enlaceMusica'));
+      const formas = { 'https://open.spotify.com/embed/track/0wwPcA6wtMf6HUMpIRdeP7': 'spotify cancion', 'https://music.apple.com/us/song/hotline-bling/1000000002?l=es': 'apple cancion', 'https://geo.music.apple.com/es/album/x/1000000001?app=music&i=1000000002': 'apple cancion', 'https://open.spotify.com/artist/3TVXtAsR1Inumwj472S9r4': 'spotify otro', 'https://music.apple.com/es/playlist/x/pl.abc': 'apple otro', 'https://spotify.app.link/SIT53edKeyb': 'spotify corto', 'https://youtu.be/uxpDa-c-4Mc': 'youtube cancion', 'https://music.youtube.com/watch?v=uxpDa-c-4Mc&si=x': 'youtube cancion', 'https://YouTube.com/shorts/uxpDa-c-4Mc': 'youtube cancion', 'https://youtube.com/playlist?list=PLx': 'otro otro', 'https://example.com/x': 'null otro', 'spotify de drake': '-', 'youtube.com': '-' };
+      const formasMal = Object.entries(formas).filter(([x, y]) => (E(x) ? `${E(x).sitio} ${E(x).tipo}` : '-') !== y).map(([x]) => `${x} → ${j(E(x))}`);
+      exige(!formasMal.length && E('https://YouTube.com/shorts/uxpDa-c-4Mc').id === 'uxpDa-c-4Mc', `no se reconocen estos enlaces: ${formasMal.join(' · ') || 'YouTube.com con mayúsculas'}`);
+      const limpias = [['One Dance (feat. Wizkid & Kyla)', 'One Dance'], ['Bohemian Rhapsody - Remastered 2011', 'Bohemian Rhapsody'], ['Billie Jean - 2012 Remaster', 'Billie Jean'], ['Imagine (Remastered)', 'Imagine'], ['Creep - Acoustic', 'Creep - Acoustic'], ['Fix You - Live in Buenos Aires', 'Fix You - Live in Buenos Aires'], ['(I Can\'t Get No) Satisfaction', '(I Can\'t Get No) Satisfaction']].filter(([a, b]) => Q(a, 'X') !== `${b} X`);
+      exige(!limpias.length, `del título se quita de más o de menos: ${limpias.map(([a]) => `«${a}» → «${Q(a, 'X')}»`).join(', ')}`);
+
+      // Sabiendo lo que dura, gana la misma grabación.
+      const { ordenar } = require(path.join(R, 'src/utils/buscarCancion'));
+      const subida = (id, segundos) => ({ id, titulo: 'Drake - Hotline Bling (Lyrics)', canal: `Letras ${id}`, segundos, vistas: 9e6, pos: 0 });
+      const gana = (lista, segundos) => ordenar('Hotline Bling', lista, { segundos })[0].id;
+      const dos = [subida('a', 268), subida('b', 240)], casiTodas = [subida('a', 300), subida('c', 300), subida('d', 301), subida('b', 240)];
+      exige(gana(dos, 240) === 'b' && gana(dos, 267) === 'a' && gana(casiTodas, 240) === 'b' && gana(casiTodas, null) !== 'b', 'lo que dura la canción, sabiéndolo por el enlace, no decide entre sus subidas');
+    } catch (err) { exige(false, `no pude probarlo: ${String(err.stack || err).split('\n').slice(0, 3).join(' ')}`); } finally { fs.rmSync(caja, { recursive: true, force: true }); }
+    if (fallos === antes194) console.log(verde('   ✓ el enlace se lee, se borra y suena su canción, lo pida quien lo pida; lo que no es de una canción se dice, y *!play* no cuela otro enlace'));
   }
 
   }

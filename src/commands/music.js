@@ -2,6 +2,7 @@ const { downloadAudio, MAX_BYTES } = require('../utils/downloader');
 const { cleanTemp } = require('../utils/helpers');
 const { incrementStat } = require('../utils/state');
 const { getCached, setCached, listCached, clearCache } = require('../utils/musicCache');
+const { enlaceDeMusica, cancionDeEnlace, yaSabida } = require('../utils/enlaceMusica');
 const { getSender, canonicalJid, isMainOwner } = require('../utils/wa');
 const { cobrar, devolver, textoSinSaldo, notaSinCobro, SIN_SERVICIO } = require('../utils/auraCobro');
 const { fraseCooldown, PLAY } = require('../data/cooldownPhrases');
@@ -29,6 +30,9 @@ function onPlayCooldown(senderJid) {
   return 0;
 }
 
+// Un disco, una lista, o una web de la que el bot no sabe leer nada.
+const ENLACE_NO_SIRVE = 'Ese enlace no me sirve. Pásame el de una canción de YouTube, Spotify o Apple Music, o escribe su nombre y el artista.';
+
 // !play <query> — search and send audio only
 async function cmdPlay(sock, msg, args, groupMeta) {
   const jid = msg.key.remoteJid;
@@ -37,50 +41,87 @@ async function cmdPlay(sock, msg, args, groupMeta) {
   // esta caido o si escribio mal. No cuesta red y no se cobra: el cobro va mas
   // abajo.
   if (!args.length) {
-    return sock.sendMessage(jid, { text: 'Uso: *!play <canción o enlace>*' }, { quoted: msg });
+    return sock.sendMessage(jid, { text: 'Uso: *!play <canción>*, con su nombre o con su enlace de YouTube, Spotify o Apple Music.' }, { quoted: msg });
   }
 
-  const query = args.join(' ');
+  let query = args.join(' ');
+  const quienPide = getSender(msg);
+
+  // ─── CON UN ENLACE (24 dic) ──────────────────────────────────────────────
+  //
+  // El enlace se borra, como el de *!tt* (dueño: «que no haya links en el
+  // grupo»), y lo que sale después no lo cita, que la cita lo volvería a enseñar
+  // (dueño, 20 nov): nombra a quien lo pidió. Por eso el antilink lo deja pasar
+  // (CMD_REDES en el manejador).
+  //
+  // El de YouTube se busca por su vídeo y no por cómo venía escrito: el mismo
+  // con otro «?si=» detrás se bajaba otra vez. El de Spotify y el de Apple Music
+  // dicen qué canción es, y desde ahí es un *!play* con el nombre: comparte
+  // caché con quien lo escribió, y el audio sale de YouTube.
+  const enlace = enlaceDeMusica(query);
+  const borrado = Boolean(enlace?.sitio) && jid.endsWith('@g.us');
+  if (borrado) {
+    sock.sendMessage(jid, {
+      delete: { remoteJid: jid, fromMe: Boolean(msg.key.fromMe), id: msg.key.id, participant: quienPide },
+    }).catch(() => {});
+  }
+  const quien = canonicalJid(quienPide) || quienPide;
+  const di = (text) => (borrado
+    ? sock.sendMessage(jid, {
+      text: `@${quien.split('@')[0]}${text.includes('\n') ? `\n${text}` : ` ${text.replace(/^(?!YouTube)\p{Lu}/u, (l) => l.toLowerCase())}`}`,
+      mentions: [quien],
+    })
+    : sock.sendMessage(jid, { text }, { quoted: msg }));
+  if (enlace?.tipo === 'otro') return di(ENLACE_NO_SIRVE);
+  let pista = yaSabida(enlace);
+  if (pista) query = pista.consulta;
 
   // Check cache first — hit = instant send, no search message needed
   let result = await getCached(query).catch(() => null);
-  const fromCache = !!result;
+  let fromCache = !!result;
 
   // El aura es moneda: una cancion cuesta. Se cobra ANTES de gastar ancho de
   // banda y se devuelve mas abajo si la descarga o el envio fallan, para que
   // nadie pague por una cancion que no llego. Lo que ya esta en cache tambien
   // se cobra: el precio es por el servicio, no por el trafico de esa vez.
-  const quienPide = getSender(msg);
   const pago = await cobrar(jid, quienPide, 'play', { fromMe: msg.key.fromMe, groupMeta });
-  if (!pago.ok) {
-    return sock.sendMessage(jid, { text: textoSinSaldo('play', pago, jid) }, { quoted: msg });
-  }
+  if (!pago.ok) return di(textoSinSaldo('play', pago, jid));
   // CON EL CONCEPTO. Sin el, `devolver` repone el aura pero NO borra el uso,
   // y el uso es lo que encarece la siguiente vez. Tres intentos fallidos
   // —sin cupo, sin red, sin resultado— y el cuarto costaba el doble por
   // comandos que nadie llego a ver. *!tt* ya lo pasaba bien; esto no.
   const reembolsar = () => devolver(jid, quienPide, pago, 'play').catch((e) => logger.unaVez('play: devolver', e));
 
+  // De lo que cuelga la canción: del comando si sigue ahí; si se ha borrado, del
+  // «Buscando...», que lleva el @ de quien la pidió.
+  let cita = borrado ? null : msg;
   if (!result) {
     const waitMs = onPlayCooldown(quienPide);
     if (waitMs > 0) {
       await reembolsar();
-      return sock.sendMessage(jid, {
-        // Sin cabecera, esto abria con una pulla y cerraba con un tiempo, y
-        // desde fuera no se leia como una espera. Mismo bloque que el resto.
-        text: bloqueCooldown({ que: 'play', frase: fraseCooldown(PLAY, `${canonicalJid(quienPide)}|play`, 0), queda: waitMs }),
-      }, { quoted: msg });
+      // Sin cabecera, esto abria con una pulla y cerraba con un tiempo, y
+      // desde fuera no se leia como una espera. Mismo bloque que el resto.
+      return di(bloqueCooldown({ que: 'play', frase: fraseCooldown(PLAY, `${canonicalJid(quienPide)}|play`, 0), queda: waitMs }));
     }
     // Fire the "Buscando..." notice without awaiting so yt-dlp starts immediately,
     // overlapping the message's network round-trip with the download.
     // El consejo va aquí y no en un mensaje aparte: es justo el momento en que
     // la persona está esperando y va a leerlo. La mayoría de búsquedas que
     // fallan o traen la canción equivocada son de una palabra suelta.
-    sock.sendMessage(jid, {
-      text: 'Buscando...\n\n_Pon también el artista y acierta a la primera._',
-    }, { quoted: msg }).catch(() => {});
+    di(enlace ? 'Buscando...' : 'Buscando...\n\n_Pon también el artista y acierta a la primera._')
+      .then((aviso) => { if (borrado && aviso?.key) cita = aviso; }).catch(() => {});
+    if (enlace && !pista) {
+      pista = await cancionDeEnlace(enlace);
+      if (!pista?.consulta) {
+        await reembolsar();
+        return di(pista ? ENLACE_NO_SIRVE : 'No he podido leer ese enlace. Escribe el nombre de la canción y el artista.');
+      }
+      query = pista.consulta;
+      result = await getCached(query).catch(() => null);
+      fromCache = !!result;
+    }
     try {
-      result = await downloadAudio(query);
+      if (!result) result = await downloadAudio(query, pista);
     } catch (err) {
       logger.error(`Download error: ${err.message}`);
       // Caso más común: la búsqueda no devolvió resultado. Mensaje
@@ -113,7 +154,7 @@ async function cmdPlay(sock, msg, args, groupMeta) {
         'sin-via':       'El *!play* no está configurado ahora mismo. No es cosa tuya ni del nombre.',
       }[err.causa] || 'No pude descargar la canción en este momento. Intenta de nuevo.';
       await reembolsar();
-      return sock.sendMessage(jid, { text }, { quoted: msg });
+      return di(text);
     }
   }
 
@@ -149,9 +190,7 @@ async function cmdPlay(sock, msg, args, groupMeta) {
     // —de 16 a 25— en la que el envio fallaba o llegaba roto.
     if (bytes > MAX_BYTES) {
       await reembolsar();
-      salida = await sock.sendMessage(jid, {
-        text: `Esa canción pesa ${(bytes / 1048576).toFixed(1)}MB y WhatsApp no deja pasar de 16MB.${notaSinCobro()}`,
-      }, { quoted: msg });
+      salida = await di(`Esa canción pesa ${(bytes / 1048576).toFixed(1)}MB y WhatsApp no deja pasar de 16MB.${notaSinCobro()}`);
       return salida;
     }
 
@@ -178,12 +217,12 @@ async function cmdPlay(sock, msg, args, groupMeta) {
       // lleva, Baileys la recalcula, y para eso copia la cancion entera a un
       // temporal antes de subirla: misma cancion, misma calidad, y sale antes.
       ...(Number(result.segundos) > 0 ? { seconds: Math.round(Number(result.segundos)) } : {}),
-    }, { quoted: msg, mediaUploadTimeoutMs: 60000 });
+    }, { ...(cita ? { quoted: cita } : {}), mediaUploadTimeoutMs: 60000 });
     incrementStat('musicPlayed');
   } catch (err) {
     logger.error(`Send audio error: ${err.message}`);
     await reembolsar();
-    await sock.sendMessage(jid, { text: 'No pude enviar la canción. Prueba otra vez.' }, { quoted: msg });
+    await di('No pude enviar la canción. Prueba otra vez.');
   } finally {
     // Guardar en cache va ANTES de soltar y solo lo hace quien bajo: mientras
     // el que bajo no suelte, el fichero sigue ahi para copiarlo. Los que se

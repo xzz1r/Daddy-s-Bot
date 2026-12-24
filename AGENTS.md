@@ -330,6 +330,11 @@ letra de la misma canción y el vídeo se recuerda tres días para no esperar al
 fallo otra vez; a un `!play` normal no le cuesta nada (dueño, 20 nov).
 Ver `MOTOR.md`; capa 179.
 
+Con un enlace de YouTube, Spotify o Apple Music suena esa canción, el enlace se
+borra como el de `!tt` y no castiga a nadie (24 dic: el antilink expulsaba por
+usarlo). Un comando nuevo que acepte enlaces va en `CMD_REDES`, o pasa otra vez.
+Capa 194.
+
 ## Al tier dueño, el admin de vuelta al momento
 
 Lo pidió el dueño (9 nov): «todo debe ser instantáneo». Cuando le quitan el

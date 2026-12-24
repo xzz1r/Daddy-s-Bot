@@ -340,7 +340,7 @@ async function buscarLista(query) {
   return lista;
 }
 
-async function buscarCandidatos(query) {
+async function buscarCandidatos(query, pista) {
   // El enlace pegado a pelo: ese y ningún otro.
   const id = idDeEnlace(query);
   if (id) return [{ id, titulo: '', canal: '', segundos: null, vistas: 0, pos: 0 }];
@@ -349,7 +349,7 @@ async function buscarCandidatos(query) {
   if (!lista.length) return [];
   // Lo que la API ya no pudo bajar estos días, al final: si queda otra subida
   // de la canción, esa va primero.
-  const ordenados = ordenar(query, lista);
+  const ordenados = ordenar(query, lista, pista);
   const elegidos = aProbar([...ordenados.filter((c) => !noBaja(c.id)), ...ordenados.filter((c) => noBaja(c.id))]);
   logger.info(`!play «${String(query).slice(0, 40)}» → ${resumen(elegidos[0])}${elegidos.length > 1 ? ` (+${elegidos.length - 1} de reserva)` : ''}`);
   return elegidos;
@@ -584,9 +584,9 @@ async function convertirVideo(videoId) {
 // demasiado esperando y se le dice lo que pasa.
 const TOPE_INTENTOS_MS = 60000;
 
-async function tryRapidApi(query) {
+async function tryRapidApi(query, pista) {
   if (!PROVIDERS.length) throw new Error('sin RAPIDAPI_KEY');
-  const candidatos = await buscarCandidatos(query);
+  const candidatos = await buscarCandidatos(query, pista);
   if (!candidatos.length) {
     const err = new Error('no se encontró el video');
     err.noEncontrada = true;
@@ -642,7 +642,7 @@ async function tryRapidApi(query) {
     // «(Audio)» de una versión de otro artista ganaría por la palabra).
     const dur = candidatos[0].duracionCancion || null;
     const cerca = (s) => dur == null || (s != null && Math.abs(s - dur) <= Math.max(25, 0.15 * dur));
-    const libres = ordenar(query, await buscarLista(`${query} audio`).catch(() => []))
+    const libres = ordenar(query, await buscarLista(`${query} audio`).catch(() => []), pista)
       .filter((c) => !intentos.some((x) => x.id === c.id) && !noBaja(c.id) && pareceAudio(c));
     const extra = aProbar(libres).filter((c) => cerca(c.segundos)).slice(0, 2);
     for (const c of extra) {
@@ -748,9 +748,9 @@ function ytdlp(args, timeoutMs = 180000, { alAcabar = null } = {}) {
 // Un respaldo que contesta cualquier cosa es peor que no tener respaldo: el
 // grupo no sabe que lo que suena no es lo que se pidio, y el que lo pidio cree
 // que el bot no entiende. Ahora, cuando no se puede, se dice.
-async function intentar(query) {
+async function intentar(query, pista) {
   try {
-    return await tryRapidApi(query);
+    return await tryRapidApi(query, pista);
   } catch (e) {
     const err = new Error('No se encontró la canción completa');
     // Por la MARCA, no por el texto. Ver la nota de arriba: adivinar la causa
@@ -821,7 +821,9 @@ function repartoDe(registro, fichero) {
   };
 }
 
-async function downloadAudio(query) {
+// `pista` es lo que se sabe de la canción además de su nombre: cuánto dura, si
+// venía en un enlace de Spotify o de Apple Music (utils/enlaceMusica.js).
+async function downloadAudio(query, pista) {
   const clave = cacheKey(query);
   const enCurso = enVuelo.get(clave);
   if (enCurso) {
@@ -858,7 +860,7 @@ async function downloadAudio(query) {
   registro.tarea = (async () => {
     await acquireDownloadSlot();
     try {
-      return await bajarUna(query);
+      return await bajarUna(query, pista);
     } finally {
       releaseDownloadSlot();
     }

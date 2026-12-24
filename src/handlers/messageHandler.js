@@ -1345,6 +1345,11 @@ const CMD_REDES = {
   // borraba, sumaba aviso, y al tercero fuera. Exactamente lo que ya paso con
   // *!tt*, otra vez, y por la misma razon: el comando se escribio y la tabla no.
   x: 'x', twitter: 'x', tuit: 'x', tweet: 'x',
+  // Y *!play* TAMPOCO ESTABA (24 dic), con el propio bot diciendo que se use con
+  // el enlace: con uno de YouTube, aviso, y al tercero ban; con uno de Spotify,
+  // expulsado. Lleva cualquier web de música (utils/enlaceMusica.js): el comando
+  // borra el enlace, y si no le sirve lo dice.
+  play: 'musica', musica: 'musica', cancion: 'musica', song: 'musica', playsong: 'musica', playaudio: 'musica',
 };
 function esPeticionDeRedes(text) {
   if (!text || config.prefijoDe(text) === null) return false;
@@ -1352,7 +1357,11 @@ function esPeticionDeRedes(text) {
   const plataforma = CMD_REDES[cmd];
   if (!plataforma) return false;
   let suyo = null;
-  try { suyo = require('../utils/redes').enlaceDe(text, plataforma); } catch { return false; }
+  try {
+    suyo = plataforma === 'musica'
+      ? (({ sitio, escrito } = {}) => sitio && escrito)(require('../utils/enlaceMusica').enlaceDeMusica(text) || {})
+      : require('../utils/redes').enlaceDe(text, plataforma);
+  } catch { return false; }
   if (!suyo) return false;
   // Lo que queda al quitar SU enlace no puede llevar otro.
   const resto = text.split(suyo).join(' ');
@@ -2604,7 +2613,13 @@ async function handleMessage(sock, msg, opciones = {}) {
       // If meta is unavailable (timeout/network error), treat sender as non-admin
       // so moderation doesn't silently no-op when connectivity is degraded.
       const senderIsAdmin = meta ? isGroupAdmin(sender, msg.key.fromMe, meta) : false;
-      if (!senderIsAdmin && !esOwnerDelMensaje(msg, sender, senderPn, meta)) {
+      // CON PERMISO Y EN UN COMANDO, EL COMANDO SE HACE (24 dic). Más abajo, a
+      // quien puede publicar enlaces se le deja en paz con un `return`, y eso
+      // también se saltaba el comando: escribía uno con un enlace y no le
+      // contestaba nadie.
+      const comandoConPermiso = async () => verdict !== 'invite' && config.prefijoDe(text) !== null
+        && (await isAllowed(jid, allForms(sender, meta)) || await tienePase(jid, claveDePersona(sender, meta)));
+      if (!senderIsAdmin && !esOwnerDelMensaje(msg, sender, senderPn, meta) && !(await comandoConPermiso())) {
         // El permiso se mira ANTES de expulsar, salvo para las invitaciones.
         // Ese era el agujero: *!allow* se consultaba solo en la rama de
         // YouTube/Instagram, asi que para todo lo demas no existia.
@@ -3009,7 +3024,14 @@ async function handleMessage(sock, msg, opciones = {}) {
   // convertiría el modo en su propia fuente de spam.
   if (jid.endsWith('@g.us') && isSoloAdminsEnabled(jid)) {
     if (!groupMeta) groupMeta = await getGroupMeta(sock, jid);
-    if (!isGroupAdmin(sender, msg.key.fromMe, groupMeta)) return;
+    if (!isGroupAdmin(sender, msg.key.fromMe, groupMeta)) {
+      // El antilink dejó pasar su enlace porque era para un comando (*!tt*,
+      // *!play*), y el comando no se va a hacer: el enlace tampoco se queda.
+      if (isAntiLinkEnabled(jid) && esPeticionDeRedes(text) && isBotAdmin(sock, groupMeta)) {
+        borrarMensaje(sock, jid, msg, sender, 'un enlace para un comando en modo solo admins');
+      }
+      return;
+    }
   }
 
   // Si escribe el tier dueño, nada de lo que conteste el bot desde aqui lleva

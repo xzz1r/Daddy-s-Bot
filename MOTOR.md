@@ -1452,6 +1452,36 @@ videoclip, casi nunca el audio, así que:
 A un `!play` normal nada de esto le cuesta tiempo: todo pasa después de un
 fallo o es una consulta a la memoria. Capa 179.
 
+### Con un enlace (24 dic)
+
+El bot decía «Uso: !play <canción o enlace>» y el antilink castigaba a quien le
+hacía caso: con uno de YouTube, aviso y al tercero ban; con uno de Spotify,
+expulsado; y quien tenía el `!allow` no recibía nada. Es lo mismo que pasó con
+`!tt` y con `!x`, y se arregla igual: `!play` está en `CMD_REDES`, solo con un
+enlace de música y sin otro detrás. El comando **borra el enlace** («que no haya
+links en el grupo») y lo que contesta nombra a quien lo pidió en vez de citarlo;
+la canción cuelga del «buscando…». Un comando nuevo que acepte enlaces se apunta
+en `CMD_REDES`, o el antilink echa a quien lo use.
+
+Aparte, a quien tiene el `!allow` o el pase no se le contestaba ningún comando
+que llevara un enlace: el `return` que le perdona el enlace se saltaba también
+el comando. Ahora se hace.
+
+Y con el modo solo admins puesto, un `!tt` o un `!play` de un miembro no se hace,
+pero el antilink ya lo había dejado pasar: ese enlace se borra, sin más.
+
+Y el enlace se entiende (`utils/enlaceMusica.js`):
+
+- **YouTube**, por su vídeo: el mismo con otro `?si=` ya no se baja otra vez.
+- **Spotify** (también `spotify.link`) y **Apple Music**: se les pregunta qué
+  canción es y cuánto dura, sin cuenta ni clave, y desde ahí es un `!play` con el
+  nombre. El audio sale de YouTube, y lo que dura ayuda a elegir la grabación.
+  Antes se buscaba en YouTube el propio enlace.
+- **Un disco, una lista u otra web** se dice y no se cobra. Uno que no se puede
+  leer también: no se manda otra canción por si cuela.
+
+Capa 194.
+
 ## Multimedia
 
 Stickers, `!play` y `!toimg`. Sin frases: no es terreno de contenido. Una cosa del motor que conviene saber: todo lo que llama a ffmpeg
