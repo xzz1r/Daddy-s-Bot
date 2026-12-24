@@ -199,7 +199,7 @@ const PUNCH = [
   'Puñetazo de %A al estómago y %V casi echa la cena encima de todos.',
   '%A le pega a %V y %V se da con la cabeza en la pared. Dos golpes por el precio de uno.',
   '%A le cambia la forma de la boca a %V. Ya no le da para soltar el chiste que tenía preparado.',
-  '%A le da tal golpe a %V que le salta el móvil de la mano. El móvil sobrevive; %V, regular.',
+  '%A le da tal golpe a %V que le salta el móvil de la mano. El móvil sobrevive. %V, regular.',
   '%A le da a %V y a %V le fallan las piernas. Se sienta en el suelo y %A ni le ayuda.',
   '%A le mete un directo a %V y a %V se le queda cara de lunes a primera hora.',
   '%A le da un puñetazo a %V en el estómago y a %V se le escapa el aire con ruido de globo.',
@@ -659,7 +659,7 @@ const LAUGH = [
 // DESPUES: sacudirse las manos, no mirar, seguir a lo suyo.
 const YEET = [
   '%A agarra a %V y le lanza tan lejos que %V vuelve en autobús.',
-  '%A lanza a %V por los aires. El vuelo es bonito; el aterrizaje, no tanto.',
+  '%A lanza a %V por los aires. El vuelo es bonito. El aterrizaje, no tanto.',
   '%A suelta a %V y %V aterriza de cara. Aterrizar es mucho decir.',
   '%A lanza a %V fuera del encuadre. %V vuelve a pie y llega cuando ya se hablaba de otra cosa.',
   '%A levanta a %V y suelta. %V no llegó a preguntar por qué.',

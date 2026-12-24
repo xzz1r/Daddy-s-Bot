@@ -136,7 +136,7 @@ const MEDIO = [
   '%IQ. En las fotos sales al fondo, fuera de foco, y ni Dios se molesta en etiquetarte.',
   '%IQ de IQ. Escribes una bordería, la relees, la borras entera y mandas un «totalmente» que no dice una mierda.',
   'Con %IQ repites chistes que ya viste en otro grupo y encima los cuentas peor.',
-  '%IQ. Nadie te va a llamar ni para un trivial ni para pedirte consejo; como mucho, para hacer bulto.',
+  '%IQ. Nadie te va a llamar ni para un trivial ni para pedirte consejo. Como mucho, para hacer bulto.',
   '%IQ de IQ. Tienes la cabeza justa para no meterte en líos, y ni una chispa para salir de uno.',
   'Con %IQ lo tuyo es entender las cosas cuando todo el mundo ya está hablando de otra.',
   '%IQ. Aprobado raspado, y encima te crees de la élite.',
@@ -177,7 +177,7 @@ const ALTO = [
   '%IQ. Buena cifra, y la vas a restregar por todo el chat porque es lo único que tienes.',
   '%IQ de IQ. Te tocó el cerebro en la lotería genética y lo demás ya no.',
   'Con %IQ podrías convencer a cualquiera de cualquier cosa. Te conformas con tener razón en el grupo.',
-  '%IQ. La cabeza la tienes bien; lo que te pasa es que te aburre la gente que no la tiene, y aquí hay mucha.',
+  '%IQ. La cabeza la tienes bien. Lo que te pasa es que te aburre la gente que no la tiene, y aquí hay mucha.',
   '%IQ de IQ. Te sobra cerebro para este grupo y te falta valor para irte a uno mejor.',
 ];
 

@@ -223,7 +223,7 @@ const A_TI_MISMO = [
 // se queda tal cual.
 const AL_BOT = [
   'A mí no, retrasado de mierda. Menciona a quien querías, si te acuerdas de quién era.',
-  'Has respondido a un mensaje del bot, gilipoyas. Responde al de la persona, joder.',
+  'Has respondido a un mensaje del bot, gilipoyas. Responde al de la persona.',
   'Le has respondido al bot, pedazo de imbécil. El comando es para una persona, no para mí.',
   'Respondes a mi mensaje para darle a otra persona. Así de mierda te funciona la cabeza.',
   'De todo el chat, has respondido al del bot. Hay que ser subnormal de cojones.',
@@ -244,11 +244,11 @@ const AL_BOT_MENCION = [
   'Has mencionado al bot, subnormal. Menciona a la persona, que no tiene ciencia.',
   'La mención era para otra persona y me la has hecho a mí. Tienes el cerebro de mierda.',
   'De todo el grupo, has ido a mencionar al bot. Hay que ser imbécil, y lo eres de sobra.',
-  'Mencionas al bot para darle a otra persona. Esa neurona tuya no da para más, joder.',
+  'Mencionas al bot para darle a otra persona. Esa puta neurona tuya no da para más.',
   'Has puesto mi nombre en la mención, gilipoyas. Al bot no se le tiran comandos.',
   'Solo tenías que mencionar a alguien, anormal, y vas y mencionas al puto bot.',
   'Me mencionas a mí, que soy el bot. Ni el nombre de quien querías te cabe en el cerebro.',
-  'Has mencionado al bot. Con medio cerebro habrías elegido bien, y ni medio tienes, joder.',
+  'Has mencionado al bot. Con medio cerebro habrías elegido bien, y ni medio tienes.',
   'A mí no me menciones, imbécil de mierda. Menciona a quien querías darle.',
   'Te equivocas de mención y eliges al bot. Ese cerebro de mierda no da ni para eso.',
 ];

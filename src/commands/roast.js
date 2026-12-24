@@ -62,7 +62,7 @@ function frasesDeActividad(count) {
       `${c} mensajes, %N. Asomas, sueltas una frase corta y el puto chat te pasa por encima sin frenar.`,
       `%N, ${c} mensajes. Das señales de vida con la frecuencia justa para que nadie llame a la policía.`,
       `${c} mensajes, %N. Cada vez que escribes, tengo que mirar quién eres.`,
-      `%N, ${c} mensajes. Que sabes escribir está demostrado; que tengas algo que decir, no.`,
+      `%N, ${c} mensajes. Que sabes escribir está demostrado. Que tengas algo que decir, no.`,
       `${c} mensajes, %N. La cifra de quien entra al grupo como quien entra al baño: rápido, a lo suyo y sin hablar con nadie.`,
       `%N, ${c} mensajes. Ni fantasma del todo ni miembro del todo: visitante con carné.`,
       `${c} mensajes, %N. Si cada mensaje tuyo fuera un euro, no tendrías ni para el pan.`,

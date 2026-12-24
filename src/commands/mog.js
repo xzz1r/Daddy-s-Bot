@@ -23,7 +23,7 @@ function rollMog(aIsOwner, aIsAdmin, bIsOwner, bIsAdmin) {
 let MOG_PHRASES = [
   'Se acabó para %L antes de empezar: %M nació ya ascendido y %L vino de relleno.',
   '%M enseña el perfil y la nariz baja recta. %L se gira y el tabique torcido le jode hasta el DNI.',
-  '%L creyó que tenía alguna oportunidad, y ese fue su primer error; el segundo, nacer con esa cara. %M ni sudó.',
+  '%L creyó que tenía alguna oportunidad, y ese fue su primer error. El segundo, nacer con esa cara. %M ni sudó.',
   '%M aprieta la mandíbula y se le marca. %L aprieta y le tiembla la papada, que es lo único que %L tiene marcado.',
   'A %M le perdonan todo por la cara. A %L le cobran hasta lo que no ha hecho, por la misma razón.',
   'La cara de %M es simétrica. La de %L parece montada con piezas de dos personas, y las dos feas.',

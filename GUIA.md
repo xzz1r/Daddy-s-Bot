@@ -529,8 +529,8 @@ autoridad contra maquinaria. Hablar de *el algoritmo* como se habla de Instagram
 o TikTok tampoco cuenta: eso es jerga del grupo.
 
 **4. La raya larga y el punto y coma.** Nadie escribe eso en un grupo de
-WhatsApp. Hoy quedan 11 frases con raya y 37 con punto y coma, y cada una delata
-que el texto se redactó, no se soltó.
+WhatsApp, y cada una delata que el texto se redactó, no se soltó. Hoy no queda
+ninguna y `npm run frases -- --techo` falla si entra otra (24 dic).
 
 **Lo que NO significa esta regla:** no significa escribir mal. El bot tiene las
 tildes puestas y la sintaxis correcta a propósito: es un narrador, no un miembro
@@ -825,7 +825,7 @@ npm run conteos
 npm run progreso
 npm run acciones       ← solo si tocas las acciones (sale a internet)
 npm run analogias      ← cuenta las líneas marcadas `// ANALOGÍA` que faltan
-npm run frases         ← mide siete defectos de escritura en las 8.084 frases
+npm run frases         ← mide ocho defectos de escritura en todas las frases
 ```
 
 Los dos últimos miran las frases, y **no miran lo mismo**.
@@ -836,19 +836,20 @@ del roast de acciones, y hoy da cero: el encargo está cerrado y `PENDIENTE.md`
 queda de registro. Devuelve 1 si reaparece alguna y 0 si no, así que sigue
 sirviendo de puerta.
 
-`npm run frases` no cuenta marcas: **mide el texto**, las 8.084 frases de los 255
-pools del bot, sin que nadie haya tenido que etiquetar nada. Busca siete
-defectos:
+`npm run frases` no cuenta marcas: **mide el texto**, todas las frases de todos
+los pools del bot (6.225 en 296, el 24 dic), sin que nadie haya tenido que
+etiquetar nada. Busca ocho defectos:
 
-| familia | qué es | al medirlo | 20 oct |
+| familia | qué es | al medirlo | 24 dic |
 |---|---|---|---|
-| `nadie` | la frase no menciona a la persona: vale para cualquiera | 1046 | 243 |
-| `analogia` | el chiste es el objeto («tu lealtad es como el wifi del vecino») | 68 | 6 |
-| `coletilla` | frase neutra y el insulto pegado detrás con una coma | 601 | 23 |
+| `nadie` | la frase no menciona a la persona: vale para cualquiera | 1046 | 187 |
+| `analogia` | el chiste es el objeto («tu lealtad es como el wifi del vecino») | 68 | 3 |
+| `coletilla` | frase neutra y el insulto pegado detrás con una coma | 601 | 7 |
 | `eco` | abre repitiendo la etiqueta del comando («Rata que…» en `!rata`) | 12 | 0 |
-| `molde` | cuatro o más del mismo pool empiezan igual | 725 | 66 |
-| `enlatado` | el mismo bloque de cinco palabras en cuatro frases o más | 415 | 127 |
+| `molde` | cuatro o más del mismo pool empiezan igual | 725 | 65 |
+| `enlatado` | el mismo bloque de cinco palabras en cuatro frases o más | 415 | 116 |
 | `roto` | daño mecánico de una edición masiva anterior | 2 | 0 |
+| `signo` | raya larga o punto y coma, que en WhatsApp no los escribe nadie | 48 | 0 |
 
 Las 7 coletillas que quedan son a propósito: los piropos, «Hoy cenas, muerto de hambre.»,
 «Borrado, gilipoyas.», el roast del dueño y los ejemplos de `!aura`,
@@ -882,7 +883,7 @@ comando no ha funcionado nunca. Por eso no entra en `check`: un validador que
 depende de que una web ajena esté en pie se pone rojo por motivos que no tienen
 nada que ver con el código.
 
-**`npm run check` es el que importa.** Empezó con cuatro capas y hoy son 120.
+**`npm run check` es el que importa.** Empezó con cuatro capas y hoy pasan de 190.
 Las cuatro primeras siguen siendo las que pillan lo que rompe el bot al escribir
 frases:
 

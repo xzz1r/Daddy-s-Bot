@@ -156,7 +156,7 @@ const AURA_TOP_ANSIAS = [
 
 // !aura top — el que NO está. Envidia.
 const AURA_TOP_POBRE = [
-  'Mirar el puto top no te sube el aura; escribir, sí. Prueba eso en vez de los prismáticos.',
+  'Mirar el puto top no te sube el aura. Escribir, sí. Prueba eso en vez de los prismáticos.',
   'Estúdiate menos la puta lista y escribe más, que es lo que te falta. Mirando el podio no se sube ni un escalón.',
   'Este puto comando te va a enseñar lo mismo de siempre: a otros, no a ti.',
   'Tu ansiedad ya pasa de tu aura, y aura no tienes ni para mirar el puto top, pequeña.',
@@ -231,7 +231,7 @@ const ROBO_ASALTO = [
   'Lo único que se lleva hoy el bote es tu urgencia, y te la devuelve meada.',
   'Tu avaricia corre más que tu cabeza, y tu cabeza no corre una puta mierda.',
   'Por mucha hambre con la que lo mires, el bote no se abre. Hace falta algo más que tus ganas de muerto de hambre.',
-  'Contaste el fondo con la mirada y ahora lo quieres con la puta mano. Mirar era gratis; tocar, no.',
+  'Contaste el fondo con la mirada y ahora lo quieres con la puta mano. Mirar era gratis. Tocar, no.',
   'El bote no se asalta cada seis minutos, por mucha falta que le haga a tu cuenta, pequeña.',
   'Acabas de intentar el bote. Déjalo respirar, que lo has dejado temblando y no le has sacado ni una mierda.',
   'La hucha del grupo tiene horario, y tú no lo respetas ni por vergüenza, reina.',
@@ -280,7 +280,7 @@ const ROBO_GUARDIA = [
   'El escudo dura un rato, no el día. Vuelve cuando se caiga, que ahora te estás dando de hostias contra una puerta cerrada, muñeca.',
   'Dos robos seguidos a la misma persona no los permite la casa, y menos a una sanguijuela de tu calibre.',
   'Ese bolsillo está cerrado por robo reciente. Ahora mismo te ibas a llevar pelusa y una vergüenza de cojones.',
-  'Rematar a quien ya está en el suelo no te da aura; da asco.',
+  'Rematar a quien ya está en el suelo no te da aura. Da asco.',
   'Quieres repetir plato de un robo recién servido. Esa gula de garrapata te va a reventar el estómago.',
   'Ahí ya se ha robado. Asúmelo, gilipoyas: bolsillos llenos sobran y tú te empeñas en el que ya está vacío.',
   'Ahí hay escudo. El aura sigue dentro y tú, fuera, con la nariz pegada al cristal y la baba cayéndote hasta el suelo.',
@@ -308,7 +308,7 @@ const PLAY = [
   'La canción ni ha arrancado y tú ya pides otra. Esa prisa de inútil no la adelanta.',
   'Aún no ha empezado la canción y ya estás pidiendo otra. Oído de basura.',
   'Esa urgencia tuya no la tiene ni quien pide la última antes de cerrar el bar.',
-  'Una canción entra y tú ya empujas otra. Ni una cola de canciones sabes respetar, joder.',
+  'Una canción entra y tú ya empujas otra. Ni una puta cola de canciones sabes respetar.',
   'Otra canción y la anterior sin terminar. Ni la música te aguanta.',
   'Pides canciones como si hubiera premio por pedir más. No lo hay, y das el coñazo igual.',
   'La cola va a su ritmo. El tuyo es el de alguien que no sabe esperar ni un minuto.',

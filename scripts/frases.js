@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// LAS FRASES BASURA: siete defectos de escritura, medidos sobre todo el bot.
+// LAS FRASES BASURA: ocho defectos de escritura, medidos sobre todo el bot.
 //
 //   npm run frases                  resumen: cuantas hay de cada cosa y donde
 //   npm run frases <familia>        solo esa familia, con su sitio y su texto
@@ -68,6 +68,11 @@
 //              palabras el filtro empezaba a cazar paralelismos buscados
 //              («Con la mitad de tu potencial… Con la mitad de tu pereza»),
 //              que son de lo mejor que hay escrito aqui.
+//
+//   signo      Raya larga o punto y coma. Nadie escribe eso en un grupo de
+//              WhatsApp, y delata que la frase no la ha escrito una persona.
+//              El arreglo es un punto. Lo decia la guia y no lo miraba nadie:
+//              el 24 dic quedaban 20 frases con punto y coma.
 'use strict';
 
 const fs = require('fs');
@@ -75,7 +80,7 @@ const path = require('path');
 
 const D = path.join(__dirname, '../src/data');
 const args = process.argv.slice(2);
-const FAMILIAS = ['nadie', 'analogia', 'coletilla', 'eco', 'molde', 'enlatado', 'roto'];
+const FAMILIAS = ['nadie', 'analogia', 'coletilla', 'eco', 'molde', 'enlatado', 'roto', 'signo'];
 const soloFam = args.find((a) => FAMILIAS.includes(a)) || null;
 const iPool = args.indexOf('--pool');
 const soloPool = iPool >= 0 ? args[iPool + 1] : null;
@@ -161,7 +166,9 @@ const POOLS_MODO = args.includes('--pools');
 // solo donde suena natural: nadie 188, analogía 3, enlatado 120.
 // El 21 nov, cuando el bot dejó de escudarse en «el grupo» («el grupo ha
 // decidido», «el grupo te ha visto») y pasó a decirlo él: enlatado 116.
-const TECHO = { nadie: 188, analogia: 3, coletilla: 7, eco: 0, molde: 65, enlatado: 116, roto: 0 };
+// El 24 dic, al cambiar las que no se entendían (casi todas de !gay, !femboy y
+// !maricon) y los puntos y coma: nadie 187, y signo entra en cero.
+const TECHO = { nadie: 187, analogia: 3, coletilla: 7, eco: 0, molde: 65, enlatado: 116, roto: 0, signo: 0 };
 
 // ─── corpus ────────────────────────────────────────────────────────────────
 const vistos = new Set();
@@ -413,6 +420,8 @@ for (const p of pools) {
       }
     }
     if (roto) add('roto', roto);
+
+    if (/[—–;]/.test(t)) add('signo', '');
   });
 }
 
@@ -426,6 +435,7 @@ const TITULOS = {
   molde: 'cuatro o más del pool empiezan igual',
   enlatado: 'el mismo bloque de 5 palabras en 4 frases o más',
   roto: 'daño mecánico de una edición anterior',
+  signo: 'raya larga o punto y coma: nadie los escribe en WhatsApp',
 };
 
 if (TECHO_MODO) {

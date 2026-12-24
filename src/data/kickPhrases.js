@@ -30,8 +30,8 @@ const AVISOS_KICK = [
     varios: '%M dais asco, gilipoyas, y no hay forma bonita de decirlo. Dais asco cuando escribís, dais asco cuando miráis y dais asco hasta cuando no estáis, porque vuestros nombres en la lista ya revuelven el estómago. Nadie aquí os quiere cerca y nadie lo ha querido nunca. Os echo porque el grupo merece respirar aire limpio, y con vosotros dentro eso era imposible.',
   },
   {
-    uno: '%M eres un puto asco de persona, imbécil. No vales nada, no aportas nada y no le importas a nadie, y lo peor es que te lo has ganado a pulso. Hay gente que cae mal por algo; tú caes mal por existir. Nadie aquí está obligado a aguantar a alguien así, y desde hoy nadie lo hace. Largo de aquí.',
-    varios: '%M sois un puto asco de personas, imbéciles. No valéis nada, no aportáis nada y no le importáis a nadie, y lo peor es que os lo habéis ganado a pulso. Hay gente que cae mal por algo; vosotros caéis mal por existir. Nadie aquí está obligado a aguantar a gente así, y desde hoy nadie lo hace. Largo de aquí.',
+    uno: '%M eres un puto asco de persona, imbécil. No vales nada, no aportas nada y no le importas a nadie, y lo peor es que te lo has ganado a pulso. Hay gente que cae mal por algo. Tú caes mal por existir. Nadie aquí está obligado a aguantar a alguien así, y desde hoy nadie lo hace. Largo de aquí.',
+    varios: '%M sois un puto asco de personas, imbéciles. No valéis nada, no aportáis nada y no le importáis a nadie, y lo peor es que os lo habéis ganado a pulso. Hay gente que cae mal por algo. Vosotros caéis mal por existir. Nadie aquí está obligado a aguantar a gente así, y desde hoy nadie lo hace. Largo de aquí.',
   },
   {
     uno: '%M no sirves para nada, puto inútil, y eso es lo más amable que se puede decir de ti. Eres un estorbo, una carga y una pérdida de tiempo para cualquiera que tenga la desgracia de leerte. Si desaparecieras mañana, el mundo seguiría igual, solo que un poco más limpio. Hoy empiezo yo a dejarlo un poco más limpio.',
@@ -78,8 +78,8 @@ const AVISOS_KICK = [
     varios: '%M nadie os quiere aquí, putos inútiles, y nadie os ha querido nunca. No es una opinión: es un hecho, y hoy os lo digo yo a la cara. No caéis bien, no hacéis falta y no aportáis nada. Sois estorbos con nombre, y los estorbos se quitan de en medio sin dar explicaciones.',
   },
   {
-    uno: '%M eres el error de este grupo, gilipoyas, uno que nadie se atrevía a corregir. Hoy se corrige. No aportas, no sumas y no mejoras nada; lo único que haces es estar, y estar no basta para quedarse. Das asco por dentro y por fuera, y ya no tengo estómago para más.',
-    varios: '%M sois el error de este grupo, gilipoyas, uno que nadie se atrevía a corregir. Hoy se corrige. No aportáis, no sumáis y no mejoráis nada; lo único que hacéis es estar, y estar no basta para quedarse. Dais asco por dentro y por fuera, y ya no tengo estómago para más.',
+    uno: '%M eres el error de este grupo, gilipoyas, uno que nadie se atrevía a corregir. Hoy se corrige. No aportas, no sumas y no mejoras nada. Lo único que haces es estar, y estar no basta para quedarse. Das asco por dentro y por fuera, y ya no tengo estómago para más.',
+    varios: '%M sois el error de este grupo, gilipoyas, uno que nadie se atrevía a corregir. Hoy se corrige. No aportáis, no sumáis y no mejoráis nada. Lo único que hacéis es estar, y estar no basta para quedarse. Dais asco por dentro y por fuera, y ya no tengo estómago para más.',
   },
   {
     uno: '%M eres una lacra, hijo de puta, de esa gente que no sirve para nada y aun así exige que se la aguante. Aquí no se aguanta a nadie gratis, y no tienes nada con qué pagar: ni gracia, ni seso, ni una pizca de valor. Te echo porque sobras de arriba abajo, y sobrar es lo único que has conseguido.',
@@ -110,8 +110,8 @@ const AVISOS_KICK = [
     varios: '%M no tenéis nada, subnormales: ni gracia, ni luces, ni dignidad, ni una sola cualidad que justifique que alguien os aguante. Sois el vacío con nombre y número de teléfono. Ninguna lista necesita tanto vacío, así que hoy se vacía por vosotros. Nadie va a pedir que volváis, y si lo pedís vosotros, la respuesta ya la sabéis.',
   },
   {
-    uno: '%M, eres falsedad con patas, hipócrita de mierda. Sonríes a quien te conviene, sueltas el veneno cuando no te ven y luego vas de buena gente. Buena gente no eres ni en sueños: eres de lo más rastrero que ha pasado por esta lista. A una persona así no se le da otra oportunidad; se le enseña la salida y se le cierra el chat en la cara.',
-    varios: '%M, sois falsedad con patas, hipócritas de mierda. Sonreís a quien os conviene, soltáis el veneno cuando no os ven y luego vais de buena gente. Buena gente no sois ni en sueños: sois de lo más rastrero que ha pasado por esta lista. A gente así no se le da otra oportunidad; se le enseña la salida y se le cierra el chat en la cara.',
+    uno: '%M, eres falsedad con patas, hipócrita de mierda. Sonríes a quien te conviene, sueltas el veneno cuando no te ven y luego vas de buena gente. Buena gente no eres ni en sueños: eres de lo más rastrero que ha pasado por esta lista. A una persona así no se le da otra oportunidad. Se le enseña la salida y se le cierra el chat en la cara.',
+    varios: '%M, sois falsedad con patas, hipócritas de mierda. Sonreís a quien os conviene, soltáis el veneno cuando no os ven y luego vais de buena gente. Buena gente no sois ni en sueños: sois de lo más rastrero que ha pasado por esta lista. A gente así no se le da otra oportunidad. Se le enseña la salida y se le cierra el chat en la cara.',
   },
   {
     uno: '%M, eres una sanguijuela, cabrón, y a este grupo ya no le queda nada que chuparle. Pides, coges y desapareces, y lo único que devuelves es mal ambiente. Ni una palabra tuya le ha alegrado el día a nadie. Gente que vive de los demás hay en todas partes, pero muy poca con tanto descaro. Se acabó la barra libre.',

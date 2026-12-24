@@ -85,7 +85,7 @@ const VERDICTS = {
     'Lo habéis releído los dos tres veces, y ninguno lo va a reconocer en la puta vida.',
     'Lo vuestro huele a algo. El bot solo pone el número y el grupo ya pone el cotilleo.',
     'Compatibilidad alta. El bot no calcula la cobardía, y por eso el número os ha salido tan bonito.',
-    'Buen número. Uno de vosotros propone y el otro dice que sí; falta decidir quién es quién.',
+    'Buen número. Uno de vosotros propone y el otro dice que sí. Falta decidir quién es quién.',
     'Os lo toméis en serio o a broma, este número os lo sacan en cada puta cena.',
     'Número alto. Entre vosotros hay algo, y desde ahora no hay quien lo esconda.',
     'Alto. No se ve mucho esto, y vosotros dos sois capaces de cagarla con un «jaja» y un sticker.',
