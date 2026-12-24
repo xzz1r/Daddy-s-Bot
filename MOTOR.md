@@ -1683,6 +1683,45 @@ unos cientos de bytes: un sticker que entraba justo salía por encima y el
 comando contestaba que pesaba demasiado (el vertical de 20 s quedaba a 378
 bytes). La escalera mide contra 1 MB menos la marca.
 
+**Lo que no va a caber se para a medias** (24 dic). Cada escalón de más era el
+vídeo entero codificado otra vez, y que no cabía se sabía al acabarlo: uno de
+10 s con mucho detalle hacía cuatro pasadas enteras para quedarse con la última.
+Pero cada fotograma va entero y pesa lo suyo sin depender de los demás, y ffmpeg
+los escribe según salen (también el de GitHub, de 2018). Así que cada 150 ms se
+mira lo que hay en el fichero (`leerFotogramas`, solo las cabeceras):
+
+- **Se para** si ya pasa del tope de su escalón, o si lleva escrito el 80 % y va
+  camino de una vez y media; siempre con 12 fotogramas hechos y 36 por hacer
+  (`seVaAPasar`).
+- **Se cata lo que falta** (`saltoDeCata`, `leerCata`): el mismo escalón, con uno
+  de cada tantos fotogramas, unos 24. De ahí sale lo que habría pesado la pasada
+  entera **como poco**: la cuenta, menos dos veces y media su error típico.
+- Si ni como poco cabe, se va al escalón que diga ese peso. Si podría caber, la
+  pasada se hace entera. Al último, si se espera que se pase de largo, se va
+  directo con la cata, y de su peso salen los fps.
+
+Como poco, siempre: decir de más salta un escalón que cabía y el sticker sale
+peor; decir de menos solo cuesta tiempo. La primera versión, que paraba con un
+tercio del tope escrito y sin ese margen, dejó en q50 un vídeo que cabía en q70
+(empezaba fuerte y se calmaba). Lo que se manda sale siempre de una pasada
+entera, y si la cata falla, se hace entera.
+
+Medido con 93 vídeos (GIPHY, cámara, animación, montajes de cortes rápidos,
+congelados, a saltos), el código de antes y el de ahora seguidos y en la misma
+máquina: 90 salen idénticos byte a byte y tres algo mejor (un fps más, o q45 en
+vez de q35). Con el ffmpeg de GitHub, 82 de 88 idénticos y seis algo mejor.
+
+| lo que hacía antes | vídeos | antes | ahora |
+|---|---|---|---|
+| una pasada | 31 | 0,9 s | igual |
+| dos | 42 | 4,9 s | 4,2 s |
+| tres o más | 20 | 9,4 s | 5,6 s |
+
+Los que más tardaban bajan a la mitad: de 14,5 a 7,2 s y de 11,1 a 4,3. En la
+VPS el tiempo de ffmpeg es unas 2,5 veces este. `pasadas` cuenta solo las
+enteras; las que se pararon van en `cortadas`, y `npm run estado` las enseña
+(«1 pasada y 1 a medias»). Capa 195.
+
 **Cada sticker animado deja su ficha** (`infoDe`): lo que duraba el vídeo, lo
 que dura el sticker, fotogramas y fps, lienzo y calidad, peso, pasadas y
 tiempo, si se bajaron fps o se recortó y si llevó sonido. El comando la

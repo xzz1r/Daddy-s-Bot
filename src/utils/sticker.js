@@ -500,8 +500,10 @@ const VF_STATIC = `scale=512:512:force_original_aspect_ratio=decrease,pad=512:51
 const UMBRAL_REPETIDO = 64;
 const QUITA_REPETIDOS = `mpdecimate=hi=${UMBRAL_REPETIDO}:lo=${UMBRAL_REPETIDO}:frac=0`;
 const FORMATOS_SIN_CONVERSION = /^yuv[ja]?4(20|22|44)p$/;
-const VF_ANIM = (fps, size = 512, fpsOrigen = 0, repetidos = false) => {
+const VF_ANIM = (fps, size = 512, fpsOrigen = 0, repetidos = false, salto = null) => {
   const cadena = (repetidos ? `${QUITA_REPETIDOS},` : '')
+    // Solo para la cata (ver PARAR A TIEMPO): desde uno, uno de cada tantos.
+    + (salto ? `select=gte(n\\,${salto.desde})*not(mod(n-${salto.desde}\\,${salto.cada})),` : '')
     + `scale=${size}:${size}:force_original_aspect_ratio=decrease,`
     + `pad=${size}:${size}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,setsar=1,format=rgba`;
   // Sin saber los fps del origen se deja como estaba: bajarlos de mas seria
@@ -1031,6 +1033,106 @@ function startTierIndex(durationS) {
   return idx;
 }
 
+// ─── PARAR A TIEMPO LA PASADA QUE NO VA A CABER (24 dic) ────────────────────
+//
+// Cada escalón de más es el vídeo entero codificado otra vez, y que no cabía se
+// sabía al final: uno de 10 s con mucho detalle hacía cuatro pasadas enteras
+// para quedarse con la última. Pero cada fotograma va entero y pesa lo suyo sin
+// depender de los demás, y ffmpeg los va escribiendo según salen. Se mira el
+// fichero a medias:
+//
+//   1. Si ya se ha pasado de peso, o lleva casi todo y va camino de pasarse de
+//      largo, se para ahí.
+//   2. Se cata lo que falta: el mismo escalón, con uno de cada tantos
+//      fotogramas. De ahí sale lo que habría pesado COMO POCO.
+//   3. Si ni como poco cabe, a otro escalón, que se elige con ese peso. Si
+//      podría caber, la pasada se hace entera.
+//
+// Siempre como poco: pensar que pesa más de lo que pesa saltaría un escalón que
+// cabía, y saldría un sticker peor que antes. Quedarse corto solo cuesta tiempo.
+// Lo que se manda sale siempre de una pasada entera: es el mismo sticker de
+// antes, byte a byte, o alguna vez uno algo mejor. Medido en 93 vídeos con los
+// dos ffmpeg, el del sistema y el de GitHub: ver MOTOR.md.
+//
+// CORTE: se para con 12 fotogramas o más hechos y 36 o más por hacer (menos no
+// paga la cata), si pasa del tope, o con el 80 % del tope escrito y camino de
+// una vez y media. Cortando antes, a los que empiezan fuerte y luego se calman
+// se les paraba para nada.
+// CATA: unos 24 fotogramas, y se le quita dos veces y media su error típico, un
+// 2 % por lo menos. Al último escalón se va directo con la cata si se espera
+// que pase de 1,3 veces el tope.
+const CORTE = { desde: 12, quedan: 36, parte: 0.8, sobra: 1.5 };
+const CATA = { fotogramas: 24, error: 2.5, minimo: 0.02, directa: 1.3 };
+const MIRAR_MS = 150;
+
+// Los fotogramas enteros que hay en un webp, acabado o a medio escribir: lo que
+// pesa cada uno y lo que dura. Solo lee las cabeceras, y sigue por donde iba.
+async function leerFotogramas(fichero, leidos = { pos: 12, lista: [] }) {
+  const fd = await fs.open(fichero, 'r');
+  try {
+    const { size } = await fs.fstat(fd);
+    const cabecera = Buffer.alloc(24);
+    while (leidos.pos + 24 <= size) {
+      await fs.read(fd, cabecera, 0, 24, leidos.pos);
+      const largo = cabecera.readUInt32LE(4);
+      const fin = leidos.pos + 8 + largo + (largo % 2);
+      if (fin > size) break;
+      if (cabecera.toString('latin1', 0, 4) === 'ANMF') {
+        leidos.lista.push({ bytes: fin - leidos.pos, ms: cabecera.readUIntLE(20, 3) });
+      }
+      leidos.pos = fin;
+    }
+  } finally {
+    await fs.close(fd);
+  }
+  return leidos;
+}
+const suma = (lista, que) => lista.reduce((total, f) => total + f[que], 0);
+
+// Con lo que lleva escrito, ¿se va a pasar de `hasta` bytes, y queda bastante
+// como para que parar compense? `cuantos` es cuántos fotogramas tiene en total,
+// si ya se sabe por una pasada anterior; si no, se calculan por el tiempo.
+function seVaAPasar(escritos, hasta, totalMs, cuantos = 0) {
+  const n = escritos.length;
+  const ms = suma(escritos, 'ms');
+  if (n < CORTE.desde || !ms || !totalMs) return false;
+  const todos = cuantos || n * (totalMs / ms);
+  if (todos - n < CORTE.quedan) return false;
+  const bytes = suma(escritos, 'bytes');
+  return bytes > hasta || (bytes > hasta * CORTE.parte && bytes * (todos / n) > hasta * CORTE.sobra);
+}
+
+// Uno de cada cuántos coge la cata de los que faltan desde `desde`, para que
+// salgan unos veinticuatro. `cuantos` es una cuenta: los repetidos no se
+// escriben, y si luego hay más movimiento son más. Salen el triple como mucho.
+function saltoDeCata(desde, cuantos, totalMs, fps) {
+  const todos = Math.max(1, Math.round((totalMs / 1000) * fps) - desde);
+  const faltan = Math.min(todos, Math.max(1, cuantos - desde));
+  return Math.max(1, Math.round(faltan / CATA.fotogramas), Math.ceil(todos / (3 * CATA.fotogramas)));
+}
+
+// Lo que pesaría COMO POCO la pasada entera: lo ya escrito, más lo que falta según
+// la cata, menos lo que la cata se puede equivocar (cuánto cambia el peso de un
+// fotograma cogido al siguiente). Cuántos faltan lo dicen los saltos y, para el
+// último trozo, el tiempo que queda; si queda más que un salto entero, es que el
+// vídeo se congela o se acaba antes, y ese trozo cuenta uno.
+function leerCata(escritos, cogidos, cada, totalMs) {
+  const n = cogidos.length;
+  const antes = suma(escritos, 'ms');
+  const hastaElUltimo = suma(cogidos.slice(0, -1), 'ms');
+  const enSaltos = (n - 1) * cada;
+  const msPorUno = enSaltos ? hastaElUltimo / enSaltos : antes / (escritos.length || 1);
+  const cola = msPorUno > 0 ? Math.round((totalMs - antes - hastaElUltimo) / msPorUno) : cada;
+  const faltan = enSaltos + (cola > cada + 1 ? 1 : Math.min(cada, Math.max(1, cola)));
+  const media = suma(cogidos, 'bytes') / n;
+  let cambios = 0;
+  for (let i = 1; i < n; i++) cambios += (cogidos[i].bytes - cogidos[i - 1].bytes) ** 2;
+  const varianza = n > 1 ? cambios / (2 * (n - 1)) : media ** 2;
+  const error = Math.sqrt((varianza / n) * Math.max(0, 1 - n / Math.max(faltan, n))) * faltan;
+  const comoPoco = media * faltan - Math.max(CATA.error * error, CATA.minimo * media * faltan);
+  return { poco: suma(escritos, 'bytes') + Math.max(0, comoPoco), cuantos: escritos.length + faltan };
+}
+
 // Use the plain `libwebp` encoder, NOT `libwebp_anim`. libwebp_anim applies
 // inter-frame compression: it emits partial ANMF frames (only the changed
 // region, positioned at a Y offset, with blend=yes / dispose=none). Spec-
@@ -1045,12 +1147,22 @@ function startTierIndex(durationS) {
 // movimiento, pero da por iguales los cambios pequeños y la calidad cae: en un
 // vídeo de cámara fija, de 47,7 a 40,6 dB. Para pesar menos sin perder nada
 // está quitar los fotogramas repetidos de verdad (QUITA_REPETIDOS).
-async function encodeAnimWebp(inputFile, outputFile, fps, quality, size = 512, fpsOrigen = 0, segundos = TOPE_ANIMADO_S, repetidos = false, topeMs = FFMPEG_TIMEOUT_MS) {
+//
+// `corta`, si viene, mira lo que ya hay escrito y dice si se para; una pasada
+// parada devuelve sus fotogramas, y una entera, null. `salto` es para la cata.
+async function encodeAnimWebp(inputFile, outputFile, fps, quality, size = 512, fpsOrigen = 0, segundos = TOPE_ANIMADO_S, repetidos = false, topeMs = FFMPEG_TIMEOUT_MS, { corta = null, salto = null } = {}) {
   await ffmpegSemaphore.acquire();
   try {
+    // Todas las pasadas escriben en el mismo fichero: el de la anterior, fuera,
+    // o esta se mediría con lo que dejó aquella.
+    if (corta || salto) await fs.remove(outputFile);
     return await new Promise((resolve, reject) => {
       let stderrBuf = '';
       let timer = null;
+      let vigia = null;
+      let acabada = false;
+      let parada = null;
+      const recoger = () => { acabada = true; clearTimeout(timer); clearTimeout(vigia); };
       const cmd = ffmpeg(inputFile).renice(PRIORIDAD_FONDO)
         .setFfmpegPath(ffmpegPath)
         // ─── EL TOPE DE DURACION, Y VA COMO OPCION DE ENTRADA ────────────────
@@ -1099,7 +1211,7 @@ async function encodeAnimWebp(inputFile, outputFile, fps, quality, size = 512, f
         .inputOptions(['-t', String(segundos)])
         .outputOptions([
           '-map', '0:v:0',
-          '-vf', VF_ANIM(fps, size, fpsOrigen, repetidos),
+          '-vf', VF_ANIM(fps, size, fpsOrigen, repetidos, salto),
           '-c:v', 'libwebp',
           '-loop', '0',
           '-an',
@@ -1117,15 +1229,25 @@ async function encodeAnimWebp(inputFile, outputFile, fps, quality, size = 512, f
         .toFormat('webp')
         .on('stderr', (line) => { stderrBuf += line + '\n'; })
         .on('error', () => {
-          if (timer) clearTimeout(timer);
+          recoger();
+          if (parada) return resolve(parada);
           const lastLines = stderrBuf.trim().split('\n').slice(-4).join(' | ');
           reject(new Error(lastLines || 'ffmpeg error'));
         })
         .on('end', () => {
-          if (timer) clearTimeout(timer);
-          resolve();
+          recoger();
+          resolve(null);
         })
         .save(outputFile);
+      const leidos = { pos: 12, lista: [] };
+      const mirar = async () => {
+        await leerFotogramas(outputFile, leidos).catch(() => {}); // aún no existe
+        if (acabada) return;
+        if (!corta(leidos.lista)) { vigia = setTimeout(mirar, MIRAR_MS); return; }
+        parada = leidos.lista;
+        try { cmd.kill('SIGKILL'); } catch {}
+      };
+      if (corta) vigia = setTimeout(mirar, MIRAR_MS);
       timer = setTimeout(() => {
         try { cmd.kill('SIGKILL'); } catch {}
         reject(new Error('ffmpeg timeout'));
@@ -1254,15 +1376,47 @@ async function videoToSticker(videoBuffer, author, rutaOrigen = null) {
     // Cada pasada de ffmpeg pasa por aquí: se cuenta, se le alarga el último
     // fotograma si hace falta y se apunta con qué salió (para infoDe). Los fps
     // son los que salen de verdad: el filtro no sube los del origen.
+    // Con `hasta` (bytes), la pasada se para en cuanto se ve que no va a caber:
+    // devuelve null, y lo que dejó escrito queda en `aMedias` para la cata.
+    const fpsReales = (fps) => (fpsOrigen > 0 ? Math.min(fpsOrigen, fps) : fps);
+    const totalMs = objetivoMs(leer);
     let pasadas = 0;
+    let cortadas = 0;
+    let aMedias = null;
+    let cuantos = 0; // los fotogramas que tiene en total, cuando se sabe
     const hechoCon = new Map();
-    const codificar = async (fps, quality, size, segundos) => {
+    const codificar = async (fps, quality, size, segundos, hasta = 0) => {
+      const corta = hasta && totalMs ? (escritos) => seVaAPasar(escritos, hasta, totalMs, cuantos) : null;
+      aMedias = await encodeAnimWebp(inputFile, outputFile, fps, quality, size, fpsOrigen, segundos, repetidos, FFMPEG_TIMEOUT_MS, { corta });
+      if (aMedias) {
+        cortadas++;
+        if (!cuantos) cuantos = Math.round(aMedias.length * (totalMs / suma(aMedias, 'ms')));
+        return null;
+      }
       pasadas++;
-      await encodeAnimWebp(inputFile, outputFile, fps, quality, size, fpsOrigen, segundos, repetidos);
       let b = await fs.readFile(outputFile);
       if (repetidos) b = completarDuracion(b, objetivoMs(segundos));
-      hechoCon.set(b, { fps: fpsOrigen > 0 ? Math.min(fpsOrigen, fps) : fps, quality, size });
+      hechoCon.set(b, { fps: fpsReales(fps), quality, size });
+      cuantos = contarFotogramas(b);
       return b;
+    };
+    // LA CATA: lo que pesaría como poco, entera, una pasada de ese escalón que
+    // se ha parado con `escritos` hechos (ninguno si ni se empezó). Si no se
+    // puede saber, cero, y se hace entera: con un solo fotograma cogido sale una
+    // imagen fija, y si el vídeo dura menos de lo que dice, puede no salir nada.
+    const catar = async ({ fps, quality, size }, escritos) => {
+      const cada = saltoDeCata(escritos.length, cuantos, totalMs, fpsReales(fps));
+      try {
+        await encodeAnimWebp(inputFile, outputFile, fps, quality, size, fpsOrigen, leer, repetidos, FFMPEG_TIMEOUT_MS, { salto: { desde: escritos.length, cada } });
+        const { lista: cogidos } = await leerFotogramas(outputFile);
+        if (!cogidos.length) return 0;
+        const cata = leerCata(escritos, cogidos, cada, totalMs);
+        cuantos = cata.cuantos;
+        return cata.poco;
+      } catch (e) {
+        logger.unaVez('sticker animado: la cata', e);
+        return 0;
+      }
     };
     // Lo que puede pesar el escalón i: con 3 s o más, 500 KB hasta el escalón
     // ligero (OBJETIVO_LIGERO); en lo demás, 1 MB.
@@ -1274,6 +1428,8 @@ async function videoToSticker(videoBuffer, author, rutaOrigen = null) {
     let smallest = null;   // keep the lightest valid encode as a fallback
     let refBytes = null, refTier = null; // last real encode, feeds predictTierBytes
     let cupo = -1;         // el escalón donde cupo
+    let ultimo = 0;        // lo que pesa el último probado, que es el más ligero
+    const noCabe = () => ultimo > limite && !(smallest && smallest.length <= limite);
     for (let i = startIdx; i < escalera.length; i++) {
       const tier = escalera[i];
       // Skip a tier predicted to still overshoot — never skip the last tier, so
@@ -1292,8 +1448,18 @@ async function videoToSticker(videoBuffer, author, rutaOrigen = null) {
         if (sobra) continue;
       }
       const { fps, quality, size } = tier;
+      // Lo que puede pesar para quedarse aquí: el ligero vale hasta 1 MB.
+      const hasta = ligero && i === iLigero ? limite : meta;
+      // Al último se llega siempre, se espere lo que se espere; si es que se va a
+      // pasar de largo, no se empieza: basta la cata, y de su peso salen los fps.
+      const directa = refBytes !== null && i === escalera.length - 1
+        && predictTierBytes(tier, refTier, refBytes) > hasta * CATA.directa;
+      let peso = 0;
       try {
-        buf = await codificar(fps, quality, size, leer);
+        buf = directa ? null : await codificar(fps, quality, size, leer, hasta);
+        if (!buf) peso = await catar(tier, directa ? [] : aMedias);
+        // Empezaba fuerte y luego se calma: puede que quepa, y se hace entera.
+        if (!buf && peso <= hasta) buf = await codificar(fps, quality, size, leer);
       } catch (e) {
         // UN ESCALON QUE FALLA DEJA RASTRO. Este catch estaba mudo, y con el
         // mudo la unica señal de que la escalera entera se cae es un «sticker
@@ -1302,7 +1468,9 @@ async function videoToSticker(videoBuffer, author, rutaOrigen = null) {
         logger.unaVez(`sticker animado q${tier.quality}@${tier.size}`, e);
         continue;
       }
-      if (buf.length < 100) continue;
+      if (buf && buf.length < 100) continue;
+      if (buf) peso = buf.length;
+      ultimo = peso;
       // EL ESCALON DE ARRIBA NO SIRVE PARA PREDECIR NADA.
       //
       // Los multiplicadores de QUALITY_SIZE_FACTOR se midieron de q85 hacia
@@ -1316,7 +1484,8 @@ async function videoToSticker(videoBuffer, author, rutaOrigen = null) {
       // el siguiente se codifica de verdad y es ese el que queda de referencia.
       // Hoy la escalera arranca en q85 (ver ANIM_TIERS) y no hay ninguno por
       // encima, pero la regla se queda por si vuelve alguno.
-      if (tier.quality <= REF_MAX_QUALITY) { refBytes = buf.length; refTier = tier; }
+      if (tier.quality <= REF_MAX_QUALITY) { refBytes = peso; refTier = tier; }
+      if (!buf) continue;
       if (buf.length <= meta) { smallest = buf; cupo = i; break; }
       // EL ESCALÓN LIGERO: si ni ahí cabe en 500 KB, se queda él mientras
       // quepa en 1 MB. Bajar más para los 500 KB ya se vería.
@@ -1359,8 +1528,8 @@ async function videoToSticker(videoBuffer, author, rutaOrigen = null) {
     const ult = escalera[escalera.length - 1];
     let fpsSuelo = fpsOrigen > 0 ? Math.min(fpsOrigen, ult.fps) : ult.fps;
     let fpsBajados = false;
-    for (let pasada = 0; pasada < 2 && smallest && smallest.length > limite && fpsSuelo > FPS_MINIMO; pasada++) {
-      const fps = Math.max(FPS_MINIMO, Math.floor(fpsSuelo * (limite / smallest.length) * 0.95));
+    for (let pasada = 0; pasada < 2 && noCabe() && fpsSuelo > FPS_MINIMO; pasada++) {
+      const fps = Math.max(FPS_MINIMO, Math.floor(fpsSuelo * (limite / ultimo) * 0.95));
       // Medio fotograma por segundo no lo nota el filtro: los del origen se dejan.
       if (fps > fpsSuelo - 0.5) break;
       try {
@@ -1369,6 +1538,7 @@ async function videoToSticker(videoBuffer, author, rutaOrigen = null) {
         fpsSuelo = fps;
         fpsBajados = true;
         smallest = menos;
+        ultimo = menos.length;
         if (menos.length <= limite) buf = menos;
       } catch (e) {
         logger.unaVez('sticker animado: bajar fps', e);
@@ -1385,14 +1555,15 @@ async function videoToSticker(videoBuffer, author, rutaOrigen = null) {
     // corrige con lo que de verdad pesó la primera.
     let largo = Math.min(durationS > 0 ? durationS : leer, leer);
     let recortado = false;
-    for (let pasada = 0; pasada < 2 && smallest && smallest.length > limite; pasada++) {
-      const cabe = Math.floor(largo * (limite / smallest.length) * 0.9 * 10) / 10;
+    for (let pasada = 0; pasada < 2 && noCabe(); pasada++) {
+      const cabe = Math.floor(largo * (limite / ultimo) * 0.9 * 10) / 10;
       if (cabe < 0.5) break;
       try {
         const corto = await codificar(fpsSuelo, ult.quality, ult.size, cabe);
         logger.info(`sticker animado: no cabía ni a ${Math.round(fpsSuelo)} fps; recortado a ${cabe} s (${Math.round(corto.length / 1024)} KB)`);
         if (corto.length < 100) break;
         smallest = corto;
+        ultimo = corto.length;
         largo = cabe;
         recortado = true;
         if (corto.length <= limite) buf = corto;
@@ -1418,6 +1589,7 @@ async function videoToSticker(videoBuffer, author, rutaOrigen = null) {
       px: con.size ?? null,
       kb: Math.round(final.length / 1024),
       pasadas,
+      cortadas,
       ms: Date.now() - t0,
       fpsBajados,
       recortado,
@@ -1507,4 +1679,4 @@ async function gifToSticker(gifBuffer, author, rutaOrigen = null) {
   return videoToSticker(gifBuffer, author, rutaOrigen);
 }
 
-module.exports = { FPS_TOPE, componerWebpAnimado, CANVAS_SIZE_FACTOR, _VF_ANIM: VF_ANIM, FFMPEG_TIMEOUT_MS, TOPE_ANIMADO_S, SIN_BAJAR_FPS_S, FOTOGRAMAS_TOPE, FPS_MINIMO, fpsParaDuracion, infoDe, _duracionMs: duracionMs, anatomiaWebp, detectExt, desmontarWebpAnimado, ANIM_TIERS, QUALITY_SIZE_FACTOR, REF_MAX_QUALITY, imageToSticker, videoToSticker, gifToSticker, generateAnimatedThumb, generateSourceThumb, isAnimatedWebP, extractFirstAnmfFrame, MAX_STICKER_BYTES, VF_STATIC, UMBRAL_REPETIDO, FORMATOS_SIN_CONVERSION, OBJETIVO_LIGERO, DESDE_LIGERO_S, _completarDuracion: completarDuracion, _contarFotogramas: contarFotogramas };
+module.exports = { FPS_TOPE, componerWebpAnimado, CANVAS_SIZE_FACTOR, _VF_ANIM: VF_ANIM, FFMPEG_TIMEOUT_MS, TOPE_ANIMADO_S, SIN_BAJAR_FPS_S, FOTOGRAMAS_TOPE, FPS_MINIMO, fpsParaDuracion, infoDe, _duracionMs: duracionMs, _leerFotogramas: leerFotogramas, _seVaAPasar: seVaAPasar, _saltoDeCata: saltoDeCata, _leerCata: leerCata, anatomiaWebp, detectExt, desmontarWebpAnimado, ANIM_TIERS, QUALITY_SIZE_FACTOR, REF_MAX_QUALITY, imageToSticker, videoToSticker, gifToSticker, generateAnimatedThumb, generateSourceThumb, isAnimatedWebP, extractFirstAnmfFrame, MAX_STICKER_BYTES, VF_STATIC, UMBRAL_REPETIDO, FORMATOS_SIN_CONVERSION, OBJETIVO_LIGERO, DESDE_LIGERO_S, _completarDuracion: completarDuracion, _contarFotogramas: contarFotogramas };

@@ -7516,7 +7516,7 @@ const G='120@g.us', LID='919191919191@lid', TEL='34600111222@s.whatsapp.net', SU
         exige(sinMedir.length === 0,
           `${sinMedir.join(', ')} puede(n) servir de referencia y no tienen multiplicador medido: la escalera saltaria escalones a ciegas`);
         const src2 = fs.readFileSync(path.join(R, 'src/utils/sticker.js'), 'utf8');
-        exige(/refBytes = buf\.length/.test(src2) && /quality <= REF_MAX_QUALITY[^\n]*refBytes = buf\.length/.test(src2),
+        exige(/if \(tier\.quality <= REF_MAX_QUALITY\) \{ refBytes = peso;/.test(src2) && (src2.match(/refBytes = (?!null)/g) || []).length === 1,
           'la referencia de la prediccion ya no se limita a los escalones medidos: un q95 que no cabe volveria a mandar el sticker a 384 px');
       }
     }
@@ -29254,6 +29254,168 @@ const pone = async (texto, yo = GENTE[turno++]) => {
       exige(gana(dos, 240) === 'b' && gana(dos, 267) === 'a' && gana(casiTodas, 240) === 'b' && gana(casiTodas, null) !== 'b', 'lo que dura la canción, sabiéndolo por el enlace, no decide entre sus subidas');
     } catch (err) { exige(false, `no pude probarlo: ${String(err.stack || err).split('\n').slice(0, 3).join(' ')}`); } finally { fs.rmSync(caja, { recursive: true, force: true }); }
     if (fallos === antes194) console.log(verde('   ✓ el enlace se lee, se borra y suena su canción, lo pida quien lo pida; lo que no es de una canción se dice, y *!play* no cuela otro enlace'));
+  }
+
+  // ── 195. LA PASADA QUE NO VA A CABER SE PARA A MEDIAS (24 dic) ────────────
+  // Un sticker de un vídeo con mucho detalle hacía dos, tres y hasta cinco
+  // pasadas enteras de ffmpeg para quedarse con la última: que un escalón no
+  // cabía se sabía al acabarlo. Ahora se mira el fichero a medias, se para y se
+  // cata lo que falta (ver PARAR A TIEMPO en src/utils/sticker.js). Lo que no
+  // puede pasar es que por correr salga un sticker peor: la cata tiene que decir
+  // lo que pesa COMO POCO, y lo que se manda sale siempre de una pasada entera.
+  {
+    console.log('\n195. LA PASADA QUE NO VA A CABER SE PARA A MEDIAS');
+    const antes195 = fallos;
+    const exige = (cond, queja) => { if (!cond) { fallos++; console.log(rojo(`   ✗ ${queja}`)); } };
+    const S = require(path.join(R, 'src/utils/sticker'));
+    const { ffmpegPath } = require(path.join(R, 'src/utils/ffmpeg'));
+    const Orden = require('fluent-ffmpeg').prototype;
+    const opciones = Orden.outputOptions;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cata195-'));
+    const f = (n) => path.join(dir, n);
+    const suma = (lista, que) => lista.reduce((t, x) => t + x[que], 0);
+    try {
+      // 1. Con ochocientos vídeos inventados (seguidos, a cortes, que empiezan
+      // fuerte y se calman, al revés, que van a más; con repetidos y con el final
+      // congelado): parar donde pararía el bot, catar, y mirar contra el total.
+      let semilla = 195;
+      const azar = () => { semilla = (semilla * 0x19660d + 0x3c6ef35f) >>> 0; return semilla / 2 ** 32; };
+      const FORMAS = {
+        seguido: (n, m) => Array(n).fill(m),
+        cortes: (n) => { const o = []; while (o.length < n) { const m = 3e3 + azar() * 4e4; for (let k = 8 + azar() * 30; k > 0 && o.length < n; k--) o.push(m); } return o; },
+        'fuerte y luego calma': (n, m) => { const c = n * (0.15 + 0.4 * azar()), v = 6 + 20 * azar(); return Array.from({ length: n }, (_, i) => (i < c ? m : m / v)); },
+        'calma y luego fuerte': (n, m) => { const c = n * (0.15 + 0.4 * azar()), v = 2 + 3 * azar(); return Array.from({ length: n }, (_, i) => (i < c ? m / v : m)); },
+        'cada vez más': (n, m) => { const a = m * azar(); return Array.from({ length: n }, (_, i) => a + (m - a) * (i / n)); },
+      };
+      const TOPES = [S.OBJETIVO_LIGERO, S.MAX_STICKER_BYTES - 1024];
+      let paradas = 0, catas = 0, porEncima = 0, masDeLaCuenta = 0, corto = 0, perdidos = 0, muchos = 0, malContados = 0;
+      const catar = (lista, desde, cuantos, total) => {
+        const cada = S._saltoDeCata(desde, cuantos, total, 24);
+        const cogidos = [];
+        for (let i = desde; i < lista.length; i += cada) cogidos.push({ bytes: lista[i].bytes, ms: suma(lista.slice(i, i + cada), 'ms') });
+        if (!cogidos.length) return 0;
+        catas++;
+        muchos = Math.max(muchos, cogidos.length);
+        const { poco, cuantos: hay } = S._leerCata(lista.slice(0, desde), cogidos, cada, total);
+        if (Math.abs(hay - lista.length) > cada) malContados++;
+        const real = suma(lista, 'bytes');
+        if (poco > real) { porEncima++; masDeLaCuenta = Math.max(masDeLaCuenta, poco / real - 1); }
+        if (poco < real / 2) corto++;
+        return poco;
+      };
+      for (const forma of Object.keys(FORMAS)) for (const repite of [0, 0.4]) for (const congela of [0, 1]) for (let v = 0; v < 40; v++) {
+        const n = Math.round((3 + azar() * 7) * 24);
+        let lista = FORMAS[forma](n, 8e3 + azar() * 3e4).map((b) => ({ bytes: Math.round(b * (0.9 + 0.2 * azar())), ms: 1000 / 24 }));
+        lista = lista.reduce((o, x) => { if (o.length && azar() < repite) o[o.length - 1].ms += x.ms; else o.push(x); return o; }, []);
+        if (congela) lista[lista.length - 1].ms += 1000 + azar() * 4000;
+        const total = suma(lista, 'ms'), real = suma(lista, 'bytes');
+        for (const tope of TOPES) {
+          let k = 1;
+          while (k <= lista.length && !S._seVaAPasar(lista.slice(0, k), tope, total)) k++;
+          if (k > lista.length) continue;
+          paradas++;
+          const hechos = Math.min(lista.length, k + 3); // ffmpeg sigue un poco hasta que se le mata
+          const poco = catar(lista, hechos, hechos * (total / suma(lista.slice(0, hechos), 'ms')), total);
+          if (real <= tope && poco > tope) perdidos++;
+        }
+        catar(lista, 0, lista.length, total); // directo al último escalón
+      }
+      exige(paradas > 800 && catas > 1500, `la prueba no para casi nada (${paradas} paradas, ${catas} catas): no mide lo que tiene que medir`);
+      exige(perdidos === 0, `${perdidos} de ${paradas} vídeos cabían y la cata dice que no: saldrían peor que haciéndolos enteros`);
+      exige(porEncima <= catas * 0.02 && masDeLaCuenta <= 0.03,
+        `la cata no dice lo que pesa como poco: en ${porEncima} de ${catas} dice de más, hasta un ${(masDeLaCuenta * 100).toFixed(1)} %`);
+      exige(corto <= catas * 0.02, `en ${corto} de ${catas} la cata dice menos de la mitad de lo que pesa: se harían enteras pasadas que no caben`);
+      exige(malContados === 0, `en ${malContados} de ${catas} la cata no sabe cuántos fotogramas hay: la pasada siguiente se pararía casi acabada`);
+      exige(muchos <= 72, `la cata coge ${muchos} fotogramas: así cuesta como media pasada`);
+      // Lo que cabe no se para, ni lo que está casi hecho.
+      const iguales = (n, b) => Array(n).fill({ bytes: b, ms: 1000 / 24 });
+      exige(!S._seVaAPasar(iguales(119, 4000), S.OBJETIVO_LIGERO, 5000) && !S._seVaAPasar(iguales(90, 6000), S.OBJETIVO_LIGERO, 5000)
+        && !S._seVaAPasar(iguales(11, 90000), S.OBJETIVO_LIGERO, 5000) && !S._seVaAPasar(iguales(40, 20000), S.OBJETIVO_LIGERO, 0),
+      'se para una pasada que cabe, una que está casi hecha o una de la que no se sabe cuánto dura');
+      exige(!S._seVaAPasar(iguales(30, 8000), S.OBJETIVO_LIGERO, 5000), 'se para sin llevar escrita ni la mitad de lo que puede pesar: a los que empiezan fuerte y se calman se les pararía para nada');
+      exige(!S._seVaAPasar(iguales(100, 6000), S.OBJETIVO_LIGERO, 9000, 130), 'se para una pasada casi hecha: ya se sabía que solo quedaban treinta fotogramas, aunque el vídeo diga durar más');
+      exige(S._seVaAPasar(iguales(26, 20000), S.OBJETIVO_LIGERO, 5000), 'no se para una que ya se ha pasado del tope con cuatro segundos por hacer');
+
+      // 2. De verdad, con vídeos.
+      const ff = (args) => spawnSync(ffmpegPath, ['-v', 'error', '-y', ...args], { timeout: 120000 });
+      const X264 = ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '16', '-pix_fmt', 'yuv420p'];
+      const fondo = (d) => ['-f', 'lavfi', '-i', `color=c=0x2a6f97:s=320x320:r=24:d=${d}`, '-f', 'lavfi', '-i', `color=c=yellow:s=40x40:r=24:d=${d}`];
+      ff(['-f', 'lavfi', '-i', 'testsrc2=s=480x480:r=24:d=6,noise=alls=24:allf=t', ...X264, f('pesado6.mp4')]);
+      ff(['-f', 'lavfi', '-i', 'testsrc2=s=320x320:r=24:d=3.4,noise=alls=20:allf=t', ...X264, f('pesado3.mp4')]);
+      ff([...fondo(4), '-filter_complex', "[0][1]overlay=x='t*50':y=100", ...X264, f('ligero4.mp4')]);
+      ff(['-f', 'lavfi', '-i', 'testsrc2=s=320x320:r=24:d=0.92,noise=alls=8:allf=t', ...fondo(2.6),
+        '-filter_complex', "[1][2]overlay=x='t*80':y=100,setsar=1[b];[0]setsar=1[a];[a][b]concat=n=2:v=1[o]", '-map', '[o]', ...X264, f('fuerteycalma.mp4')]);
+      const VIDEOS = ['pesado6.mp4', 'pesado3.mp4', 'ligero4.mp4', 'fuerteycalma.mp4'];
+      if (!VIDEOS.every((n) => fs.existsSync(f(n)))) {
+        exige(false, 'no pude fabricar los vídeos de prueba (¿ffmpeg sin libx264?)');
+      } else {
+        const { ffmpegSemaphore, tempFile } = require(path.join(R, 'src/utils/helpers'));
+        const temporales = () => fs.readdirSync(path.dirname(tempFile('webp'))).filter((n) => n.endsWith('.webp'));
+        const antes = new Set(temporales());
+        const haz = async (n) => { const b = await S.videoToSticker(fs.readFileSync(f(n)), 'capa'); return { b, ...S.infoDe(b) }; };
+        const pesos = (lista) => lista.map((x) => x.bytes).join();
+        const medir = async (buf, n) => { fs.writeFileSync(f(n), buf); return (await S._leerFotogramas(f(n))).lista; };
+
+        // El pesado: se para, y lo que sale es una pasada entera de su escalón.
+        const p = await haz('pesado6.mp4');
+        const suyos = await medir(p.b, 'p.webp');
+        ff(['-i', f('pesado6.mp4'), '-map', '0:v:0', '-vf', S._VF_ANIM(p.fps, p.px, 24, true), '-c:v', 'libwebp', '-loop', '0', '-an',
+          '-q:v', String(p.q), '-compression_level', '4', f('entera.webp')]);
+        const entera = fs.existsSync(f('entera.webp')) ? (await S._leerFotogramas(f('entera.webp'))).lista : [];
+        exige(p.cortadas >= 1, `uno de 6 s con mucho detalle no para ninguna pasada (${p.pasadas} enteras): vuelve a tardar lo que tardaba`);
+        exige(entera.length > 60 && pesos(suyos) === pesos(entera),
+          `el sticker no es una pasada entera de q${p.q} a ${p.px} px y ${p.fps} fps (${suyos.length} fotogramas contra ${entera.length}): se manda lo que se paró a medias o lo de la cata`);
+        exige(p.b.length <= S.MAX_STICKER_BYTES && p.b.length > S.MAX_STICKER_BYTES * 0.8 && Math.abs(p.sale - 6) <= 0.2 && !p.recortado,
+          `el pesado sale con ${p.kb} KB y ${p.sale} s: con el peso de la cata se quedaba cerca de 1 MB y entero`);
+        // El ligero, a la primera, como siempre.
+        const l = await haz('ligero4.mp4');
+        exige(l.pasadas === 1 && l.cortadas === 0 && l.q === 80 && l.px === 512, `uno ligero de 4 s ya no sale a la primera: ${JSON.stringify({ ...l, b: 0 })}`);
+        // El que empieza fuerte y se calma cabe en su primer escalón, y ahí se queda.
+        const c = await haz('fuerteycalma.mp4');
+        exige(c.q === 80 && c.px === 512 && c.b.length <= S.OBJETIVO_LIGERO + 1024, `uno que empieza fuerte y se calma cabe en q80 y sale en q${c.q} a ${c.px} px (${c.kb} KB): se paró y no se volvió a hacer`);
+
+        // Si la cata falla, se hace entera: sale el mismo.
+        const bueno = await haz('pesado3.mp4');
+        let rotas = 0;
+        Orden.outputOptions = function (...a) {
+          return opciones.apply(this, JSON.parse(JSON.stringify(a), (k, v) => (typeof v === 'string' && v.includes('select=gte(') ? (rotas++, v.replace('select=gte(', 'select=noexiste(')) : v)));
+        };
+        const sinCata = await haz('pesado3.mp4');
+        Orden.outputOptions = opciones;
+        exige(rotas >= 1 && bueno.cortadas >= 1 && sinCata.pasadas > bueno.pasadas && sinCata.q === bueno.q && sinCata.px === bueno.px
+          && pesos(await medir(bueno.b, 'b.webp')) === pesos(await medir(sinCata.b, 's.webp')),
+        `con la cata rota no sale el mismo sticker (q${bueno.q}@${bueno.px} con ella, q${sinCata.q}@${sinCata.px} sin ella; ${rotas} rotas)`);
+
+        // Un fichero a medio escribir: solo cuentan los fotogramas enteros, y al
+        // crecer se sigue por donde iba.
+        const todo = fs.readFileSync(f('entera.webp'));
+        fs.writeFileSync(f('crece.webp'), todo.subarray(0, Math.floor(todo.length / 3)));
+        const leidos = await S._leerFotogramas(f('crece.webp'));
+        const tercio = leidos.lista.length;
+        const vistos = suma(leidos.lista, 'bytes');
+        fs.writeFileSync(f('crece.webp'), todo);
+        await S._leerFotogramas(f('crece.webp'), leidos);
+        exige(tercio > 10 && tercio < entera.length && vistos <= todo.length / 3 && pesos(leidos.lista) === pesos(entera),
+          `leer a medio escribir no cuadra: ${tercio} fotogramas en el primer tercio y ${leidos.lista.length} al final, de ${entera.length}`);
+        // Lo que esté haciendo otro proceso se va solo; lo que se deja, no.
+        let quedan = temporales().filter((n) => !antes.has(n));
+        for (let t = 0; quedan.length && t < 40; t++) {
+          await new Promise((s) => { setTimeout(s, 250); });
+          const hay = new Set(temporales());
+          quedan = quedan.filter((n) => hay.has(n));
+        }
+        exige(!quedan.length, `quedan ${quedan.length} ficheros temporales de las pasadas paradas`);
+        exige(ffmpegSemaphore._libres() === ffmpegSemaphore._plazas, 'una pasada parada se queda con la plaza de ffmpeg: los siguientes stickers esperarían para siempre');
+      }
+      const est195 = fs.readFileSync(path.join(R, 'scripts/estado.js'), 'utf8');
+      exige(/ultH\.cortadas/.test(est195), 'npm run estado no dice cuántas pasadas se pararon a medias');
+    } catch (e) {
+      exige(false, `no pude probar lo de parar a medias: ${String(e.stack || e).split('\n').slice(0, 2).join(' ')}`);
+    } finally {
+      Orden.outputOptions = opciones;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    if (fallos === antes195) console.log(verde('   ✓ lo que no va a caber se para a medias, la cata dice lo que pesa como poco, y sale siempre una pasada entera'));
   }
 
   }

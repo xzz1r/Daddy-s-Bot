@@ -1017,7 +1017,7 @@ if (!bot) {
         : ultH.fpsBajados ? ' (con menos fps para que cupiera entero)' : '';
       const son = ultH.sonido ? ` · con sonido${ultH.sonidoSeg ? ` de ${ultH.sonidoSeg} s` : ''}`
         : ultH.sonidoFallo ? ` · SIN sonido: falló al mandarlo (${ultH.sonidoFallo})` : '';
-      bien(`último sticker animado (!${ultH.orden}, ${hace(ultH.t)}): ${origen} de ${ultH.entra != null ? coma(ultH.entra) : '?'} s → sticker de ${coma(ultH.sale)} s${porque} · ${ultH.fotogramas} fotogramas a ${coma(ultH.fps)} fps · ${ultH.px} px q${ultH.q} · ${peso((ultH.kb || 0) * 1024)} · ${ultH.pasadas} pasadas en ${coma(Math.round((ultH.ms || 0) / 100) / 10)} s${son}`,
+      bien(`último sticker animado (!${ultH.orden}, ${hace(ultH.t)}): ${origen} de ${ultH.entra != null ? coma(ultH.entra) : '?'} s → sticker de ${coma(ultH.sale)} s${porque} · ${ultH.fotogramas} fotogramas a ${coma(ultH.fps)} fps · ${ultH.px} px q${ultH.q} · ${peso((ultH.kb || 0) * 1024)} · ${ultH.pasadas} ${ultH.pasadas === 1 ? 'pasada' : 'pasadas'}${ultH.cortadas ? ` y ${ultH.cortadas} a medias` : ''} en ${coma(Math.round((ultH.ms || 0) / 100) / 10)} s${son}`,
         reciente(ultH.t) || recientesSt.length > 0);
     }
     if (recientesSt.length) {

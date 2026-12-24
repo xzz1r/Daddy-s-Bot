@@ -559,6 +559,14 @@ dura, fps, calidad, peso, pasadas y si llevó sonido) y `npm run estado`
 enseña la última: si ahí sale de 10 s y en el teléfono dura 5, lo corta el
 teléfono. Capas 142 y 188.
 
+**Lo que no va a caber se para a medias** (24 dic, en la revisión que pidió el
+dueño: «calidad y velocidad del bot»). El bot mira lo que ffmpeg va escribiendo,
+para la pasada que se va a pasar de peso y cata lo que falta con unos pocos
+fotogramas. Los vídeos con mucho detalle tardan la mitad y sale el mismo sticker.
+La cata dice lo que pesa **como poco** (`CATA` en `src/utils/sticker.js`): no se
+le quita ese margen, que sin él un vídeo que cabía salió con peor calidad. Lo que
+se manda sale siempre de una pasada entera. Ver `MOTOR.md`; capa 195.
+
 **Sin el tope de 1 MB: PROBADO, EN NEGRO Y QUITADO** (27 nov). El dueño,
 con la grabación de un sticker con sonido de WhatsApp que dura al menos
 24,8 s, va fluido y suena entero: «verifica cómo es posible hacerlos». Se le
