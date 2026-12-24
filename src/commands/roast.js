@@ -29,6 +29,12 @@ function citaBio(bio) {
 }
 
 function getActivityPhrases(count) {
+  // Con un solo mensaje, «1 mensaje» (24 dic): las frases van en plural.
+  if (count === 1) return frasesDeActividad(1).map((f) => f.replace(/\b1 mensajes\b/g, '1 mensaje'));
+  return frasesDeActividad(count);
+}
+
+function frasesDeActividad(count) {
   const c = fmt(count);
   if (count === 0) {
     return [
@@ -312,4 +318,4 @@ async function cmdRoast(sock, msg, groupMeta) {
   await sock.sendMessage(jid, { text, mentions: [target] }, { quoted: msg });
 }
 
-module.exports = { cmdRoast, citaBio };
+module.exports = { cmdRoast, citaBio, _frasesDeActividad: getActivityPhrases };

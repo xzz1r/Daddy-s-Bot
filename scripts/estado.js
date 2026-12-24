@@ -659,7 +659,8 @@ if (!bot) {
       // guardián ya se despide antes (vigilarMemoria), así que si esto vuelve
       // a salir, es que algo lo mata de otra forma.
       let mudas = 0;
-      for (let i = 1; i < vidas.length; i++) if (vidas[i].que === 'arranca' && vidas[i - 1].que === 'arranca') mudas++;
+      let ultimaMuda = 0;
+      for (let i = 1; i < vidas.length; i++) if (vidas[i].que === 'arranca' && vidas[i - 1].que === 'arranca') { mudas++; ultimaMuda = vidas[i].ts || ultimaMuda; }
       const porMemoria = finales.filter((v) => v.que === 'memoria al límite').length;
       if (mudas) {
         // QUIÉN LO MATÓ (14 nov). Con el montón lejos del tope no es V8: es
@@ -671,8 +672,13 @@ if (!bot) {
         if (oom) {
           mal(`el guardián murió ${mudas} vez/veces sin despedirse, y el sistema dice que se quedó sin RAM: ${oom.split('\n').pop().slice(0, 140)}`,
             'la VPS va justa de memoria: mira qué más corre (free -m, pm2 monit) o añade swap: sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile');
+        } else if (ultimaMuda && Date.now() - ultimaMuda > 3 * 86400000) {
+          // UNA MUERTE DE HACE DÍAS NO ES UN AVISO (24 dic). El cuaderno guarda
+          // veinte entradas y el guardián casi nunca se reinicia: la del 13 seguía
+          // saliendo en amarillo el 23, sin fecha y como si fuera de hoy.
+          bien(`guardián: ${mudas} muerte(s) sin explicación en su cuaderno, la última el ${new Date(ultimaMuda).toLocaleDateString('es-ES')}; desde entonces, ninguna`);
         } else {
-          aviso(`el guardián murió ${mudas} vez/veces sin poder decir nada (de las últimas ${vidas.length} entradas)`
+          aviso(`el guardián murió ${mudas} vez/veces sin poder decir nada (de las últimas ${vidas.length} entradas${ultimaMuda ? `; la última, ${new Date(ultimaMuda).toLocaleString('es-ES')}` : ''})`
             + (pista ? ` · ${pista.detalle}` : ''),
             'no es el montón de V8 (se despediría con «memoria al límite»). Pásale a quien mantenga el bot: sudo dmesg -T | grep -i -E "killed|memory" | tail -5');
         }

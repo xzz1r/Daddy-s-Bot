@@ -23,6 +23,7 @@ const { isOwner, getSender, fetchPfpUrl, esFotoRestringida } = require('../utils
 const { getMemberFacts } = require('../utils/nickStore');
 const { SCAN_VALID_MS, scannableMembers, executePurge, purgeReport } = require('../utils/purge');
 const { withTimeout } = require('../utils/helpers');
+const logger = require('../utils/logger');
 const { SOLO_GRUPOS } = require('../data/avisos');
 const { aviso, avisoPermiso } = require('../utils/helpers');
 
@@ -148,7 +149,8 @@ async function runPurge(sock, msg, groupJid, groupMeta) {
     }, { quoted: msg });
   }
   if (r.status === 'error') {
-    return sock.sendMessage(groupJid, { text: `Error al expulsar: ${r.message}` }, { quoted: msg });
+    logger.warn(`!antifoto purge en ${groupJid}: ${r.message}`);
+    return sock.sendMessage(groupJid, { text: 'WhatsApp no me ha dejado echarlos. La lista se queda guardada: prueba otra vez en un momento.' }, { quoted: msg });
   }
 
   lastPfpScan.delete(groupJid); // consumido: obliga a re-escanear para volver a purgar

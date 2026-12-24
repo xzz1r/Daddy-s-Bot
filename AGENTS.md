@@ -14,7 +14,8 @@ con el estado de la VPS, ahí sale en rojo, y eso es un fallo de la capa.
 
 **Antes de cada push: `npm run ci`.** Prueba lo commiteado en un clon limpio,
 igual que GitHub. `npm run check` en tu copia no basta: tiene `data/` y
-herramientas que GitHub no tiene. Cada run rojo es un correo al dueño; si
+herramientas que GitHub no tiene. Con el bot encendido, `npm run check` se pasa
+solo en una copia y no toca `data/` (24 dic, capa 193). Cada run rojo es un correo al dueño; si
 `npm run ci` no sale verde, no se empuja.
 
 En GitHub no hay ffmpeg ni ffprobe del sistema, y `npm run ci` los esconde
@@ -80,7 +81,9 @@ estado` avisa y enseña los números.
   aviso ni «escribiendo…». Es una sola puerta en `messageHandler.js`, por el
   `deAura` de la fila; `!pausaaura` no lo lleva porque es la que la quita. El
   menú, `!help todo`, el corrector, `!caso` y el «No te he cobrado» de los
-  fallos tampoco la nombran. Por privado al dueño se le sigue contestando. No
+  fallos tampoco la nombran. Las frases que la nombran se apartan solas
+  (`_decibles` en `src/utils/helpers.js`) y vuelven al quitar la pausa: una frase
+  nueva puede nombrarla sin hacer nada más. Por privado al dueño se le sigue contestando. No
   se vuelve a poner un aviso.
 - **Un interruptor para todos los grupos**, también los nuevos (`auraPausa` en
   `state.json`). El on/off de cada grupo no se toca, y mientras dura, `!aura

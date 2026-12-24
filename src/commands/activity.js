@@ -1,6 +1,6 @@
 const { getActiveUsers } = require('../utils/messageCounter');
 const { isOwner, isMainOwner, isGroupAdmin, isAdmin, isBotAdmin, getSender, sameUser, soloMiembros, bareJid, canonicalJid, isBotJid } = require('../utils/wa');
-const { cobrar, textoSinSaldo } = require('../utils/auraCobro');
+const { cobrar, textoSinSaldo, SIN_SERVICIO } = require('../utils/auraCobro');
 const { shuffle, pickFresh } = require('../utils/helpers');
 const { A_TI_MISMO, SOLO_GRUPOS, SOLO_ADMINS } = require('../data/avisos');
 const { aviso, avisoPermiso } = require('../utils/helpers');
@@ -198,7 +198,8 @@ async function cmdFantasmas(sock, msg, groupMeta) {
   users = soloMiembros(users, groupMeta);
 
   if (users.length < 3) {
-    return sock.sendMessage(jid, { text: 'No hay suficientes datos de actividad todavía. Hablad más.' }, { quoted: msg });
+    await sock.sendMessage(jid, { text: 'No hay suficientes datos de actividad todavía. Hablad más.' }, { quoted: msg });
+    return SIN_SERVICIO;   // no ha salido ningún ranking: no se cobra
   }
 
   // Least active first.

@@ -30,7 +30,7 @@ try { require('dotenv').config({ path: path.join(RAIZ, '.env'), quiet: true }); 
 const REF = {
   bucleMs: 300,            // el bucle de abajo
   stickerFotoMs: 120,      // imageToSticker con una foto de 1080x1350
-  msPorFotograma: 12.7,    // sticker animado, 24 fps, q60, 512 px, contenido difícil
+  msPorFotograma: 22,      // sticker animado, 24 fps, q60, 512 px, contenido difícil (con el nivel 4, el del bot)
   ytdlpPipMs: 150,         // `yt-dlp --version` instalado con pipx
   cargaMs: 550,            // cargar el manejador y lo que arrastra, sin conectar
 };
@@ -140,7 +140,7 @@ function ffmpegBin() {
       const vf = 'fps=24,scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,setsar=1,format=rgba';
       const t0 = process.hrtime.bigint();
       spawnSync(ff, ['-loglevel', 'error', '-y', '-t', '10', '-i', video, '-map', '0:v:0', '-vf', vf, '-c:v', 'libwebp',
-        '-loop', '0', '-an', '-q:v', '60', '-compression_level', '2', salida]);
+        '-loop', '0', '-an', '-q:v', '60', '-compression_level', '4', salida]);
       const tAnim = ms(t0);
       const porFotograma = tAnim / 96;
       const peorCaso = porFotograma * FOTOGRAMAS_TOPE;
@@ -170,7 +170,7 @@ function ffmpegBin() {
       dato('plazas que usa el bot', `${plazas}${process.env.FFMPEG_PLAZAS ? ' (puestas con FFMPEG_PLAZAS)' : ' (de serie)'}`);
       const vf2 = 'fps=24,scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,setsar=1,format=rgba';
       const args2 = (salida) => ['-loglevel', 'error', '-y', '-t', '2', '-i', video, '-map', '0:v:0', '-vf', vf2,
-        '-c:v', 'libwebp', '-loop', '0', '-an', '-q:v', '60', '-compression_level', '2', salida];
+        '-c:v', 'libwebp', '-loop', '0', '-an', '-q:v', '60', '-compression_level', '4', salida];
       const seguidos = (await correr(ff, args2(path.join(tmp, 's1.webp')))) + (await correr(ff, args2(path.join(tmp, 's2.webp'))));
       const t0 = process.hrtime.bigint();
       const fines = [];

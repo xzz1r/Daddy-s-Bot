@@ -333,7 +333,7 @@ async function barrerGrupos(sock, grupos, cuentas, hacerAviso) {
     }
     if (echados) fuera.push(ids.length > 1 ? `${nombre}: ${echados}` : nombre);
     if (fallidos) {
-      fallos.push(`${nombre}: ${fallidos}${porque ? ` (WhatsApp no deja: ${porque})` : ''}`);
+      fallos.push(`${nombre}: ${fallidos}${porque ? ' (WhatsApp no deja)' : ''}`);
       logger.warn(`purga: no pude expulsar a ${fallidos} de ${gJid}: ${porque}`);
     }
     await espera(PAUSA_MS);

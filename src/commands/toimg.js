@@ -427,7 +427,7 @@ async function cmdToImg(sock, msg, groupMeta) {
               document: buf,
               mimetype: 'image/webp',
               fileName: 'sticker.webp',
-              caption: 'No se pudo convertir. Aquí el archivo WebP del sticker animado.',
+              caption: 'No he podido convertirlo. Aquí va el sticker en un archivo.',
             }, { quoted: msg });
           } catch (err) {
             logger.error(`toimg document fallback failed: ${err.message}`);

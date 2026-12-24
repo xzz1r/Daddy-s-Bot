@@ -609,7 +609,8 @@ async function cmdKick(sock, msg, args, groupMeta) {
 
     let text;
     if (!hechos.length) {
-      text = `No se pudo expulsar a nadie: WhatsApp rechazó la operación (${r.error || r.fallidos[0]?.status || 'sin respuesta'}).`;
+      logger.warn(`!kick en ${jid}: nadie fuera (${r.error || r.fallidos[0]?.status || 'sin respuesta'})`);
+      text = 'WhatsApp no me ha dejado echar a nadie. Prueba otra vez en un momento.';
     } else if (fallidos.length) {
       text = `No se pudo expulsar a: ${fallidos.map(t => `@${t.split('@')[0]}`).join(', ')}`;
     } else {
@@ -1112,7 +1113,8 @@ async function purgeBusinesses(sock, msg, groupJid, groupMeta) {
     }, { quoted: msg });
   }
   if (r.status === 'error') {
-    return sock.sendMessage(groupJid, { text: `Error al expulsar: ${r.message}` }, { quoted: msg });
+    logger.warn(`!antiempresa purge en ${groupJid}: ${r.message}`);
+    return sock.sendMessage(groupJid, { text: 'WhatsApp no me ha dejado echarlos. La lista se queda guardada: prueba otra vez en un momento.' }, { quoted: msg });
   }
 
   lastScan.delete(groupJid); // consumido: obliga a re-escanear para volver a purgar
@@ -1165,7 +1167,7 @@ async function cmdAutoAceptar(sock, msg, args, groupMeta) {
   }
 
   const encender = arg === 'on';
-  toggleAutoAceptar(jid, encender);
+  await toggleAutoAceptar(jid, encender);
 
   if (!encender) {
     return sock.sendMessage(jid, { text: '*Autoaccept apagado.* Las solicitudes vuelven a esperar a un admin.' }, { quoted: msg });

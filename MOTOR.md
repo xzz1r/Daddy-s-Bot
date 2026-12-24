@@ -257,12 +257,17 @@ Lo que dijo `npm run medir` en la máquina del bot, con el bot corriendo:
 | núcleos que ve Node | 2 (AMD EPYC 7742) | — |
 | bucle de prueba | 409 ms (×1,4) | 300 ms |
 | sticker de una foto | 265 ms | 120 ms |
-| sticker animado, por fotograma | 32,4 ms | 12,7 ms |
+| sticker animado, por fotograma | 32,4 ms (*) | 12,7 ms (*) |
 | vídeo de 10 s, una pasada | 7,8 s, contra el tope de 45 s | — |
 | arrancar yt-dlp (pipx) | 495 ms | 150 ms |
 | cargar el bot | 1,4 s | 0,55 s |
 | disco | 53 MB/s, 32 GB libres | — |
 | steal | **35 %** | 0 % |
+
+(*) Medido con el nivel de compresión 2. El bot usa el 4 desde el 27 nov, que
+cuesta 1,8 veces más (22 ms en la de referencia; unos 58 en la VPS, 14 s el
+sticker más largo). `npm run medir` ya mide con el 4 desde el 24 dic. El 2
+tarda la mitad, pero sale un 5-8 % más pesado y con peor imagen, así que no.
 
 Lo que se hizo con eso:
 
@@ -964,6 +969,37 @@ de hueco**: dos seguidas no son dos veces al día, son la misma cosa repetida.
 
 Con el aura en pausa (*!pausaaura*, 22 dic) no sale ni gasta su franja, y
 tampoco en un grupo con el aura apagada: antes no lo miraba.
+
+## La revisión a fondo (24 dic)
+
+La pidió el dueño: «verifica a fondo el bot, busca mejoras en frases, calidad y
+velocidad». Unas 14.000 llamadas a comandos con mensajes raros no tumbaron
+nada. Lo que salió, y lo que se hizo (capa 193):
+
+- **`!ttp` cortaba el texto.** Partía cada catorce letras y siempre a 80 px, y a
+  ese tamaño ya no caben once. Ahora se lee en la fuente lo que mide cada letra
+  (`utils/medirTexto.js`) y va lo más grande que cabe entero, sin partir una
+  palabra que quepa a 44 px. Una letra de adorno se cambia por la normal, el
+  emoji que la fuente no trae se quita, y una mención se escribe con el nombre
+  de esa persona, nunca con su número.
+- **Números en vez de nombres.** La mención del tema de `!top5` no viajaba, y la
+  del empate de un porcentaje tampoco si de esa persona solo se sabe el @lid.
+- **Con el aura en pausa, ninguna frase la nombra.** `pickFresh` y `pickBaraja`
+  apartan las que llevan la palabra (`_decibles`), menos en un pool que va
+  entero de eso. Al quitar la pausa vuelven solas. El remate de una acción a
+  secas habla de lo que se ha pagado: gratis, sale de `ROAST_GRATIS`.
+- **Cobrado sin servir.** `!fantasmas` sin gente, `!cachelist` vacía y una acción
+  cuyo gif WhatsApp no deja mandar devuelven lo cobrado.
+- **Palabras de dentro en el chat** (LID, el error de WhatsApp en inglés, «mira
+  el log»): fuera, y al log. `!fklist` enseñaba a cualquier admin el
+  identificador del grupo y el número de quien vetó, también el del dueño: ahora
+  dice «en este grupo» o «en otro grupo», y quién fue se queda en el fichero.
+- **`npm run check` con el bot en marcha** se pasa en una copia en `/tmp`. Antes,
+  al acabar devolvía `data/` como estaba al empezar: con el bot encendido, trece
+  minutos atrás. Y parado, la foto se hacía tarde y se quedaban en el fichero
+  del aura las 61 cuentas inventadas de la capa 3.
+- **`npm run estado`** dice cuándo murió el guardián, y pasados tres días ya no
+  es un aviso.
 
 ## La pausa del aura (22 dic)
 

@@ -64,8 +64,8 @@ async function resolveTarget(sock, msg, args) {
   if (/^@?[a-z][a-z0-9._]*$/i.test(raw) && !/\d{7,}/.test(raw)) {
     return {
       error:
-        'Por ahora la búsqueda por @username no está disponible vía API de WhatsApp.\n' +
-        'Usa el número o el enlace wa.me mientras tanto:\n' +
+        'Por el @usuario no puedo buscarlo.\n' +
+        'Menciona a esa persona, o pasa su número o su enlace wa.me:\n' +
         '`!pfp wa.me/34600095001`',
     };
   }

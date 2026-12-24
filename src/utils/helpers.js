@@ -286,12 +286,37 @@ function tieneArsenal(frase) {
 //
 // Elige una frase al azar entre las que no han salido en las ultimas `window`
 // tiradas de esa misma clave.
+// CON LA PAUSA DEL AURA PUESTA, NINGUNA FRASE LA NOMBRA (24 dic). Los comandos
+// del aura callan en los grupos, pero quedaban frases sueltas en los demás: el
+// cierre de un *!roast* («en aura tampoco vas sobrado»), una de *!relevancia*,
+// una de *!sexy*. Se quitan aquí, donde se elige, para que valga también para la
+// que se escriba mañana.
+//
+// Un pool que va del aura de arriba abajo se deja como está: es de sus comandos,
+// que en la pausa solo le contestan al dueño por privado. Y el recorte se guarda
+// por pool, que si no la baraja vería una lista nueva cada vez.
+const NOMBRA_AURA = /\baura\b/i;
+const _sinAura = new WeakMap();
+function _decibles(pool) {
+  let pausa = false;
+  try { pausa = Boolean(require('./state').pausaDeAura()); } catch { /* sin estado no hay pausa */ }
+  if (!pausa) return pool;
+  let quedan = _sinAura.get(pool);
+  if (!quedan) {
+    quedan = pool.filter((f) => !NOMBRA_AURA.test(String(f)));
+    if (quedan.length < pool.length / 3) quedan = pool;
+    _sinAura.set(pool, quedan);
+  }
+  return quedan;
+}
+
 function pickFresh(pool, key, window = 50) {
   // Cadena vacia, no undefined: los callers hacen `.replace` sobre el resultado
   // y un pool vacio (o una clave mal escrita) reventaba el comando entero —
   // `undefined.replace is not a function` — cobrando aura y contestando con
   // una excepcion delante del grupo.
   if (!Array.isArray(pool) || pool.length === 0) return '';
+  pool = _decibles(pool);
   if (!key) return pick(pool);
 
   if (!_historialCargado) _cargarHistorial();
@@ -346,6 +371,7 @@ function pickFresh(pool, key, window = 50) {
 const _FIN_DE_VUELTA = '|';
 function pickBaraja(pool, key) {
   if (!Array.isArray(pool) || pool.length === 0) return '';
+  pool = _decibles(pool);
   if (!key || pool.length === 1) return pool[Math.floor(Math.random() * pool.length)];
   if (!_historialCargado) _cargarHistorial();
 

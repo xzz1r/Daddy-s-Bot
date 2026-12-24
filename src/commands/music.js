@@ -215,7 +215,8 @@ async function cmdCacheList(sock, msg) {
     return SIN_SERVICIO;
   }
   if (!list.length) {
-    return sock.sendMessage(jid, { text: 'No hay canciones en cache todavía.' }, { quoted: msg });
+    await sock.sendMessage(jid, { text: 'No hay canciones guardadas todavía.' }, { quoted: msg });
+    return SIN_SERVICIO;
   }
   // Título recortado para que la lista quede legible aunque haya muchos, y el
   // solicitante al lado (vacío si lo pidió el owner o no se registró el nombre).

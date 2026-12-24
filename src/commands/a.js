@@ -57,7 +57,7 @@ async function cmdA(sock, msg, args, groupMeta) {
     logger.warn(`!a: ${e.message}`);
     return null;
   });
-  if (quitados === null) return escribir('No he podido borrar los avisos: mira el log.');
+  if (quitados === null) return escribir('No he podido borrar los avisos. No se ha tocado nada; prueba otra vez.');
 
   const donde = groupMeta?.subject ? ` en *${groupMeta.subject}*` : '';
   if (objetivo) {

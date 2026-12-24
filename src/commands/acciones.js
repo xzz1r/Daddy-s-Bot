@@ -23,6 +23,7 @@ const fs = require('fs-extra');
 const path = require('path');
 const { getSender, getTarget, sameUser, isOwner, isMainOwner, canonicalJid, indexGroupMeta, resolverLid } = require('../utils/wa');
 const { cobrar, devolver, textoSinSaldo, notaSinCobro } = require('../utils/auraCobro');
+const { pausaDeAura } = require('../utils/state');
 const { pickFresh, tempFile, cleanTemp, ffmpegSemaphore } = require('../utils/helpers');
 const { ffmpegPath } = require('../utils/ffmpeg');
 const { spawn } = require('child_process');
@@ -200,6 +201,13 @@ const ACCIONES = {
 // Y ROAST_USUARIO aparte: es un pool solo, OTRO mensaje. Si falta ese, las
 // acciones funcionan igual pero sin remate. No se apaga nada por el.
 const hayFrases = (p) => Array.isArray(p) && p.length > 0;
+
+// EL ROAST, CUANDO EL GIF ES GRATIS. Con la pausa del aura las acciones no
+// cuestan nada (dueño, 22 dic), así que «has pagado por un gif» es mentira. Salen
+// solo las que no hablan de pagar.
+const DE_PAGAR = /\b(aura|pag\w*|cobr\w*|cost\w*|tienda|barato|recargo|ranking|duro)\b/i;
+const ROAST_GRATIS = (RX.ROAST_USUARIO || []).filter((f) => !DE_PAGAR.test(f));
+const roastDeAhora = () => (pausaDeAura() ? ROAST_GRATIS : RX.ROAST_USUARIO);
 const ACTIVAS = Object.keys(ACCIONES).filter((n) => hayFrases(ACCIONES[n].pool));
 const ALIAS_ACTIVOS = ACTIVAS.flatMap((n) => ACCIONES[n].cmds);
 
@@ -1399,7 +1407,15 @@ function hazAccion(nombre) {
         };
     const tTraer = Date.now() - t0;
     const t1 = Date.now();
-    await sock.sendMessage(jid, media, { quoted: msg });
+    try {
+      await sock.sendMessage(jid, media, { quoted: msg });
+    } catch (e) {
+      // El gif estaba y no ha salido: se devuelve lo cobrado (24 dic). Esta
+      // acción cobra ella, así que el reembolso del manejador no la cubre.
+      logger.warn(`accion ${nombre}: no se ha podido mandar: ${e.message}`);
+      await devolver(jid, quien, pago, concepto).catch((x) => logger.unaVez('acciones: devolver', x));
+      return sock.sendMessage(jid, { text: `No he podido mandar el gif.${notaSinCobro()}` }, { quoted: msg });
+    }
     const tSubir = Date.now() - t1;
 
     // EL DESGLOSE, SOLO CUANDO TARDA. Sin esto, "va lento" no se puede
@@ -1434,7 +1450,7 @@ function hazAccion(nombre) {
       const n = (turnoRoast.get(jid) || 0) + 1;
       turnoRoast.set(jid, n % ROAST_CADA);
       if (n % ROAST_CADA === 0) {
-        const remate = `_${pickFresh(RX.ROAST_USUARIO, `${jid}|accion|remate`).replace(/%A/g, nA)}_`;
+        const remate = `_${pickFresh(roastDeAhora(), `${jid}|accion|remate`).replace(/%A/g, nA)}_`;
         await sock.sendMessage(jid, { text: remate, mentions: [quienCanon] }, { quoted: msg });
       }
     }
@@ -1463,4 +1479,4 @@ async function ejecutarAccion(escrito, sock, msg, args, groupMeta) {
   return hacer ? hacer(sock, msg, args, groupMeta) : undefined;
 }
 
-module.exports = { ACCIONES, ACTIVAS, ALIAS_ACTIVOS, ROAST_CADA, ejecutarAccion, calentarDespensa, _restaurarDespensa: restaurarDespensa, _guardarEnDespensa: guardarEnDespensa, _sacarDeDespensa: sacarDeDespensa, get _DESPENSA_DIR() { return DESPENSA_DIR; }, _usarDirectorio: (dir) => { DESPENSA_DIR = dir; }, _fondo: () => fondoEnCurso, _despensa: despensa, _traerAccion: traerAccion, _claveDespensa: claveDespensa, _yaSalio: yaSalio, _apuntarGif: apuntarGif, _gifsRecientes: gifsRecientes, _fuentesDe: fuentesDe, _FUENTES: FUENTES, _CATALOGO: CATALOGO, _apartadas: apartadas, _RECIENTES_POR_CAT: RECIENTES_POR_CAT, _direccionDe: direccionDe, _direccionDelGif: direccionDelGif, _DIBUJOS: DIBUJOS, _SERIES: SERIES, _diceLoQueSePide: diceLoQueSePide, _pedirDibujo: pedirDibujo, _PARTE_DIBUJOS: PARTE_DIBUJOS, ...comandos, _turnoRoast: turnoRoast };
+module.exports = { ACCIONES, ACTIVAS, ALIAS_ACTIVOS, ROAST_CADA, ejecutarAccion, calentarDespensa, _restaurarDespensa: restaurarDespensa, _guardarEnDespensa: guardarEnDespensa, _sacarDeDespensa: sacarDeDespensa, get _DESPENSA_DIR() { return DESPENSA_DIR; }, _usarDirectorio: (dir) => { DESPENSA_DIR = dir; }, _fondo: () => fondoEnCurso, _despensa: despensa, _traerAccion: traerAccion, _claveDespensa: claveDespensa, _yaSalio: yaSalio, _apuntarGif: apuntarGif, _gifsRecientes: gifsRecientes, _fuentesDe: fuentesDe, _FUENTES: FUENTES, _CATALOGO: CATALOGO, _apartadas: apartadas, _RECIENTES_POR_CAT: RECIENTES_POR_CAT, _direccionDe: direccionDe, _direccionDelGif: direccionDelGif, _DIBUJOS: DIBUJOS, _SERIES: SERIES, _diceLoQueSePide: diceLoQueSePide, _pedirDibujo: pedirDibujo, _PARTE_DIBUJOS: PARTE_DIBUJOS, ...comandos, _turnoRoast: turnoRoast, _ROAST_GRATIS: ROAST_GRATIS };

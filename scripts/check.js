@@ -84,6 +84,64 @@ const BREVE = process.argv.includes('--breve') || process.argv.includes('-b');
 // cuadra, corre las 89.
 const RAPIDO = process.argv.includes('--rapido');
 
+// Los stores escriben en data/. Si el bot esta vivo en la misma maquina, los dos
+// procesos tienen su propia copia en memoria del mismo JSON y el flush del
+// ultimo pisa lo del otro: correr esto en la VPS con el bot en marcha podia
+// borrar aura de verdad.
+//
+// Se detecta por la marca de tiempo de state.json, que el bot reescribe cada
+// pocos segundos mientras corre. Si esta fresca, la capa se salta: mas vale no
+// comprobar que corromper los datos del grupo.
+//
+// SE MIRA UNA VEZ, AL EMPEZAR, y no en cada capa. Las primeras capas cargan el
+// bot y ESCRIBEN state.json ellas mismas, asi que preguntando mas tarde la
+// comprobacion se encontraba su propia huella y creia que habia un bot en
+// marcha: en un clon limpio —el de GitHub Actions— se saltaban tres bloques
+// sin que corriera ningun bot. En la VPS no cambia nada: alli el bot ya esta
+// corriendo al empezar.
+const DATA = path.join(R, 'data');
+const EN_COPIA = Boolean(process.env.CHECK_EN_COPIA);
+const BOT_EN_MARCHA_AL_EMPEZAR = EN_COPIA || (() => {
+  try {
+    const st = fs.statSync(path.join(DATA, 'state.json'));
+    return Date.now() - st.mtimeMs < 60 * 1000;
+  } catch { return false; }
+})();
+function botEnMarcha() { return BOT_EN_MARCHA_AL_EMPEZAR; }
+
+// ─── CON EL BOT EN MARCHA, LA PUERTA SE PASA EN UNA COPIA (24 dic) ───────────
+//
+// Saltarse las capas que escriben no bastaba. Las demás también cargan los
+// almacenes del bot, y al acabar se devolvía data/ como estaba AL EMPEZAR: con el
+// bot encendido, trece minutos de mensajes y de aura atrás. Él solo reescribe un
+// fichero cuando cambia algo, así que un reinicio justo después —lo que hace
+// `npm run update` si el sello no cuadra— arrancaba con esos datos viejos.
+//
+// En la copia van el código, lo que hay en data/ (los .json, sin sesiones ni
+// cachés) y el .env, enlazado. Se borra al salir, también con Ctrl+C o si se
+// cierra la terminal, y el bot no se entera.
+if (!RAPIDO && !EN_COPIA && botEnMarcha()) {
+  const caja = fs.mkdtempSync(path.join(os.tmpdir(), 'puerta-'));
+  for (const s of ['SIGINT', 'SIGHUP']) process.on(s, () => {});   // muere la copia; aquí queda barrer
+  let codigo = 1;
+  try {
+    const lista = spawnSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: R, encoding: 'utf8', maxBuffer: 1 << 26 });
+    if (lista.status !== 0) throw new Error('git no da la lista de ficheros');
+    for (const f of lista.stdout.split('\0').filter(Boolean)) {
+      if (!fs.statSync(path.join(R, f), { throwIfNoEntry: false })?.isFile()) continue;   // borrado, o un enlace a una carpeta
+      fs.mkdirSync(path.join(caja, path.dirname(f)), { recursive: true });
+      fs.copyFileSync(path.join(R, f), path.join(caja, f));
+    }
+    for (const f of fs.readdirSync(DATA).filter((x) => x.endsWith('.json'))) fs.copyFileSync(path.join(DATA, f), path.join(caja, 'data', f));
+    for (const f of ['node_modules', '.git', '.env']) if (fs.existsSync(path.join(R, f))) fs.symlinkSync(path.join(R, f), path.join(caja, f));
+    codigo = spawnSync(process.execPath, [path.join(caja, 'scripts/check.js'), ...process.argv.slice(2)],
+      { cwd: caja, stdio: 'inherit', env: { ...process.env, CHECK_EN_COPIA: '1' } }).status ?? 1;
+  } catch (e) {
+    console.log(rojo(`No he podido preparar la copia para comprobar: ${e.message}`));
+  } finally { fs.rmSync(caja, { recursive: true, force: true }); }
+  process.exit(codigo);
+}
+
 // Deja la huella del arbol que acaba de pasar la puerta ENTERA. Es lo unico que
 // autoriza el camino rapido de la VPS, asi que no se firma nada que no se haya
 // comprobado del todo: en modo rapido no se llama nunca.
@@ -612,30 +670,6 @@ const OTROS = [
 //
 // Se trabaja sobre un grupo de pruebas con JID propio, asi que no toca los datos
 // de ningun grupo real aunque se ejecute sobre la VPS.
-// Los stores escriben en data/. Si el bot esta vivo en la misma maquina, los dos
-// procesos tienen su propia copia en memoria del mismo JSON y el flush del
-// ultimo pisa lo del otro: correr esto en la VPS con el bot en marcha podia
-// borrar aura de verdad.
-//
-// Se detecta por la marca de tiempo de state.json, que el bot reescribe cada
-// pocos segundos mientras corre. Si esta fresca, la capa se salta: mas vale no
-// comprobar que corromper los datos del grupo.
-//
-// SE MIRA UNA VEZ, AL EMPEZAR, y no en cada capa. Las primeras capas cargan el
-// bot y ESCRIBEN state.json ellas mismas, asi que preguntando mas tarde la
-// comprobacion se encontraba su propia huella y creia que habia un bot en
-// marcha: en un clon limpio —el de GitHub Actions— se saltaban tres bloques
-// sin que corriera ningun bot. En la VPS no cambia nada: alli el bot ya esta
-// corriendo al empezar.
-const DATA = path.join(R, 'data');
-const BOT_EN_MARCHA_AL_EMPEZAR = (() => {
-  try {
-    const st = fs.statSync(path.join(DATA, 'state.json'));
-    return Date.now() - st.mtimeMs < 60 * 1000;
-  } catch { return false; }
-})();
-function botEnMarcha() { return BOT_EN_MARCHA_AL_EMPEZAR; }
-
 // Y aunque no lo este, se devuelve data/ como estaba: la capa crea un grupo de
 // pruebas y toca la banlist, que es global.
 function copiaSeguridad() {
@@ -647,6 +681,15 @@ function copiaSeguridad() {
   }
   return copia;
 }
+// SE COPIA ANTES DEL PRIMER COMANDO (24 dic). Se copiaba después de la capa 3,
+// que tira *!aura* con sesenta personas inventadas: si al almacén le había dado
+// tiempo a guardar, la copia ya las llevaba, y al salir se devolvían a aura.json
+// como si fueran del dueño.
+const AL_EMPEZAR = {
+  ficherosAntes: new Set((() => { try { return fs.readdirSync(DATA); } catch { return []; } })()),
+  respaldo: copiaSeguridad(),
+};
+
 // LA CACHE DE require, COMO SE ENCONTRO. Las capas que prueban un almacen
 // desde cero borran su modulo de la cache para cargarlo limpio. Si al acabar
 // solo lo vuelven a borrar, la siguiente capa carga OTRA instancia mientras
@@ -1272,8 +1315,7 @@ async function capaStores() {
     console.log(verde(`   ✓ ${cubiertos} comandos × ${TIRADAS} tiradas = ${mensajes} mensajes, todos limpios`));
   }
 
-  const ficherosAntes = new Set((() => { try { return fs.readdirSync(DATA); } catch { return []; } })());
-  const respaldo = copiaSeguridad();
+  const { ficherosAntes, respaldo } = AL_EMPEZAR;
 
   // La restauracion se registra ADEMAS como manejador de salida, y a proposito
   // aqui abajo y no arriba: los manejadores corren en orden de registro, y el de
@@ -28859,6 +28901,220 @@ pasos.mideLuego = async () => { await arranca(); C.arrancar(); return { hoy: C.h
       exige(/isOpen !== false\) consumo\.latido\(\)/.test(bot192) && /consumo\.flush\(\)/.test(bot192), 'el bot ya no apunta que está en marcha, o pierde la medida al apagarse');
     } catch (err) { exige(false, `no pude probarlo: ${String(err.stack || err).split('\n').slice(0, 3).join(' ')}`); } finally { fs.rmSync(caja, { recursive: true, force: true }); }
     if (fallos === antes192) console.log(verde('   ✓ ocho días de pausa, un reinicio y cuatro cortes no pierden nada; lo que el bot mira solo tiene su tope y la medida solo lleva recuentos'));
+  }
+
+  // ── 193. LO QUE SALIÓ DE LA REVISIÓN A FONDO (24 dic) ─────────────────────
+  // El dueño: «verifica a fondo el bot». Lo que se encontró, para que no vuelva:
+  // *!ttp* cortaba el texto por los lados; un número a pelo donde tenía que ir un
+  // nombre (el tema de *!top5*, el empate de los porcentajes con quien solo tiene
+  // @lid); «1 mensajes»; frases que nombran el aura con el aura callada; lo que se
+  // cobraba sin haberse servido, y palabras técnicas en el chat. Con el manejador
+  // de verdad y, para medir letras, una fuente hecha aquí: en GitHub puede no
+  // haber ninguna.
+  {
+    console.log('\n193. LO QUE SALIÓ DE LA REVISIÓN A FONDO');
+    const antes193 = fallos;
+    const exige = (cond, queja) => { if (!cond) { fallos++; console.log(rojo(`   ✗ ${queja}`)); } };
+    const j = (x) => JSON.stringify(x);
+    const GUION_193 = String.raw`
+const fs = require('fs');
+const LID = '193000000000001@lid';
+// El empate del día, siempre, y con alguien de quien solo se sabe el @lid.
+require('./src/utils/percentDia').anotarYRematar = (g, k, j, p, nombreDe) => 'Lo mismo que le salió a ' + nombreDe(LID) + '.';
+const st = require('./src/utils/state'), A = require('./src/utils/auraStore'), MC = require('./src/utils/messageCounter'), H = require('./src/utils/helpers');
+const PA = require('./src/utils/pausaAura'), acc = require('./src/commands/acciones'), T = require('./src/commands/ttp'), NB = require('./src/utils/nombreStore');
+const { handleMessage } = require('./src/handlers/messageHandler');
+const G = '120363000000193001@g.us', SOLA = '120363000000193002@g.us';
+const BOT = '34600000193@s.whatsapp.net', DUENO = '33600000193@s.whatsapp.net';
+const [CALLADA, ANA, BEA, ...OTROS] = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => '34600' + (193000 + i) + '@s.whatsapp.net');
+const meta = (id) => ({ id, subject: 'G', participants: [{ id: BOT, admin: 'admin' }, { id: DUENO, admin: 'superadmin' }, ...[CALLADA, ANA, BEA, ...OTROS].map((x) => ({ id: x }))] });
+let enviados = [], sinVideo = false;
+const sock = { user: { id: BOT }, sendPresenceUpdate: async () => {}, readMessages: async () => {},
+  sendMessage: async (jj, c) => { if (sinVideo && c.video) throw new Error('media upload failed'); enviados.push(c); return { key: { id: 'B' + Math.random(), remoteJid: jj } }; },
+  groupMetadata: async (jj) => meta(jj), groupFetchAllParticipating: async () => ({ [G]: meta(G), [SOLA]: meta(SOLA) }), onWhatsApp: async (x) => [{ exists: true, jid: x }] };
+const mensaje = (texto, menciones, en) => ({ key: { remoteJid: en, participant: ANA, fromMe: false, id: 'M' + Math.random() }, pushName: 'Ana', messageTimestamp: Math.floor(Date.now() / 1000),
+  message: { extendedTextMessage: { text: texto, contextInfo: { mentionedJid: menciones } } } });
+// Lo que sale y lo que cuesta. Escribir también paga algo de aura, así que se
+// compara con lo que baja: un cobro son decenas.
+const di = async (texto, menciones = [], en = G) => {
+  enviados = []; const antes = await A.getAura(en, ANA);
+  await handleMessage(sock, mensaje(texto, menciones, en));
+  await new Promise((r) => setTimeout(r, 60));
+  return { sale: enviados.map((c) => ({ texto: c.text || c.caption || '', menciones: c.mentions || [] })), cuesta: antes - (await A.getAura(en, ANA)) };
+};
+const TODAS = ['%N ni con aura', 'el aura no te salva', 'aura cero', 'AURA de saldo', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho'];
+const salen = (f) => [...new Set(Array.from({ length: 400 }, f))].sort();
+(async () => {
+  await st.initState(); await PA.cuadrarPausa();
+  for (const p of [ANA, BEA, ...OTROS]) for (let i = 0; i < 3; i++) await MC.increment(G, p);
+  await MC.increment(SOLA, ANA);
+  await A.addAura(G, ANA, 5000);
+  const r = {};
+  const at = (x) => '@' + x.split('@')[0];
+  // Con quien no ha escrito nunca, que no puede salir en el sorteo.
+  r.tema = await di('!top5 los que se liarían con ' + at(CALLADA) + ' y ' + at(DUENO), [CALLADA, DUENO]);
+  r.soloDueno = await di('!top5 ' + at(DUENO), [DUENO]);
+  r.empate = await di('!gay');
+  r.fantasmas = await di('!fantasmas', [], SOLA);
+  r.cachelist = await di('!cachelist');
+  const BL = require('./src/utils/banlist'); const vetado = (n) => ['34600000' + n + '@s.whatsapp.net'];
+  await BL.banAccount(vetado(701), 'fkban en ' + G, DUENO); await BL.banAccount(vetado(702), 'listanegra por ' + DUENO, DUENO);
+  await BL.banAccount(vetado(703), 'cuenta business al entrar en ' + SOLA + ' (email)', 'auto'); await BL.banAccount(vetado(704), 'historia con enlace subida al grupo ' + G, 'auto');
+  enviados = []; await require('./src/commands/fk').cmdFkList(sock, { ...mensaje('!fklist', [], G), key: { remoteJid: G, participant: DUENO, fromMe: false, id: 'F' } }, [], meta(G));
+  r.lista = enviados[0]?.text || '';
+  const h = acc.ACCIONES.hug; const clave = acc._claveDespensa(h.cat, h.nsfw, h.catNsfw);
+  acc._despensa.set(clave, { cola: [{ mp4: Buffer.from('x'), thumb: null }], ts: Date.now() });
+  sinVideo = true; r.gif = await di('!hug ' + at(BEA), [BEA]); sinVideo = false;
+  // La mención, en un sticker: el nombre con el que firma, o nada.
+  await NB.recordName(BEA, 'Bea la de abajo');
+  r.dibuja = [await T._loQueSeDibuja('hola ' + at(BEA) + ' que tal', mensaje('', [BEA], G)), await T._loQueSeDibuja('hola ' + at(OTROS[0]) + ' que tal', mensaje('', [OTROS[0]], G)),
+    await T._loQueSeDibuja('a\u200bb\ufe0f e\u0301', mensaje('', [], G))];
+  r.sinPausa = salen(() => H.pickFresh(TODAS, 'p193'));
+  await PA.pausarAura();
+  r.pausa = [salen(() => H.pickFresh(TODAS, 'p193')), salen(() => H.pickBaraja(TODAS, 'b193')), salen(() => H.pickFresh(TODAS))];
+  r.suya = salen(() => H.pickFresh(TODAS.slice(0, 4), 'q193')).length;
+  const roast = require('./src/commands/roast').cmdRoast; const textos = [];
+  for (let i = 0; i < 60; i++) { enviados = []; await roast(sock, mensaje('!roast', [BEA], G), meta(G)); textos.push(...enviados.map((c) => c.text || '')); }
+  r.roast = [textos.length, textos.filter((t) => /\baura\b/i.test(t))];
+  await PA.reanudarAura();
+  r.vuelve = salen(() => H.pickFresh(TODAS, 'p193')).length;
+  console.log('R193' + JSON.stringify(r)); process.exit(0);
+})().catch((e) => { console.log('R193' + JSON.stringify({ error: String(e && e.stack || e) })); process.exit(0); });
+`;
+    const caja = fs.mkdtempSync(path.join(os.tmpdir(), 'revision193-'));
+    try {
+      fs.cpSync(path.join(R, 'src'), path.join(caja, 'src'), { recursive: true });
+      for (const d of ['data', 'temp', 'scripts', 'bin']) fs.mkdirSync(path.join(caja, d));
+      fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
+      fs.copyFileSync(path.join(R, 'package.json'), path.join(caja, 'package.json'));
+      fs.copyFileSync(path.join(R, 'scripts/estado.js'), path.join(caja, 'scripts/estado.js'));
+      fs.writeFileSync(path.join(caja, 'guion.js'), GUION_193);
+      const entorno = { ...process.env, OWNER_NUMBER: '33600000193', CO_OWNERS: '', LOG_LEVEL: 'error' };
+      const out = spawnSync('node', ['guion.js'], { cwd: caja, encoding: 'utf8', timeout: 90000, env: entorno });
+      const l = (out.stdout || '').split('\n').find((x) => x.startsWith('R193'));
+      const r = l ? JSON.parse(l.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
+      if (r.error) throw new Error(String(r.error).split('\n').slice(0, 3).join(' '));
+
+      // NOMBRES, NO NÚMEROS.
+      const tema = r.tema.sale[0] || { texto: '', menciones: [] };
+      exige(/^\*TOP 5 — LOS QUE SE LIARÍAN CON @34600193000 Y\*/.test(tema.texto) && tema.menciones.includes('34600193000@s.whatsapp.net'),
+        `la mención del tema de *!top5* no viaja y sale un número a pelo: ${j(tema)}`);
+      exige(!/33600000193/.test(j(r.tema.sale)), `el tema de *!top5* nombra al dueño principal: ${j(tema)}`);
+      exige(!r.soloDueno.sale.length && r.soloDueno.cuesta <= 0, `*!top5* con solo el dueño de tema tiene que callarse y no cobrar: ${j(r.soloDueno)}`);
+      const empate = r.empate.sale.find((x) => /Lo mismo que le salió a/.test(x.texto)) || { menciones: [] };
+      exige(empate.menciones.includes('193000000000001@lid'), `el empate de un porcentaje no menciona a quien solo tiene @lid: ${j(empate.menciones)}`);
+      const { _frasesDeActividad } = require(path.join(R, 'src/commands/roast'));
+      const deUno = _frasesDeActividad(1);
+      exige(deUno.length > 5 && !deUno.some((f) => /\b1 mensajes\b/.test(f)) && deUno.some((f) => /\b1 mensaje\b/.test(f)) && _frasesDeActividad(2).some((f) => /\b2 mensajes\b/.test(f)),
+        '*!roast* vuelve a decir «1 mensajes»');
+
+      exige(['_fkban en este grupo_', '_listanegra_', '_cuenta business al entrar en otro grupo (email)_', '_historia con enlace subida en este grupo_'].every((x) => r.lista.includes(x)) && !/@g\.us|33600000193/.test(r.lista),
+        `*!fklist* enseña identificadores de dentro o quién vetó: ${j(r.lista)}`);
+
+      // LO QUE NO SE SIRVE, NO SE COBRA.
+      exige(/No hay suficientes datos/.test(r.fantasmas.sale[0]?.texto) && r.fantasmas.cuesta <= 0, `*!fantasmas* cobra sin sacar ningún ranking: ${j(r.fantasmas)}`);
+      exige(/No hay canciones/.test(r.cachelist.sale[0]?.texto) && r.cachelist.cuesta <= 0, `*!cachelist* cobra por una lista vacía: ${j(r.cachelist)}`);
+      exige(/No he podido mandar el gif/.test(r.gif.sale[0]?.texto) && r.gif.sale.length === 1 && r.gif.cuesta <= 0, `una acción que WhatsApp no deja mandar no devuelve lo cobrado: ${j(r.gif)}`);
+
+      // CON EL AURA CALLADA, NADIE LA NOMBRA. Y al volver, vuelven sus frases.
+      const ocho = ['cinco', 'cuatro', 'dos', 'ocho', 'seis', 'siete', 'tres', 'uno'];
+      exige(r.sinPausa.length === 12 && r.vuelve === 12, `sin la pausa faltan frases: ${r.sinPausa.length} y ${r.vuelve} de 12`);
+      exige(r.pausa.every((x) => j(x) === j(ocho)), `en la pausa salen frases que nombran el aura, o se pierden las demás: ${j(r.pausa)}`);
+      exige(r.suya === 4, `un pool que va del aura de arriba abajo se queda sin frases en la pausa: ${r.suya} de 4`);
+      exige(r.roast[0] === 60 && !r.roast[1].length, `*!roast* nombra el aura con el aura en pausa: ${j(r.roast[1][0])} (${r.roast[0]} tiradas)`);
+      const gratis = require(path.join(R, 'src/commands/acciones'))._ROAST_GRATIS;
+      exige(gratis.length >= 8 && !gratis.some((f) => /\baura\b|\bpag|\bcobr|\bcuest|\bcost|tienda|barat/i.test(f)) && /pickFresh\(roastDeAhora\(\)/.test(soloCodigo('src/commands/acciones.js')),
+        `con las acciones gratis, el roast sigue hablando de lo que se paga: ${gratis.find((f) => /\baura\b|\bpag|\bcobr|\bcuest|\bcost|tienda|barat/i.test(f)) || gratis.length}`);
+
+      // NI PALABRAS DE DENTRO EN EL CHAT (dueño, 16 nov: «¿por qué muestras
+      // líneas de código en el bot?»).
+      const DENTRO = /\b(LID|LID-only|ffmpeg|WebP|API|huella|metadata|buffer|timeout|undefined|log)\b/;
+      let mirados = 0;
+      for (const f of ['src/commands', 'src/handlers'].flatMap((d) => fs.readdirSync(path.join(R, d)).filter((x) => x.endsWith('.js')).map((x) => `${d}/${x}`))) {
+        for (const m of soloCodigo(f).matchAll(/(?:\b(?:text|caption)\s*(?:\+?=|:)|\blines\.push\(|\bescribir\()\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)) {
+          mirados++;
+          exige(!DENTRO.test(m[2].replace(/\$\{[^}]*\}/g, '')), `${f} le dice al chat algo de dentro: ${m[2].slice(0, 90)}`);
+        }
+      }
+      exige(mirados > 250, `solo se han mirado ${mirados} textos: esta prueba se ha quedado ciega`);
+      for (const f of ['group', 'cleanup', 'purgaNumero']) {
+        exige(!/(?:text(?:: | = )|push\()`[^`]*\$\{(?:r|e|err)\.(?:message|error)|WhatsApp no deja: /.test(soloCodigo(`src/commands/${f}.js`)), `${f}.js enseña en el chat el error que da WhatsApp`);
+      }
+      const fk = soloCodigo('src/commands/fk.js');
+      exige(/image: pfp\.buf,\s*\.\.\.\(await miniatura\.deFoto\(pfp\.buf\)\)/.test(fk), 'la foto de *!fk* vuelve a ir sin su vista previa');
+      exige(/dias === 1 \? 'día' : 'días'/.test(fk) && /anos === 1 \? 'año' : 'años'/.test(fk), '*!fk* vuelve a decir «hace 1 días»');
+
+      // *!ttp*: ENTERO Y LO MÁS GRANDE QUE QUEPA. La fuente de la prueba: «a» mide
+      // medio cuadratín, «W» uno, el espacio un cuarto; «😂» solo está en el
+      // formato 12.
+      const { medidorDe, encajar, A_OJO } = require(path.join(R, 'src/utils/medirTexto'));
+      const u16 = (...v) => { const b = Buffer.alloc(v.length * 2); v.forEach((x, i) => b.writeUInt16BE(x & 0xffff, i * 2)); return b; };
+      const u32 = (...v) => { const b = Buffer.alloc(v.length * 4); v.forEach((x, i) => b.writeUInt32BE(x >>> 0, i * 4)); return b; };
+      const fuente = (con12) => {
+        const head = Buffer.alloc(54); head.writeUInt16BE(1000, 18);
+        const hhea = Buffer.alloc(36); hhea.writeUInt16BE(5, 34);
+        const f4 = u16(4, 48, 0, 8, 0, 0, 0, 32, 87, 97, 0xffff, 0, 32, 87, 97, 0xffff, 3 - 32, 2 - 87, 1 - 97, 1, 0, 0, 0, 0);
+        const f12 = Buffer.concat([u16(12, 0), u32(64, 0, 4, 32, 32, 3, 87, 87, 2, 97, 97, 1, 0x1f602, 0x1f602, 4)]);
+        const cmap = con12 ? Buffer.concat([u16(0, 2, 3, 1), u32(20), u16(3, 10), u32(20 + f4.length), f4, f12]) : Buffer.concat([u16(0, 1, 3, 1), u32(12), f4]);
+        const t = { cmap, head, hhea, hmtx: u16(600, 0, 500, 0, 1000, 0, 250, 0, 1200, 0) };
+        let desde = 12 + 16 * 4; const dir = [], cuerpo = [];
+        for (const [n, b] of Object.entries(t)) { dir.push(Buffer.from(n), u32(0, desde, b.length)); cuerpo.push(b); desde += b.length; }
+        const f = path.join(caja, `f${con12 ? 12 : 4}.ttf`);
+        fs.writeFileSync(f, Buffer.concat([u32(0x10000), u16(4, 0, 0, 0), ...dir, ...cuerpo]));
+        return f;
+      };
+      const [m4, m12] = [false, true].map((x) => medidorDe(fuente(x)));
+      exige(m4 && m12 && m4.ancho('aW a') === 2.25 && m12.ancho('aW a') === 2.25, `las letras no miden lo que dice la fuente: ${m4?.ancho('aW a')} y ${m12?.ancho('aW a')}, y son 2,25`);
+      exige(m12?.tiene('😂') && !m4?.tiene('😂') && m4?.tiene('W') && !m4?.tiene('ñ') && m12?.ancho('😂') === 1.2, 'no se sabe qué letras trae la fuente: los emojis que no tiene saldrían como un cuadrado');
+      exige(medidorDe(path.join(caja, 'package.json')) === null, 'un fichero que no es una fuente no se descarta');
+      const LADO = require(path.join(R, 'src/commands/ttp'))._LADO;
+      for (const m of [m12, A_OJO]) {
+        for (const t of ['a', 'aa WW', 'W'.repeat(9), 'aWa '.repeat(30).trim(), 'W'.repeat(120), 'a '.repeat(60).trim(), 'WaWaWa aaaa WWW aWaWaWaWaWaWaW']) {
+          const e = encajar(t, m, { lado: LADO });
+          const ancho = Math.max(...e.lineas.map((x) => m.ancho(x) * e.px)), alto = (e.lineas.length - 1) * e.salto + e.px;
+          exige(ancho <= LADO + 0.01 && alto <= LADO + e.salto, `*!ttp* se sale del sticker con «${t.slice(0, 20)}»: ${Math.round(ancho)}×${Math.round(alto)} en ${LADO}`);
+          exige(e.lineas.join('').replace(/\s/g, '') === t.replace(/\s/g, ''), `*!ttp* se come letras de «${t.slice(0, 20)}»`);
+          if (e.px >= 44) exige(j(e.lineas.join(' ').split(' ')) === j(t.split(' ')), `*!ttp* parte una palabra que cabía entera: ${j(e.lineas)}`);
+        }
+      }
+      exige(encajar('aa', m12, { lado: LADO }).px >= 200, 'un texto corto vuelve a salir diminuto en *!ttp*');
+      const [conNombre, sinNombre, limpio] = r.dibuja;
+      exige(conNombre.texto === 'hola Bea la de abajo que tal' && sinNombre.texto === 'hola que tal' && limpio.texto === 'ab é', `*!ttp* dibuja el número de una mención o un invisible: ${j(r.dibuja)}`);
+      // Y dibujado de verdad, si aquí hay fuente: nada opaco pegado a los lados.
+      const ttp = require(path.join(R, 'src/commands/ttp'));
+      if (ttp._fuente()) {
+        const { ffmpegPath } = require(path.join(R, 'src/utils/ffmpeg'));
+        for (const t of ['callate ya pesado de los cojones', 'JAJAJAJAJAJAJA']) {
+          let st = null;
+          await ttp.cmdTtp({ sendMessage: async (x, c) => { st = c.sticker || st; return { key: { id: '1' } }; } }, { key: { remoteJid: '193@g.us', participant: '34600000193@s.whatsapp.net' }, pushName: 'Ana', message: { conversation: t } }, t.split(' '));
+          const f = path.join(caja, 'ttp.webp'); fs.writeFileSync(f, st || '');
+          const px = spawnSync(ffmpegPath, ['-v', 'error', '-i', f, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 1 << 22 }).stdout || Buffer.alloc(0);
+          let borde = 0, dentro = 0;
+          for (let i = 3; i < px.length; i += 4) { const x = ((i - 3) / 4) % 512; if (px[i] > 40) { if (x < 3 || x > 508) borde++; else dentro++; } }
+          exige(px.length === 512 * 512 * 4 && dentro > 5000 && !borde, `*!ttp* corta «${t}» por los lados (${borde} píxeles en el borde, ${dentro} dentro)`);
+        }
+      }
+
+      // `npm run estado`: UNA MUERTE DE HACE DÍAS NO ES UN AVISO, y la de hoy
+      // lleva su fecha. Con un pm2 de mentira.
+      fs.writeFileSync(path.join(caja, 'bin/pm2'), '#!/bin/sh\nif [ "$1" = "jlist" ]; then cat "$FAKE_PM2"; fi\n', { mode: 0o755 });
+      fs.writeFileSync(path.join(caja, 'pm2.json'), j(['bot', 'guardian'].map((name) => ({ name, monit: { memory: 9e7 }, pm2_env: { status: 'online', pm_uptime: Date.now() - 9e6, restart_time: 1, max_memory_restart: 2e8 } }))));
+      const estado = (hace) => {
+        const t = Date.now() - hace;
+        fs.writeFileSync(path.join(caja, 'data/guardianVidas.json'), j([{ ts: t - 60000, que: 'arranca' }, { ts: t, que: 'arranca', detalle: 'la vida anterior no se despidió' }]));
+        return (spawnSync('node', ['scripts/estado.js', '-v'], { cwd: caja, encoding: 'utf8', timeout: 60000, env: { ...entorno, PATH: `${path.join(caja, 'bin')}:${process.env.PATH}`, FAKE_PM2: path.join(caja, 'pm2.json') } }).stdout || '').replace(/\x1b\[[0-9;]*m/g, '');
+      };
+      const vieja = estado(10 * 86400000), nueva = estado(3600000);
+      exige(!/murió 1 vez/.test(vieja) && /1 muerte\(s\) sin explicación/.test(vieja), 'una muerte del guardián de hace diez días sigue saliendo como un aviso de hoy');
+      exige(/murió 1 vez\/veces[^\n]*la última, \d/.test(nueva), 'el aviso de que el guardián ha muerto no dice cuándo');
+
+      // Y LA PUERTA NO TOCA LO DEL BOT: con él en marcha se pasa en una copia, y
+      // la foto de data/ se hace antes del primer comando.
+      const yo = fs.readFileSync(path.join(R, 'scripts/check.js'), 'utf8');
+      exige(/\nif \(!RAPIDO && !EN_COPIA && botEnMarcha\(\)\) \{\n/.test(yo) && yo.indexOf('\nconst AL_EMPEZAR = {') > 0 && yo.indexOf('\nconst AL_EMPEZAR = {') < yo.indexOf('\n(async () => {\n')
+        && /const \{ ficherosAntes, respaldo \} = AL_EMPEZAR;/.test(yo), '`npm run check` vuelve a escribir en data/ con el bot en marcha');
+    } catch (err) { exige(false, `no pude probarlo: ${String(err.stack || err).split('\n').slice(0, 3).join(' ')}`); } finally { fs.rmSync(caja, { recursive: true, force: true }); }
+    if (fallos === antes193) console.log(verde('   ✓ *!ttp* entero, nombres en vez de números, nada cobrado sin servir y ni una palabra del aura mientras calla'));
   }
 
   }

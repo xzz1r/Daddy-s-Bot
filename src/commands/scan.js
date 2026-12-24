@@ -167,7 +167,7 @@ async function cmdScan(sock, msg, groupMeta) {
   text += `\n`;
   text += `Número visible: *${phoneJids.length}*\n`;
   if (lidOnly.length > 0)
-    text += `Número oculto (LID): *${lidOnly.length}*\n`;
+    text += `Número oculto: *${lidOnly.length}*\n`;
   text += `\n`;
 
   // Business accounts — individually listed with mention
@@ -189,7 +189,7 @@ async function cmdScan(sock, msg, groupMeta) {
 
   // LID detail
   if (lidOnly.length > 0) {
-    text += `\n*Número oculto* — ${lidOnly.length} miembro${lidOnly.length > 1 ? 's' : ''} con privacidad de número activa. No es posible escanearlo${lidOnly.length > 1 ? 's' : ''} (LID-only).\n`;
+    text += `\n*Número oculto* — ${lidOnly.length} miembro${lidOnly.length > 1 ? 's' : ''} con privacidad de número activa. No se ${lidOnly.length > 1 ? 'les' : 'le'} puede escanear.\n`;
   }
 
   // Verdict

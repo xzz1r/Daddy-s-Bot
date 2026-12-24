@@ -233,7 +233,13 @@ async function runPercent(sock, msg, key, groupMeta) {
   //
   // Sale una de cada tres y solo si hay algo que decir. Es la misma leccion que
   // el remate de las acciones: una coletilla que sale siempre deja de leerse.
-  const nombreDe = (j) => `@${String(j).split('@')[0]}`;
+  //
+  // Si nombra a otra persona, tiene que ir mencionada o sale un número crudo en
+  // vez de un nombre. Y con SU jid: se armaba con los dígitos más
+  // «@s.whatsapp.net», y con quien solo se conoce por su @lid eso era una cuenta
+  // que no existe (24 dic).
+  const citados = [];
+  const nombreDe = (j) => { citados.push(j); return `@${String(j).split('@')[0]}`; };
   const remate = anotarYRematar(jid, key, target, percent, nombreDe);
 
   const text =
@@ -242,12 +248,7 @@ async function runPercent(sock, msg, key, groupMeta) {
     (showExtreme ? `\n\n${pickFresh(cfg.extreme, `${jid}|${key}|extreme`).replace(/\[nombre\]/g, nm)}` : '') +
     (remate ? `\n\n_${remate}_` : '');
 
-  // Si el remate nombra a otra persona, tiene que ir mencionada o sale un numero
-  // crudo en vez de un nombre.
-  const mencion = remate && remate.includes('@')
-    ? [target, ...[...remate.matchAll(/@(\d+)/g)].map((m) => `${m[1]}@s.whatsapp.net`)]
-    : [target];
-  await sock.sendMessage(jid, { text, mentions: [...new Set(mencion)] }, { quoted: msg });
+  await sock.sendMessage(jid, { text, mentions: [...new Set([target, ...citados])] }, { quoted: msg });
 }
 
 const makeCmd = (key) => (sock, msg, groupMeta) => runPercent(sock, msg, key, groupMeta);

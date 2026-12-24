@@ -5,7 +5,9 @@ const { Readable } = require('stream');
 const { ffmpegPath } = require('../utils/ffmpeg');
 const { tempFile, cleanTemp, ffmpegSemaphore } = require('../utils/helpers');
 const { imageToSticker } = require('../utils/sticker');
+const { medidorDe, encajar } = require('../utils/medirTexto');
 const { getSender } = require('../utils/wa');
+const { getName, cargar: cargarNombres } = require('../utils/nombreStore');
 const { SIN_SERVICIO } = require('../utils/auraCobro');
 const logger = require('../utils/logger');
 
@@ -13,6 +15,10 @@ ffmpeg.setFfmpegPath(ffmpegPath);
 
 // Hard kill a stuck ffmpeg after this long (matches sticker.js).
 const FFMPEG_TIMEOUT_MS = 45_000;
+
+// Lo que ocupa el texto dentro del lienzo de 512: 20 de margen por lado, que es
+// donde van el borde negro de las letras y lo que el kerning mueva.
+const LADO = 472;
 
 // Find a usable TTF/OTF font on the system (Termux/Android first, then Linux)
 const FONT_CANDIDATES = [
@@ -38,42 +44,21 @@ function detectFont() {
   return '';
 }
 
-// Wrap text into lines so it fits in ~512px wide canvas
-function wrapText(text, maxCharsPerLine = 16) {
-  const words = text.split(/\s+/);
-  const lines = [];
-  let current = '';
-  for (const w of words) {
-    if (!current) { current = w; continue; }
-    if ((current + ' ' + w).length <= maxCharsPerLine) current += ' ' + w;
-    else { lines.push(current); current = w; }
-  }
-  if (current) lines.push(current);
-  // Hard-wrap long single words
-  return lines.flatMap((l) => {
-    if (l.length <= maxCharsPerLine) return [l];
-    const chunks = [];
-    for (let i = 0; i < l.length; i += maxCharsPerLine) chunks.push(l.slice(i, i + maxCharsPerLine));
-    return chunks;
-  });
-}
-
 async function textToStickerBuffer(text) {
   const font = detectFont();
   if (!font) throw new Error('No encontré ninguna fuente del sistema para renderizar texto');
 
-  const lines = wrapText(text, 14);
-  const lineCount = lines.length;
-  // Scale font size to fit
-  let fontSize = 80;
-  if (lineCount > 3) fontSize = 60;
-  if (lineCount > 5) fontSize = 45;
-  if (lineCount > 7) fontSize = 35;
-
-  // Build a stack of drawtext filters, one per line, vertically centered
-  const lineHeight = Math.round(fontSize * 1.1);
-  const totalHeight = lineCount * lineHeight;
-  const startY = Math.round((512 - totalHeight) / 2);
+  // EL TAMAÑO LO DECIDE LO QUE MIDE EL TEXTO (24 dic). Eran siempre catorce
+  // letras por línea a 80 píxeles: once letras normales ya no caben a ese
+  // tamaño y el sticker salía con las dos puntas cortadas. Ahora va lo más
+  // grande que cabe entero (ver utils/medirTexto.js).
+  const { px, lineas: lines, salto } = encajar(text, medidorDe(font), { lado: LADO });
+  const borde = Math.max(3, Math.round(px * 0.055));
+  // Cada línea se cuelga de su línea base, no de su letra más alta: con lo
+  // segundo, una línea sin letras altas («no me») subía y el interlineado
+  // bailaba. Lo que se centra es el bloque: de la mayúscula de arriba (0,73 del
+  // tamaño) a la base de la última.
+  const primeraBase = Math.round((512 - (lines.length - 1) * salto + px * 0.73) / 2);
 
   const outputFile = tempFile('webp');
   const lineFiles = [];   // one temp .txt per line — cleaned up in finally
@@ -89,11 +74,15 @@ async function textToStickerBuffer(text) {
     const drawFilters = [];
     for (let idx = 0; idx < lines.length; idx++) {
       const tf = tempFile('txt');
-      await fs.writeFile(tf, lines[idx]);
+      // UN ESPACIO A CADA LADO. Desde la 6.1 ffmpeg recorta lo que se sale del
+      // ancho del texto, y ahí están el borde de la última letra y el gancho de
+      // una jota inicial. Con un espacio en cada punta caen dentro, y como van
+      // los dos, la línea sigue centrada.
+      await fs.writeFile(tf, ` ${lines[idx]} `);
       lineFiles.push(tf);
-      const y = startY + idx * lineHeight;
+      const base = primeraBase + idx * salto;
       drawFilters.push(
-        `drawtext=fontfile='${font}':textfile='${tf}':expansion=none:fontcolor=white:fontsize=${fontSize}:x=(w-text_w)/2:y=${y}:borderw=4:bordercolor=black`
+        `drawtext=fontfile='${font}':textfile='${tf}':expansion=none:fontcolor=white:fontsize=${px}:x=(w-text_w)/2:y=${base}-ascent:borderw=${borde}:bordercolor=black`
       );
     }
     const vf = drawFilters.join(',');
@@ -154,10 +143,39 @@ async function textToStickerBuffer(text) {
   }
 }
 
+// LO QUE SE VA A DIBUJAR, que no siempre es lo escrito.
+//
+// Una mención llega como «@34600…»: el nombre lo pone cada teléfono al leer, y
+// en un dibujo no lo pone nadie. Va el nombre con el que esa persona firma y, si
+// no se sabe, nada: un número en un sticker no lo quiere nadie.
+//
+// Y lo que la fuente no sabe dibujar sale como un cuadrado vacío: una letra de
+// adorno (𝓱𝓸𝓵𝓪) se cambia por la suya de siempre, y el emoji que no trae, se quita.
+async function loQueSeDibuja(texto, msg) {
+  let t = String(texto || '').normalize('NFC');   // una «é» en dos piezas, en una
+  const citados = msg.message?.extendedTextMessage?.contextInfo?.mentionedJid || [];
+  if (citados.length) await cargarNombres().catch(() => {});
+  for (const j of citados) {
+    const num = String(j).split('@')[0].split(':')[0];
+    if (num) t = t.split(`@${num}`).join(getName(j) || '');
+  }
+  const m = medidorDe(detectFont());
+  const sabe = (ch) => /\s/.test(ch) || !m || m.tiene(ch);
+  const dibujable = [...t].map((ch) => (sabe(ch) ? ch : [...ch.normalize('NFKC')].filter(sabe).join(''))).join('');
+  return {
+    texto: dibujable.replace(/[\u200B-\u200F\uFE00-\uFE0F\u2060]/g, '').replace(/\s+/g, ' ').trim(),
+    soloEmojis: Boolean(t.trim()) && !dibujable.trim(),
+  };
+}
+
 async function cmdTtp(sock, msg, args) {
   const jid = msg.key.remoteJid;
-  const text = (args || []).join(' ').trim();
+  const { texto: text, soloEmojis } = await loQueSeDibuja((args || []).join(' '), msg);
 
+  if (soloEmojis) {
+    await sock.sendMessage(jid, { text: 'Eso no lo sé dibujar. Ponle letras.' }, { quoted: msg });
+    return SIN_SERVICIO;
+  }
   if (!text) {
     // Antes se volvia en silencio. Quien escribe *!ttp* a secas se queda sin
     // saber si el comando existe, si fallo o si el bot esta muerto, y la
@@ -184,4 +202,4 @@ async function cmdTtp(sock, msg, args) {
   }
 }
 
-module.exports = { cmdTtp };
+module.exports = { cmdTtp, _loQueSeDibuja: loQueSeDibuja, _fuente: detectFont, _LADO: LADO };

@@ -67,6 +67,23 @@ function rellenar(plantilla, picked) {
   return plantilla.replace(/\{N\}/g, String(picked.length));
 }
 
+// EL TEMA, CON SUS MENCIONES. «!top5 los que se liarían con @Ana» llega como
+// «@34600…»: quien pone el nombre es cada teléfono, y solo si la mención viaja con
+// el mensaje. Sin ella, la cabecera enseñaba el número a pelo (24 dic).
+//
+// Del dueño principal no se menciona nada: su @ se quita del tema.
+function temaDe(msg, args, groupMeta) {
+  let tema = (args || []).join(' ');
+  const citados = [];
+  for (const j of msg.message?.extendedTextMessage?.contextInfo?.mentionedJid || []) {
+    const arroba = `@${String(j).split('@')[0].split(':')[0]}`;
+    if (!tema.includes(arroba)) continue;
+    if (isMainOwner(j, false, groupMeta)) tema = tema.split(arroba).join('');
+    else citados.push(j);
+  }
+  return { tema: tema.replace(/\s+/g, ' ').trim(), citados };
+}
+
 async function cmdTopRandom(sock, msg, n, args, groupMeta) {
   const jid = msg.key.remoteJid;
 
@@ -74,7 +91,7 @@ async function cmdTopRandom(sock, msg, n, args, groupMeta) {
     return sock.sendMessage(jid, { text: aviso(SOLO_GRUPOS, jid, 'grupos') }, { quoted: msg });
   }
 
-  const topic = (args || []).join(' ').trim();
+  const { tema: topic, citados } = temaDe(msg, args, groupMeta);
   // Sin tema no hay sorteo y el bot no da tutoriales: se calla.
   if (!topic) return;
 
@@ -109,7 +126,7 @@ async function cmdTopRandom(sock, msg, n, args, groupMeta) {
   }
 
   const picked = shuffle(users).slice(0, n);
-  const mentions = picked.map(u => u.jid);
+  const mentions = [...new Set([...picked.map(u => u.jid), ...citados])];
 
   // Los numeros se alinean a la derecha para que en un top 10 la columna de
   // arrobas quede recta y no bailando entre el 9 y el 10.

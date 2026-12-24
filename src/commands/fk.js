@@ -241,8 +241,9 @@ async function fkOnImage(sock, msg, img) {
     if (fake.length) lines.push(`*Esta foto está marcada como FAKE* en el historial.`);
     if (others.length) lines.push(`*Esta foto la usan/usaron:* ${others.join(', ')} → posible suplantación.`);
     if (!fake.length && !others.length) lines.push(`Sin coincidencias en el historial del bot.`);
-  } catch {
-    lines.push(`No pude calcular la huella de la imagen (ffmpeg).`);
+  } catch (e) {
+    logger.warn(`!fk: huella de la imagen: ${e.message}`);
+    lines.push('No he podido compararla con el historial.');
   }
 
   const search = await searchPromise;
@@ -389,8 +390,9 @@ async function cmdFk(sock, msg, args, groupMeta) {
       if (!fake.length && !live.length && !past.length) {
         lines.push(`Foto sin coincidencias en el historial del bot.`);
       }
-    } catch {
-      lines.push(`Foto presente (no pude calcular su huella).`);
+    } catch (e) {
+      logger.warn(`!fk: huella de la foto: ${e.message}`);
+      lines.push('Tiene foto, pero no he podido compararla con el historial.');
     }
   } else {
     score += 2;
@@ -409,10 +411,12 @@ async function cmdFk(sock, msg, args, groupMeta) {
       lines.push(`Info del perfil nunca escrito (por defecto).`);
     } else if (age < 30 * DAY) {
       score += 2;
-      lines.push(`Info del perfil escrito hace ${Math.max(1, Math.round(age / DAY))} días → cuenta posiblemente reciente.`);
+      const dias = Math.max(1, Math.round(age / DAY));
+      lines.push(`Info del perfil escrito hace ${dias} ${dias === 1 ? 'día' : 'días'} → cuenta posiblemente reciente.`);
     } else if (age > 365 * DAY) {
       score -= 2;
-      lines.push(`Info escrito hace ${Math.round(age / (365 * DAY) * 10) / 10} años → cuenta antigua verificable.`);
+      const anos = Math.round(age / (365 * DAY) * 10) / 10;
+      lines.push(`Info escrito hace ${String(anos).replace('.', ',')} ${anos === 1 ? 'año' : 'años'} → cuenta antigua verificable.`);
     }
     if (about.status === '') {
       lines.push(`Info oculto por privacidad.`);
@@ -431,7 +435,7 @@ async function cmdFk(sock, msg, args, groupMeta) {
   // Número oculto (solo LID, sin mapeo a teléfono conocido).
   if (targetAcc.endsWith('@lid')) {
     score += 1;
-    lines.push(`Número oculto (LID) — no expone teléfono ni país.`);
+    lines.push('Número oculto: no se ve ni el teléfono ni el país.');
   }
 
   // Veredicto por umbrales.
@@ -452,6 +456,7 @@ async function cmdFk(sock, msg, args, groupMeta) {
   if (pfp) {
     await sock.sendMessage(jid, {
       image: pfp.buf,
+      ...(await miniatura.deFoto(pfp.buf)),
       caption: header + body + '\n\n' + search + footer,
       mentions: [target],
     }, { quoted: msg });
@@ -502,15 +507,16 @@ async function cmdMarkFake(sock, msg, args, groupMeta) {
     // el catch no se ejecutaba, markFake(null) no marcaba nada y el bot
     // anunciaba igualmente "Foto marcada como fake (0 registros)".
     if (!hash) {
-      return sock.sendMessage(jid, { text: 'No pude calcular la huella de la foto: no se ha marcado nada.' }, { quoted: msg });
+      return sock.sendMessage(jid, { text: 'No he podido leer esa foto: no se ha marcado nada.' }, { quoted: msg });
     }
     await recordAndMatch(jid.endsWith('@g.us') ? jid : null, canonicalJid(target), hash);
     const n = await markFake(hash);
     return sock.sendMessage(jid, {
       text: `Foto marcada como fake (${n} registro${n === 1 ? '' : 's'}). Si reaparece con otra cuenta, saltará la alerta.`,
     }, { quoted: msg });
-  } catch {
-    return sock.sendMessage(jid, { text: 'No pude calcular la huella (ffmpeg).' }, { quoted: msg });
+  } catch (e) {
+    logger.warn(`!marcarfake: ${e.message}`);
+    return sock.sendMessage(jid, { text: 'No he podido leer esa foto: no se ha marcado nada.' }, { quoted: msg });
   }
 }
 
@@ -632,6 +638,16 @@ async function cmdFkUnban(sock, msg, args, groupMeta) {
 // numero exacto de alguien a quien el bot ya habia expulsado. Ahora se puede
 // mirar quien esta dentro, por que y desde cuando, que es lo minimo para poder
 // corregir un baneo injusto.
+// EL MOTIVO, COMO SE LEE (24 dic). Se guarda con el identificador del grupo y
+// con quién vetó, que es lo que hace falta para rastrearlo. En el chat no: ni un
+// identificador, ni el número de quien lo hizo (el del dueño salía ahí, a la
+// vista de cualquier admin), ni el nombre de otro grupo.
+function motivoParaLeer(razon, jid) {
+  return String(razon || 'sin motivo')
+    .replace(/ por \S+@(?:s\.whatsapp\.net|lid)\b/g, '')
+    .replace(/(?:al grupo|en) (\S+@g\.us)/g, (_, g) => (g === jid ? 'en este grupo' : 'en otro grupo'));
+}
+
 async function cmdFkList(sock, msg, args, groupMeta) {
   const jid = msg.key.remoteJid;
   const sender = getSender(msg);
@@ -655,7 +671,7 @@ async function cmdFkList(sock, msg, args, groupMeta) {
     for (const f of (c.aka && c.aka.length ? c.aka : [c.account])) vistos.add(bareJid(f));
     const dias = Math.max(0, Math.floor((Date.now() - (c.at || Date.now())) / DAY));
     const cuando = dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `hace ${dias} días`;
-    filas.push(`${shortAcc(c.account)} — ${c.by === 'auto' ? 'automático' : 'a mano'}, ${cuando}\n  _${c.reason || 'sin motivo'}_`);
+    filas.push(`${shortAcc(c.account)} — ${c.by === 'auto' ? 'automático' : 'a mano'}, ${cuando}\n  _${motivoParaLeer(c.reason, jid)}_`);
   }
 
   const MAX = 25;
