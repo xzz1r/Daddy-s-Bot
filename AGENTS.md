@@ -18,6 +18,10 @@ herramientas que GitHub no tiene. Con el bot encendido, `npm run check` se pasa
 solo en una copia y no toca `data/` (24 dic, capa 193). Cada run rojo es un correo al dueño; si
 `npm run ci` no sale verde, no se empuja.
 
+Verde es haber llegado al final (24 dic). Una capa que espera algo que no llega
+nunca no da error: Node se acababa solo con un 0 y las de detrás no corrían.
+Ahora sale en rojo y dice en cuál se paró. Capa 90.
+
 En GitHub no hay ffmpeg ni ffprobe del sistema, y `npm run ci` los esconde
 para probar lo mismo (25 nov: una capa que llamaba a `ffmpeg` a secas salió
 tres veces en rojo allí con todo en verde aquí). El bot y las capas usan
@@ -562,7 +566,8 @@ teléfono. Capas 142 y 188.
 **Lo que no va a caber se para a medias** (24 dic, en la revisión que pidió el
 dueño: «calidad y velocidad del bot»). El bot mira lo que ffmpeg va escribiendo,
 para la pasada que se va a pasar de peso y cata lo que falta con unos pocos
-fotogramas. Los vídeos con mucho detalle tardan la mitad y sale el mismo sticker.
+fotogramas. Los que necesitaban tres pasadas o más tardan un 40 % menos, con el
+mismo sticker o alguna vez uno algo mejor (93 vídeos medidos en el sandbox).
 La cata dice lo que pesa **como poco** (`CATA` en `src/utils/sticker.js`): no se
 le quita ese margen, que sin él un vídeo que cabía salió con peor calidad. Lo que
 se manda sale siempre de una pasada entera. Ver `MOTOR.md`; capa 195.

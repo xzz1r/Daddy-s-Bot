@@ -168,7 +168,7 @@ let capaActual = '';
 if (BREVE) {
   console.log = (...a) => {
     const limpio = a.join(' ').replace(/\x1b\[\d+m/g, '');
-    const cab = limpio.match(/^\n?\s*(\d+\..*)$/);
+    const cab = limpio.match(/^\n?\s*(\d+[a-z]?\. .*)$/);   // también la 4b y la 12g
     if (cab) { capasCorridas++; capaActual = cab[1].trim(); return; }
     if (/—\s*(saltad|barrido)/i.test(limpio)) { capasSaltadas++; return; }
     if (limpio.includes('✗')) { _log(`  [${capaActual}]`); _log(...a); }
@@ -234,6 +234,21 @@ process.on('unhandledRejection', (razon) => {
   console.log(rojo(`   \u2717 una capa se murió por dentro: ${razon?.message || razon}`));
   if (donde) console.log(rojo(`     ${donde}`));
   console.log(rojo('     (las capas siguientes NO se han ejecutado)'));
+});
+
+// ─── Y LA QUE SE QUEDA ESPERANDO, TAMBIÉN (24 dic) ──────────────────────────
+//
+// Una capa que espera algo que no llega nunca no rechaza nada: Node ve que no
+// queda trabajo pendiente, se acaba solo y sale con un 0. Ni una línea, y
+// `npm run ci` decía «se puede empujar» con las capas de detrás sin correr. Se
+// vio rompiendo a propósito la plaza de ffmpeg de los stickers. En verde solo
+// se sale habiendo llegado al final.
+let alFinal = false;
+process.on('exit', (codigo) => {
+  if (alFinal || codigo) return;
+  process.exitCode = 1;
+  _log(rojo(`\n  ✗ la comprobación se paró a medias, esperando algo que no llegó: ${capaActual || 'en la última capa de aquí arriba'}`));
+  _log(rojo('     (las capas siguientes NO se han ejecutado)'));
 });
 
 function ficherosJs() {
@@ -544,6 +559,7 @@ async function capasDelMenu() {
 // esta promesa espera.
 if (RAPIDO) {
   capasDelMenu().then(() => {
+    alFinal = true;
     console.log = _log; console.error = _err;
     if (fallos) {
       _log(rojo(`\n${fallos} fallo(s) al compilar, importar o en el menú de esta máquina.`));
@@ -18053,6 +18069,25 @@ console.log('CAPA87:' + JSON.stringify(quejas));
         fs.writeFileSync(soc, antesSoc);
       }
 
+      // NI UNA CAPA QUE SE QUEDA ESPERANDO SALE EN VERDE (24 dic): ver `alFinal`.
+      // En los dos caminos, y tiene que decirlo: en rojo saldría también por
+      // cualquier otra cosa. Y con el nombre de la capa, aunque lleve letra.
+      {
+        const yo = path.join(caja, 'scripts/check.js');
+        const antesYo = fs.readFileSync(yo, 'utf8');
+        for (const [modo, donde, dice] of [
+          ['--rapido', /\nasync function capasDelMenu\(\) \{\n/, /se paró a medias/],
+          ['--breve', /\n *console\.log\('\\n4b\. [^\n]*\n/, /se paró a medias[^\n]*: 4b\. /],
+        ]) {
+          fs.writeFileSync(yo, antesYo.replace(donde, (x) => `${x}await new Promise(() => {});\n`));
+          const colgada = spawnSync('node', [yo, modo],
+            { encoding: 'utf8', timeout: 120000, cwd: caja, env: { ...process.env, OWNER_NUMBER: '34600000000', CHECK_EN_COPIA: '1' } });
+          exige(colgada.status === 1 && dice.test(colgada.stdout || ''),
+            `con ${modo}, una capa que se queda esperando sale con un ${colgada.status} y dice «${(colgada.stdout || '').trim().slice(-80)}»: se empujaría sin comprobar el resto`);
+        }
+        fs.writeFileSync(yo, antesYo);
+      }
+
       // Y SI CORTA. Un módulo que no importa en esta máquina para el despliegue.
       fs.appendFileSync(path.join(caja, 'src/utils/usuarios.js'), "\nrequire('modulo-que-no-existe-xyz');\n");
       const roto = spawnSync('node', [path.join(caja, 'scripts/check.js'), '--rapido'],
@@ -29420,6 +29455,7 @@ const pone = async (texto, yo = GENTE[turno++]) => {
 
   }
 
+  alFinal = true;
   if (BREVE) {
     resumenBreve(fallos);
     if (!fallos) sellar();

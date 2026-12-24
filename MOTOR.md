@@ -998,6 +998,10 @@ nada. Lo que salió, y lo que se hizo (capa 193):
   al acabar devolvía `data/` como estaba al empezar: con el bot encendido, trece
   minutos atrás. Y parado, la foto se hacía tarde y se quedaban en el fichero
   del aura las 61 cuentas inventadas de la capa 3.
+- **La puerta daba verde a medias** si una capa se quedaba esperando algo que no
+  llegaba: sin nada pendiente, Node sale con un 0. Se vio al romper a propósito
+  la plaza de ffmpeg de los stickers. `scripts/check.js` solo sale en verde si
+  llega al final (`alFinal`).
 - **`npm run estado`** dice cuándo murió el guardián, y pasados tres días ya no
   es un aviso.
 
