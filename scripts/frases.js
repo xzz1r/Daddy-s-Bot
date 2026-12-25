@@ -320,7 +320,11 @@ const PERSONA = new RegExp(
   + '|siguieras|tendras|puedas|tengas|respondas|abras|pegues|toques|apuntes'
   + '|debes|verte|haberte|decirte|decirtelo|callate|mirate|enmarcate|comprate'
   + '|pruebalo|llevalo|sacalo|ahorrate|apanatelas|compruebalo|enmarcalo|canjealos'
-  + '|buscate|rebatirte|mirarte|asumelo|robad|atracas|follaros|intentes|salis|rozas)\\b'
+  + '|buscate|rebatirte|mirarte|asumelo|robad|atracas|follaros|intentes|salis|rozas'
+  // Las del 25 dic: el plural de vosotros y las que salieron al releerlo todo.
+  + '|escribis|abris|dais|contad|escribid|decidid|borrad|guardad|dejad|dormid|disfrutadlo|hablad'
+  + '|conviertes|caes|insultas|sacabas|sacas|votas|apareces|echas|cuelgalo|sientate|denunciame'
+  + '|sepas|revientes|pillarte|ibas|bajad|recordad|sacad|poned|escuchad)\\b'
   + '|\\b\\w+(?:aste|iste)\\b'
   // El vocativo le habla a la persona esté donde esté: al final («…, cabrón.»),
   // en medio («…, imbécil: no sale más botín») o abriendo («Cabrón, …»).

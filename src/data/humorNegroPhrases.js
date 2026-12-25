@@ -22,21 +22,21 @@ const HUMOR_NEGRO = [
   // (humor negro, cerebro, cara que no de asco, aguante) y QUIEN SOBRA (piel
   // de cristal, cabeza corta, cara que da vergüenza, quien pida que se borre
   // un chiste). Filo dentro de la frase, no pegado al final.
-  'Aquí se entra con estómago para un chiste de muerto, cabeza para pillarlo y una cara que no dé asco. Fallar en dos de tres se nota en el primer mensaje.',
-  'Se busca quien se ría de la muerte y devuelva otro chiste peor. Quien se rompa con el primero, que se quede con el pañuelo: aquí no hay consuelo ni de coña.',
-  'Aquí el chiste de cáncer se contesta con otro peor. Quien venga a que le respeten el tema sagrado ha entendido mal el puto grupo.',
-  'Si un chiste de tu abuela en el ataúd te deja la tarde hecha mierda, este grupo te la va a dejar así a diario. Aguante, o abstención.',
-  'Nadie pide perdón por una gracia. Quien necesite disculpas, que se las pida al psicólogo y deje de ensuciar el chat con el drama.',
-  'Piel de cristal, aquí se raja en el primer mensaje. Me río de quien acaba de entrar antes de saber su nombre, y con razón.',
-  'Hace falta cerebro para pillar la mitad. Quien no llegue, que se ría igual: el silencio delata antes que cualquier insulto, y da vergüenza ajena.',
-  'La foto de perfil también se juzga. Si la tuya da asco, que la gracia lo compense, porque compasión aquí no hay ni de puta coña.',
-  'Humor que duele y se dice a la cara. El audio de «eso no tiene gracia» es de pringado, y aquí se nota al segundo.',
-  'Se ríe rápido y se piensa rápido. Quien tarde tres mensajes en pillar una ironía sobra, y el grupo lo va a dejar en ridículo sin avisar.',
-  'Ni dios, ni la muerte, ni la comunidad de nadie se salva del chiste. Si buscabas un sitio donde no te tocaran tu tema, te has equivocado de grupo.',
-  'Gente seria, de la que explica un chiste en un audio: basura de chat. Se busca quien devuelva otro peor, no quien llore por privado.',
-  'Si alguien hace un chiste de tu madre en la UCI, se contesta preguntando la hora del entierro. Quien pida que lo borren, a la puta calle.',
-  'Entra quien aguanta que le digan a la cara lo que el espejo ya dijo. Quien solo sepa ofenderse, que se ofenda en otro sitio: aquí estorba.',
-  'Si hay que explicar el chiste, ya se ha perdido. Aquí no se explica una mierda, y se va a notar igual.',
+  'Se entra con estómago, con cerebro y con una cara que se pueda mirar. Con dos de las tres, ya veremos.',
+  'Si el chiste te parece fuerte, cuenta uno peor. Si te parece ofensivo, llora bajito.',
+  'Aquí el chiste de cáncer se contesta con otro peor. Quien da el pésame no ha entendido nada.',
+  'Si un chiste sobre tu abuela en el ataúd te jode la tarde, vete preparando para las demás tardes.',
+  'Aquí nadie pide perdón por un chiste. El psicólogo te lo pagas tú.',
+  'Me voy a reír de ti antes de saber cómo te llamas. Luego también, pero con tu nombre.',
+  'La mitad de los chistes necesita cerebro. Si no llegas, ríete cuando se rían los demás y no digas nada.',
+  'Con mala cara se entra si hay gracia. Con buena cara y sin gracia, ni con enchufe.',
+  'Al primer «eso no tiene gracia» ya sabemos de quién nos vamos a reír el resto de la semana.',
+  'Si hay que explicarte la ironía, te la explicamos. Con tu foto.',
+  'Nos reímos de tu dios, de tu país, de tu equipo y de tu ex. De tu ex, con motivo.',
+  'La gente seria, a LinkedIn. Aquí se viene a decir barbaridades y a contestarlas con otra peor.',
+  'Si hacen un chiste con tu madre en la UCI, pregunta si queda cama para la suya.',
+  'Quien se ofenda, que lo diga alto, que así nos reímos dos veces.',
+  'Aquí no se avisa de que un chiste es un chiste. Si dudas, lo era. Si lloras, era bueno.',
 ];
 
 module.exports = { HUMOR_NEGRO };

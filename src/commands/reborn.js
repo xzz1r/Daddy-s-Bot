@@ -11,14 +11,14 @@ const { pickFresh } = require('../utils/helpers');
 // El «!reborn» se borra y el anuncio sale suelto, sin citar a nadie: es una
 // entrada, no una respuesta.
 const ANUNCIOS = [
-  '*PAPI HA RESUCITADO.*\n\nEstaba ocupado en asuntos que no están a vuestro nivel. Se acabó el recreo: el grupo vuelve a tener dueño.',
-  '*HE VUELTO.*\n\nMe fui a arreglar cosas más grandes que este chat, y las arreglé. Ahora todos a vuestro sitio, que aquí mando yo.',
-  '*PAPI ESTÁ DE VUELTA.*\n\nNo me fui: estaba ocupado. Bajad la voz, enderezad la espalda y recordad quién manda aquí.',
-  '*RESUCITADO.*\n\nOs dejo dos días y esto parece un puto patio de colegio. Ya podéis ir dejando de hacer el gilipoyas.',
-  '*HA VUELTO EL QUE MANDA.*\n\nAsuntos cerrados, agenda libre. Toda mi atención vuelve a estar encima de vosotros. Comportaos.',
-  '*PAPI HA REGRESADO.*\n\nOs hacía falta alguien que mande, aunque nadie lo diga. Cada uno a su puesto, que se acabó la anarquía.',
-  '*ATENCIÓN AL GRUPO.*\n\nPapi ha vuelto de sus asuntos. Lo que hayáis hecho mientras tanto, ya lo sé. Todo.',
-  '*DE VUELTA AL TRONO.*\n\nAlguno ya se estaba sentando en él, ¿eh? Levanta el culo, que ese sitio tiene dueño.',
+  '*PAPI HA RESUCITADO.*\n\nComo el otro, pero con más mala hostia y sin perdonar a nadie. Se acabó el recreo.',
+  '*HE VUELTO.*\n\nMe fui a arreglar cosas más grandes que este chat, que son casi todas. Cada cual a su sitio.',
+  '*PAPI ESTÁ DE VUELTA.*\n\nNo me fui: estaba ocupado. Bajad la voz, subíos los pantalones y recordad quién manda aquí.',
+  '*RESUCITADO.*\n\nOs dejo solos un rato y esto parece un puticlub en liquidación. Id soltando lo que tengáis en la mano.',
+  '*HA VUELTO EL QUE MANDA.*\n\nAsuntos cerrados, agenda libre y mala hostia acumulada. Os ha tocado.',
+  '*PAPI HA REGRESADO.*\n\nOs hacía falta mano dura, y vengo con las dos. Haced cola.',
+  '*ATENCIÓN AL GRUPO.*\n\nPapi ha vuelto. Lo que hayáis dicho de mí mientras no estaba ya lo sé. Todo. Y con capturas.',
+  '*DE VUELTA AL TRONO.*\n\nAlguien se ha sentado en él, que está caliente. Cuando sepa de quién es el culo, hablamos.',
 ];
 
 async function cmdReborn(sock, msg) {
