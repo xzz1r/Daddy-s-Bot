@@ -318,6 +318,7 @@ const PERSONA = new RegExp(
   + '|anuncias|friegas|follas|arreglas|lloras|abres|cruzas|contestas|callas|empeoras|das|ves'
   + '|estarias|irias|sacarias|celebrarias|guardarias|pondrias|podrias|podias|querias|estabas|quisieras'
   + '|siguieras|tendras|puedas|tengas|respondas|abras|pegues|toques|apuntes'
+  + '|debes|verte|haberte|decirte|decirtelo|callate|mirate|enmarcate|comprate'
   + '|pruebalo|llevalo|sacalo|ahorrate|apanatelas|compruebalo|enmarcalo|canjealos'
   + '|buscate|rebatirte|mirarte|asumelo|robad|atracas|follaros|intentes|salis|rozas)\\b'
   + '|\\b\\w+(?:aste|iste)\\b'
