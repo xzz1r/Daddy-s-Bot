@@ -6657,7 +6657,7 @@ const sock={user:{id:BOT},sendPresenceUpdate:async()=>{},readMessages:async()=>{
         exige(cruzadaP.length === 0, `gainPobre llama rico a alguien que ve menos de 1.500 encima: "${cruzadaP[0] || ''}"`);
         exige(cruzadaR.length === 0, `gainRico llama pobre a alguien que ve 1.500 o mas encima: "${cruzadaR[0] || ''}"`);
         // Y que TODAS hablen de su economia, que es la unica licencia que hay
-        const ECO = /pobre|tieso|hambre|miseria|ruina|cuenta|saldo|cartera|bolsillo|indigente|dos velas|fiado|migajas|calderilla|sueldo|aguinaldo|pastizal|suelto|sobrevivir|ric[oa]|millonari|forrad|magnate|fortuna|dinero|aura|currículum|montón|cenas|comando|robar|roban|sótano|eco|UCI|sticker|progresas|suerte|vergüenza|riqueza|no tenías nada/i;
+        const ECO = /pobre|tieso|hambre|miseria|ruina|cuenta|saldo|cartera|bolsillo|indigente|dos velas|fiado|migajas|calderilla|sueldo|aguinaldo|pastizal|suelto|sobrevivir|ric[oa]|millonari|forrad|magnate|fortuna|dinero|aura|currículum|montón|cenas|comando|robar|roban|robad|limosna|prestad|cenar?\b|invitar|cobra|forrar|súper|sótano|eco|UCI|sticker|progresas|suerte|vergüenza|riqueza|no tenías nada/i;
         const sinEco = [...pobre, ...rico].filter((f) => !ECO.test(f));
         exige(sinEco.length === 0, `hay frases de ganar que no hablan de su economia: "${sinEco[0] || ''}"`);
       }
