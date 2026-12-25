@@ -34,7 +34,7 @@ const EMPRESA = [
   'Tienes catálogo, etiqueta de empresa y ni un puto cliente.',
   'Lo único que te contesta es tu respuesta automática.',
   'Tu modelo de negocio es dar asco, y te va de puta madre.',
-  'Comemierda, tu Business aquí no pasa de la puerta.',
+  'En tu puta empresa trabajas tú y te llevas mal con la plantilla.',
   'Lo único profesional de tu cuenta era el nombre de la app.',
   'Necesitas Business hasta para decir hola. Qué puto asco das.',
   'Montaste una empresa para hablar en un grupo y ya te la he cerrado.',
@@ -48,7 +48,7 @@ const HISTORIA = [
   '¿Quién coño te ha pedido ver tu estado? Nadie. Pues fuera.',
   'Mendigas visualizaciones en un grupo. Ni así te mira nadie.',
   'Subes estados al grupo porque en tu perfil no te los mira ni Dios.',
-  'Has convertido el grupo en tu escaparate de mierda. Escaparate cerrado.',
+  'Tus estados los silencia hasta tu familia. Yo te silencio a ti.',
   'Vienes a pedir likes a un grupo y te llevas una patada.',
   'Subnormal, tu historia duraba un día y tú no has durado ni un minuto.',
 ];
@@ -118,7 +118,7 @@ const BAN = [
   'Ahí te quedas, en la lista negra, pudriéndote con el resto de la basura.',
   'Nadie va a preguntar por ti, y si alguien pregunta, eras escoria.',
   'Sacar tu basura del grupo me ha dejado a gusto.',
-  'Tú sumas una cuenta a la lista negra y yo me quito un estorbo de encima.',
+  'Te apunto en la lista negra. Es la primera lista en la que entras sin suplicar.',
   'Hay que dar mucho asco para que te veten a mano. Tú lo has conseguido.',
 ];
 

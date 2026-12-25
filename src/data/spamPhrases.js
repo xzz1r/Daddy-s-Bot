@@ -20,15 +20,15 @@
 
 const AVISO_SPAM = [
   'No tienes ni puta gracia, y no la vas a tener nunca por mucho spam que metas.',
-  'Nunca has hecho reír a nadie en tu vida, y por eso te dedicas a spamear chistes de otros.',
+  'No has hecho reír a nadie en tu vida, y has pensado que con spam igual colaba.',
   'Te ríes tú de tu propio spam de mierda porque nadie más te lo ríe.',
   'Si alguien se ha reído con tu spam, se reía de ti, y ni te has enterado.',
   'Naciste sin una puta gota de gracia y te vas a morir igual, spameando copys de otros.',
-  'Tu sentido del humor no existe, joder. Lo que tienes es un portapapeles para spamear y unas ganas desesperadas de que te miren.',
-  'Hacer gracia no es lo tuyo y no lo va a ser nunca. Tú spameas y das vergüenza ajena, que es otra cosa.',
+  'Tu sentido del humor es copiar y pegar. El spam es lo único que has mandado con ganas, y ni lo has escrito tú.',
+  'Haces spam porque a la primera no te contesta nadie. Ya te contesto yo: das asco.',
   'Ni spameando mil copys vas a tener la gracia que te crees que tienes.',
   'Lo más gracioso que has hecho hoy es creer que este spam tenía gracia.',
-  'No eres la puta persona graciosa del grupo: eres la que lo llena de spam hasta que la gente lo silencia.',
+  'Te crees la persona graciosa del grupo. Tu spam solo le ha gustado al botón de silenciar.',
 ];
 
 const BAN_SPAM = [
@@ -37,10 +37,10 @@ const BAN_SPAM = [
   'Mirad bien a %M, que es lo último que vais a ver de su puto humor: ban por spam y a la calle.',
   'A %M el spam le ha costado el grupo, y no vuelve a entrar. Quien tenga guardado el mismo copy, que lo borre ya.',
   'Esta rata de %M ha llenado el chat de spam con la misma basura, y se va de cabeza a la lista negra.',
-  'Ban a %M por spam de mensajes. Su gran número de humor era repetir la misma gilipoyez, y ahora lo va a repetir fuera.',
+  'Ban a %M por spam. Que lo siga pegando en las notas del móvil, que esas no se quejan.',
   'Se acabó el bucle de %M: ban por spam. Todo su puto repertorio era una sola frase, y ya la ha gastado.',
-  '%M creía que spamear era gracioso. El ban también tiene su gracia, pero solo para quienes se quedan.',
-  'Que nadie copie a %M, que ha acabado con ban por spamear lo mismo hasta dar asco. Quien quiera seguirle, ya sabe el camino.',
+  '%M creía que su spam tenía gracia. El ban sí la tiene: yo me estoy partiendo.',
+  'Ban a %M por spam. Lo ha dicho un montón de veces y no ha tenido gracia en ninguna.',
   'Así acaba el spam: %M, fuera del grupo y en la lista negra. Haced captura, que este aviso es lo único con gracia que va a dejar aquí.',
 ];
 
@@ -48,12 +48,12 @@ const ADMIN_SPAM = [
   'Que os sirva de ejemplo: %M se queda sin admin por spam. El cargo le venía grande, y el copia y pega también.',
   '%M era admin y ha spameado como si el puto grupo fuera suyo. Ya no es suyo: se queda sin admin.',
   'Fuera el admin de %M por spam. Tenía las llaves del grupo y las ha usado para llenarlo de mierda.',
-  '%M ha confundido ser admin con tener permiso para spamear mierda. Ahora no tiene ni lo uno ni lo otro.',
+  'Spam de un admin. %M se ha cagado en su propia cama y ahora duerme en el suelo, sin cargo.',
   'Ser admin no te salva del spam, y %M lo acaba de aprender sin admin y delante de todos.',
   'A %M se le acaba el admin por spam. Mandaba en el grupo y ahora no manda ni en su puto portapapeles.',
   'Un admin no hace spam, y %M lo ha hecho en bucle. Así que ya no es admin: ahora solo es quien hacía el gilipoyas.',
   'Mirad a %M: tenía que cuidar el grupo y lo ha llenado de spam. Sin admin, que es lo que le toca a una basura así.',
-  '%M pierde el admin por spam. Quien tenía que frenarlo lo ha mandado en bucle, y eso no se perdona con el cargo puesto.',
+  '%M pierde el admin por spam. Le dejaron las llaves y ha rayado el coche.',
   'Se acabó el admin de %M: spam en bucle y cero vergüenza. La vergüenza se la pongo yo, que lo estoy viendo.',
 ];
 

@@ -21,8 +21,8 @@
 const BAL_BOT = [
   'Ese bot de mierda no está en este grupo. Le estás pidiendo el saldo a la pared.',
   'Tus monedas de ese bot aquí valen una mierda. Aquí se juega con aura.',
-  'Ese bot es una basura y su dinero también. Aquí tu saldo se mira como toca.',
-  'Le pides el saldo a un bot de mierda delante de mí. Aquí eso no existe.',
+  'Ese bot es una basura y su dinero, papel del váter. Del malo, del que se rompe y te manchas.',
+  'Le hablas a un bot de mierda delante de mí. Qué feo, y qué mal gusto.',
   'Lo que te diga ese trasto me la suda: aquí no vale ni para empezar.',
   'Aquí no hay #bal que valga. Ese bot es basura y lo sabes.',
   'Ni con almohadilla delante se arregla esa porquería de bot. Tu dinero de allí, aquí, es cero.',
@@ -33,9 +33,9 @@ const BAL_TU = [
   'Miras tu saldo en un bot de pena porque en el de verdad no tienes nada.',
   'Pides tu saldo a la competencia y en mi top no existes. Das pena.',
   'Tanto #bal y sigues siendo pobre aquí. Menos almohadilla y más jugar.',
-  'Te crees rico en ese bot cutre. Aquí no tienes ni para empezar.',
+  'Allí tendrás millones de mentira. Aquí no tienes ni para pipas.',
   'Usas #bal en mi grupo. Me estás poniendo los cuernos, y encima con un bot feo.',
-  'Eres pobre aquí y rico en un bot que no vale nada. Lo segundo no le importa a nadie.',
+  'Presumes de saldo en un bot que no vale nada. A ver a quién te follas con eso.',
   'Cuentas monedas falsas delante de todos. Poca vergüenza tienes.',
   'Tu saldo de allí es una mierda y el de aquí también. Ponte a jugar de una vez.',
 ];
@@ -44,12 +44,12 @@ const BAL_TU = [
 const DEPOSITO_BOT = [
   'Ese bot de mierda no está en este grupo. Estás guardando el dinero en el aire.',
   'Lo metes todo en el banco de un bot basura. Aquí guardar te cuesta, porque vale algo.',
-  'El banco de ese bot es de mentira, igual que el bot. Aquí lo que tienes guardado vale algo.',
+  'Le das tus ahorros a una caja de zapatos con almohadilla. Y los zapatos huelen.',
   'Tus ahorros, en un bot que es pura porquería. Aquí sí te los pueden robar.',
   'Le confías tu dinero a un trasto que no pinta nada. Aquí ese banco no existe.',
   'Escribes «#d all» en mi grupo. Ese bot es basura y su banco, otra.',
   'Tu dinero de allí no lo quiere ni el bote de aquí.',
-  'Ese bot no pinta nada aquí, y tu dinero en él tampoco.',
+  'Ese banco no lo atraca nadie. Ni los ladrones quieren nada de ese bot.',
 ];
 
 const DEPOSITO_TU = [
