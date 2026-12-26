@@ -154,6 +154,7 @@ function pararLatidoGuardian(motivo) {
 // caso normal (por enlace) y el 172 cuando un no-admin añade a alguien; los dos
 // abren una solicitud que hay que aprobar.
 const STUB_SOLICITUD = new Set([144, 172]);
+const STUB_MODO_APROBACION = 145;
 
 // Barridos de autoaccept pendientes, por grupo. Junta las rafagas: si llegan
 // cinco solicitudes seguidas se hace UN barrido, no cinco.
@@ -166,7 +167,7 @@ const { pullaExpulsion, avisarYEchar } = require('./utils/pullaExpulsion');
 // anotarAlta apunta el motivo de cada alta; motivoDelAlta lo consulta cuando hay
 // que decidir si un alta fue a dedo (la unica que se sanciona).
 const { anotarAlta, motivoDelAlta, ALTA_ADD } = require('./utils/joinReason');
-const { notarSolicitud, olvidarSolicitud, estabaPendiente, sondear, aceptarPendientes, reactivarSondeo, frenoNuevo, estaFrenado, flushJoinRequests, sondeoReciente, colaConocida } = require('./utils/joinRequests');
+const { notarSolicitud, olvidarSolicitud, estabaPendiente, sondear, aceptarPendientes, solicitudNueva, lecturaFallida, ESPERA_PROHIBIDO_AUTO, reactivarSondeo, frenoNuevo, estaFrenado, flushJoinRequests, sondeoReciente, colaConocida } = require('./utils/joinRequests');
 const { flushCounts } = require('./utils/messageCounter');
 const { flushNames, recordName, cuantosNombres } = require('./utils/nombreStore');
 const { flushPickHistory } = require('./utils/helpers');
@@ -462,14 +463,23 @@ async function repasarGrupos() {
       }
       if (!sock) return;
     }
-    const n = await sondear(sock, g);
+    const auto = isAutoAceptarEnabled(g);
+    const frenadoAntes = estaFrenado(g);
+    const n = await sondear(sock, g, auto ? { prohibidoMs: ESPERA_PROHIBIDO_AUTO } : {});
     if (n) logger.info(`solicitudes pendientes en ${g}: ${n}`);
-    if (n === null) { await explicarFreno(g); continue; }
+    if (n === null) {
+      // Con el autoaccept encendido y la lista sin leer no entra nadie: se
+      // apunta para `npm run estado` (26 dic). Antes solo salía en el log.
+      const freno = !frenadoAntes && auto ? frenoNuevo(g, true) : null;
+      if (freno) await lecturaFallida(g, freno.motivo);
+      await explicarFreno(g);
+      continue;
+    }
 
     // AUTOACEPTAR, si el grupo lo tiene encendido. Va aqui y no en su propio
     // temporizador porque el sondeo ya sabe cuando hay cola y cuando el grupo
     // esta frenado: montar un segundo ciclo seria preguntar dos veces lo mismo.
-    if (!n || !isAutoAceptarEnabled(g)) continue;
+    if (!n || !auto) continue;
     const r = await aceptarPendientes(sock, g)
       .catch((e) => { logger.warn(`autoaceptar en ${g}: ${e.message}`); return null; });
     if (r?.aprobados) logger.info(`autoaceptar en ${g}: ${r.aprobados} solicitud(es) aprobada(s)`);
@@ -1654,18 +1664,8 @@ async function connectToWhatsApp() {
       // Y desde que la aprobacion va en UNA sola peticion con todos los jids
       // dentro (ver joinRequests.js), lo que venga despues del barrido no cuesta
       // una rafaga: cuesta otra peticion.
-      const ESPERA_RAFAGA = 300;
-      if (isAutoAceptarEnabled(id)) {
-        clearTimeout(autoAcceptPendiente.get(id));
-        const t = setTimeout(() => {
-          autoAcceptPendiente.delete(id);
-          aceptarPendientes(sock, id)
-            .then((r) => { if (r?.aprobados) logger.info(`autoaccept en ${id}: ${r.aprobados} aprobada(s) al vuelo`); })
-            .catch((e) => logger.warn(`autoaccept en ${id}: ${e.message}`));
-        }, ESPERA_RAFAGA);
-        t.unref?.();
-        autoAcceptPendiente.set(id, t);
-      }
+      solicitudNueva(id, [participant, participantPn]);
+      if (isAutoAceptarEnabled(id)) barrerSolicitudes(id, 300);
     } else {
       // revocada o rechazada: ya no espera nada, así que si un admin la mete
       // más tarde sí es un alta a dedo.
@@ -2813,16 +2813,37 @@ function avisarSinDescifrar(msg) {
 // solicitudes es la fuente autoritativa y es el camino que ya funciona.
 function avisarSolicitudNueva(msg) {
   const grupo = msg?.key?.remoteJid;
+  // Al grupo le acaban de poner la aprobación de entradas: hasta ahora no dejaba
+  // leer las solicitudes y podía seguir apartado del repaso (26 dic).
+  if (grupo && Number(msg.messageStubType) === STUB_MODO_APROBACION && (msg.messageStubParameters || [])[0] === 'on') reactivarSondeo(grupo);
   if (!grupo || !STUB_SOLICITUD.has(Number(msg.messageStubType))) return;
+  // El 172 avisa también de la que se retira o se rechaza: ahí no hay nada que
+  // aprobar (26 dic).
+  const accion = (msg.messageStubParameters || [])[1];
+  if (accion === 'revoked' || accion === 'rejected') return;
   if (!isAutoAceptarEnabled(grupo)) return;
   logger.info(`solicitud de entrada en ${grupo} (aviso ${msg.messageStubType}); autoaccept la va a aprobar`);
+  barrerSolicitudes(grupo, 1500);
+}
+
+// Barre la cola de un grupo dentro de `espera` ms; otro aviso en ese rato es el
+// mismo barrido.
+//
+// Y SI AL IR A MIRAR NO SE PUEDE LEER, O TODAVÍA NO SALE NADIE, SE VUELVE A MIRAR
+// (26 dic): a los 5 segundos y a los 30. Había un solo intento, y uno fallido
+// dejaba a la persona en la puerta hasta el repaso, seis minutos después.
+const REINTENTOS_BARRIDO = [5000, 30000];
+function barrerSolicitudes(grupo, espera, intento = 0) {
   clearTimeout(autoAcceptPendiente.get(grupo));
-  const t = setTimeout(() => {
+  const t = setTimeout(async () => {
     autoAcceptPendiente.delete(grupo);
-    aceptarPendientes(sock, grupo)
-      .then((r) => { if (r?.aprobados) logger.info(`autoaccept en ${grupo}: ${r.aprobados} aprobada(s) al vuelo`); })
-      .catch((e) => logger.warn(`autoaccept en ${grupo}: ${e.message}`));
-  }, 1500);
+    if (!isAutoAceptarEnabled(grupo)) return;
+    const r = await aceptarPendientes(sock, grupo).catch((e) => { logger.warn(`autoaccept en ${grupo}: ${e.message}`); return null; });
+    if (r?.aprobados) logger.info(`autoaccept en ${grupo}: ${r.aprobados} aprobada(s) al vuelo`);
+    if ((!r || !r.pendientes) && intento < REINTENTOS_BARRIDO.length && !autoAcceptPendiente.has(grupo)) {
+      barrerSolicitudes(grupo, REINTENTOS_BARRIDO[intento], intento + 1);
+    }
+  }, espera);
   t.unref?.();
   autoAcceptPendiente.set(grupo, t);
 }
@@ -3051,4 +3072,4 @@ module.exports = {
     espera: (ms) => { ESPERA_AVISO_SIN_ADMIN.ms = ms; },
     olvidar: () => { avisoSinAdminEnCurso.clear(); avisoSinAdminUltimo.clear(); reponerFalloHasta.clear(); },
   },
-  _numeroDeVinculacion: numeroDeVinculacion, _latidoGuardian: { arrancar: arrancarLatidoGuardian, parar: pararLatidoGuardian, ruta: (f) => { RUTA_LATIDO = f; } }, connectToWhatsApp, listaDeGrupos, sondearSolicitudes, avisarDegradacion, saldarDeudaDeAdmin, _sockDePrueba, _latidoPresencia: latidoPresencia, _pararLatido: pararLatidoPresencia };
+  _numeroDeVinculacion: numeroDeVinculacion, _latidoGuardian: { arrancar: arrancarLatidoGuardian, parar: pararLatidoGuardian, ruta: (f) => { RUTA_LATIDO = f; } }, connectToWhatsApp, listaDeGrupos, sondearSolicitudes, avisarDegradacion, _avisarSolicitudNueva: avisarSolicitudNueva, saldarDeudaDeAdmin, _sockDePrueba, _latidoPresencia: latidoPresencia, _pararLatido: pararLatidoPresencia };

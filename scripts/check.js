@@ -5060,7 +5060,7 @@ const di=async(quien,texto,extra)=>{
         groupRequestParticipantsList: async () => [{ jid: UNO }, { jid: DOS }],
         groupRequestParticipantsUpdate: async (g, jids, accion) => {
           for (const j of jids) hechas.push(`${accion}:${j}`);
-          return [];
+          return jids.map((jid) => ({ jid, status: '200' }));
         },
       };
       const r = await aceptarPendientes(sockA, GA);
@@ -29512,6 +29512,102 @@ const pone = async (texto, yo = GENTE[turno++]) => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
     if (fallos === antes195) console.log(verde('   ✓ lo que no va a caber se para a medias, la cata dice lo que pesa como poco, y sale siempre una pasada entera'));
+  }
+
+  // ── 196. EL AUTOACCEPT NO DEJA A NADIE EN LA PUERTA (26 dic) ─────────────
+  //
+  // El dueño: «no acepta automáticamente». Se prueba CON EL RITMO PUESTO: las
+  // capas de antes llamaban a un socket sin topes y ahí todo entraba.
+  {
+    console.log('\n196. EL AUTOACCEPT NO DEJA A NADIE EN LA PUERTA');
+    const antes196 = fallos;
+    const exige = (cond, queja) => { if (!cond) { fallos++; console.log(rojo(`   ✗ ${queja}`)); } };
+    const jr = require(path.join(R, 'src/utils/joinRequests'));
+    const { ponerRitmo, RITMOS } = require(path.join(R, 'src/utils/ritmo'));
+    const cfg = { groupRequestParticipantsUpdate: { ...RITMOS.groupRequestParticipantsUpdate, hueco: 0, azar: 0 } };
+    const POR_HORA = cfg.groupRequestParticipantsUpdate.rodaje.porHora;
+    const ids = (n, base) => Array.from({ length: n }, (_, i) => `${base}${String(i).padStart(4, '0')}`);
+    const mundo = (rodaje, cola, viejas = []) => {
+      let c = [...viejas, ...cola];
+      const m = { pedidas: 0, lecturas: 0, vacia: false, quedan: () => c.filter((x) => !viejas.includes(x)).length, llega: (x) => c.push(x) };
+      m.sock = ponerRitmo({
+        groupRequestParticipantsList: async () => { m.lecturas++; return c.map((x) => ({ jid: `9${x}@lid`, phone_number: `346${x}@s.whatsapp.net`, request_time: '1' })); },
+        groupMetadata: async () => ({ participants: viejas.map((x) => ({ id: `9${x}@lid` })) }),
+        groupRequestParticipantsUpdate: async (g, l) => {
+          m.pedidas += l.length;
+          if (m.vacia) return [];
+          return l.map((jid) => {
+            const x = jid.endsWith('@lid') ? jid.split('@')[0].slice(1) : jid.split('@')[0].slice(3);
+            if (viejas.includes(x)) return { jid, status: '409' };
+            c = c.filter((y) => y !== x);
+            return { jid, status: '200' };
+          });
+        },
+      }, cfg, { enRodaje: () => rodaje });
+      return m;
+    };
+    try {
+      // Más gente esperando que lo que cabe en una hora: entra lo que cabe.
+      const lleno = mundo(true, ids(POR_HORA + 10, '10'));
+      await jr.aceptarPendientes(lleno.sock, '000000196001@g.us');
+      exige(lleno.quedan() === 10 && lleno.pedidas === POR_HORA,
+        `con ${POR_HORA + 10} esperando y un número recién vinculado quedan ${lleno.quedan()} fuera y se pidieron ${lleno.pedidas}: tienen que entrar los ${POR_HORA} que caben, ni cero ni más`);
+
+      // Dos solicitudes de gente que ya está dentro no se comen el cupo.
+      const viejas = mundo(true, [], ids(2, '20'));
+      for (let i = 0; i < 12; i++) await jr.aceptarPendientes(viejas.sock, '000000196002@g.us');
+      exige(viejas.pedidas <= 4, `las solicitudes de gente que ya está dentro se piden otra vez en cada repaso (${viejas.pedidas} peticiones)`);
+      viejas.llega('309999');
+      const rv = await jr.aceptarPendientes(viejas.sock, '000000196002@g.us');
+      exige(viejas.quedan() === 0 && rv.aprobados === 1 && rv.yaDentro === 2, `quien llega después de dos solicitudes viejas se queda fuera: ${JSON.stringify(rv)}`);
+      const van = viejas.pedidas;
+      await jr.aceptarPendientes(viejas.sock, '000000196002@g.us', { forzar: true });
+      exige(viejas.pedidas > van, '*!autoaccept on* no vuelve a probar las que ya se habían contestado');
+      const van2 = viejas.pedidas;
+      jr.solicitudNueva('000000196002@g.us', ['34620' + '0000@s.whatsapp.net']);
+      await jr.aceptarPendientes(viejas.sock, '000000196002@g.us');
+      exige(viejas.pedidas === van2 + 2, 'quien vuelve a pedir entrar sigue contando como ya contestado');
+
+      // Una respuesta vacía no es un sí.
+      const muda = mundo(false, ids(1, '40'));
+      muda.vacia = true;
+      const rm = await jr.aceptarPendientes(muda.sock, '000000196003@g.us');
+      exige(rm.aprobados === 0 && muda.quedan() === 1, `WhatsApp no contesta nada y el bot dice que aprobó ${rm.aprobados}`);
+
+      // La lista que no se puede leer queda apuntada.
+      const rota = await jr.aceptarPendientes({
+        groupRequestParticipantsList: async () => { throw new Error('forbidden'); }, groupRequestParticipantsUpdate: async () => [],
+      }, '000000196004@g.us');
+      exige(rota === null && jr.fallosAutoaceptar(1).some((x) => x.grupo === '000000196004@g.us' && x.lectura === 'forbidden'),
+        'si no puede leer las solicitudes no queda rastro para `npm run estado`');
+
+      // El aviso: un primer intento vacío se repite solo, y una retirada no barre.
+      const st = require(path.join(R, 'src/utils/state'));
+      const bot = require(path.join(R, 'src/bot.js'));
+      const G5 = '000000196005@g.us';
+      await st.toggleAutoAceptar(G5, true);
+      const reloj = global.setTimeout;
+      const tarde = mundo(false, []);
+      try {
+        global.setTimeout = (fn, ms, ...a) => reloj(fn, ms >= 1000 && ms <= 30000 ? 20 : ms, ...a);
+        bot._sockDePrueba(tarde.sock);
+        bot._avisarSolicitudNueva({ key: { remoteJid: G5 }, messageStubType: 172, messageStubParameters: ['{}', 'revoked'] });
+        await new Promise((s) => { reloj(s, 80); });
+        exige(tarde.lecturas === 0, 'una solicitud retirada hace barrer la cola');
+        const lee = tarde.sock.groupRequestParticipantsList;
+        tarde.sock.groupRequestParticipantsList = async () => { const l = await lee(); if (tarde.lecturas === 1) tarde.llega('500001'); return l; };
+        bot._avisarSolicitudNueva({ key: { remoteJid: G5 }, messageStubType: 144, messageStubParameters: [] });
+        for (let i = 0; i < 50 && (tarde.lecturas < 2 || tarde.quedan()); i++) await new Promise((s) => { reloj(s, 20); });
+        exige(tarde.lecturas >= 2 && tarde.quedan() === 0, 'si la lista aún no trae a quien acaba de llamar, no se vuelve a mirar hasta el repaso');
+      } finally {
+        global.setTimeout = reloj;
+        bot._sockDePrueba(null);
+        await st.toggleAutoAceptar(G5, false);
+      }
+    } catch (e) {
+      exige(false, `no pude probar el autoaccept: ${String(e.stack || e).split('\n').slice(0, 3).join(' ')}`);
+    }
+    if (fallos === antes196) console.log(verde('   ✓ entra lo que cabe, lo ya contestado no gasta cupo, sin respuesta no es un sí, y lo que falla queda apuntado'));
   }
 
   }

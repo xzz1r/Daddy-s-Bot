@@ -1034,16 +1034,17 @@ if (!bot) {
     // nov): la solicitud ya no existía o era de alguien que ya está dentro.
     // Los apuntados antes de ese arreglo no se enseñan.
     const fa = require(path.join(RAIZ, 'src/utils/joinRequests')).fallosAutoaceptar(24)
-      .filter((x) => x.sinJid || (x.caidos || []).length
+      .filter((x) => x.sinJid || x.lectura || (x.caidos || []).length
         || Object.keys(x.estados || {}).some((st) => !/^40[49]/.test(st)));
     if (fa.length) {
       const u = fa[fa.length - 1];
       const partes = [];
+      if (u.lectura) partes.push(`no pudo leer las solicitudes: «${u.lectura}»` + (/forbidden|not-?authorized|40[13]/i.test(u.lectura) ? ' (el bot no es admin ahí o el grupo no pide aprobación para entrar)' : ''));
       if (u.sinJid) partes.push(`${u.sinJid} sin un número que el bot reconozca`);
       for (const [st, n] of Object.entries(u.estados || {})) partes.push(`${n} con error ${st} de WhatsApp`);
       if ((u.caidos || []).length) partes.push(`la petición falló: «${u.caidos[0]}»`);
       const grupos = new Set(fa.map((x) => x.grupo)).size;
-      aviso(`autoaccept: ${fa.length} repaso(s) en 24 h con solicitudes que no entraron (${grupos} grupo(s)); el último, ${u.pendientes} esperando y ${u.aprobados || 0} aprobada(s): ${partes.join(', ') || 'sin detalle'}`,
+      aviso(`autoaccept: ${fa.length} repaso(s) en 24 h con solicitudes que no entraron o no se pudieron leer (${grupos} grupo(s)); el último, ${u.pendientes ?? '?'} esperando y ${u.aprobados || 0} aprobada(s): ${partes.join(', ') || 'sin detalle'}`,
         'pásale esta línea a quien mantenga el bot' + (u.muestra ? `; así llega una solicitud: ${JSON.stringify(u.muestra).slice(0, 200)}` : ''));
     }
   } catch { /* sin datos */ }

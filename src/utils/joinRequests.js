@@ -3,6 +3,7 @@
 const path = require('path');
 const { bareJid, canonicalJid } = require('./wa');
 const { isBanned } = require('./banlist');
+const { esTope } = require('./ritmo');
 const { atomicWriteJson, readJsonOrEnoent, withTimeout } = require('./helpers');
 
 // NINGUNA LLAMADA A WHATSAPP SE ESPERA PARA SIEMPRE.
@@ -160,7 +161,11 @@ const frenados = new Map(); // grupo -> { hasta, fallos }
 // Sondea el servidor y anota a todo el que esté esperando. Devuelve cuántos
 // había, o null si la consulta falló o el grupo está frenado (y entonces el
 // sondeo NO cuenta).
-async function sondear(sock, grupo) {
+//
+// `prohibidoMs`: cuánto se aparta el grupo si contesta `forbidden`. Con el
+// autoaccept encendido son 30 minutos y no seis horas (26 dic): ahí el sondeo es
+// la red de debajo de quien está esperando en la puerta.
+async function sondear(sock, grupo, { prohibidoMs = ESPERA_PROHIBIDO } = {}) {
   if (typeof sock?.groupRequestParticipantsList !== 'function') return null;
 
   const freno = frenados.get(grupo);
@@ -174,11 +179,11 @@ async function sondear(sock, grupo) {
     const prohibido = PROHIBIDO.test(msg);
     const fallos = prohibido ? 1 : (freno?.fallos || 0) + 1;
     const espera = prohibido
-      ? ESPERA_PROHIBIDO
+      ? prohibidoMs
       : Math.min(ESPERA_BASE * 2 ** (fallos - 1), ESPERA_MAX);
     // `nuevo` lo consume bot.js para diagnosticar UNA vez por bloqueo por qué
     // este grupo no contesta, que es lo único que no se puede saber desde aquí.
-    frenados.set(grupo, { hasta: Date.now() + espera, fallos, prohibido, nuevo: true });
+    frenados.set(grupo, { hasta: Date.now() + espera, fallos, prohibido, nuevo: true, motivo: msg });
     const mins = Math.round(espera / 60000);
     logger.info(
       prohibido
@@ -199,6 +204,12 @@ async function sondear(sock, grupo) {
   return (lista || []).length;
 }
 
+// Lo que contestó WhatsApp al frenarlo, para `npm run estado`.
+const ESPERA_PROHIBIDO_AUTO = 30 * 60 * 1000;
+function lecturaFallida(grupo, motivo) {
+  return apuntarFallo(grupo, { pendientes: null, aprobados: 0, sinJid: 0, estados: {}, caidos: [], lectura: String(motivo || 'sin motivo').slice(0, 160) });
+}
+
 // ¿Está frenado ahora? Entonces sondear no pregunta nada a WhatsApp.
 function estaFrenado(grupo) {
   const freno = frenados.get(grupo);
@@ -208,10 +219,10 @@ function estaFrenado(grupo) {
 // ¿Se acaba de frenar este grupo? Devuelve el freno la PRIMERA vez que se
 // pregunta tras crearlo, y null después. Sirve para explicar el motivo una sola
 // vez por bloqueo en lugar de en cada ciclo.
-function frenoNuevo(grupo) {
+function frenoNuevo(grupo, soloMirar = false) {
   const f = frenados.get(grupo);
   if (!f?.nuevo) return null;
-  f.nuevo = false;
+  if (!soloMirar) f.nuevo = false;
   return f;
 }
 
@@ -262,7 +273,7 @@ async function flushJoinRequests() {
 }
 
 // Solo para pruebas.
-function _reset() { store = null; loadPromise = null; ultimoSondeo.clear(); frenados.clear(); }
+function _reset() { store = null; loadPromise = null; ultimoSondeo.clear(); frenados.clear(); contestadas.clear(); }
 function _marcarSondeo(grupo, ts = Date.now()) { ultimoSondeo.set(grupo, ts); }
 function _frenado(grupo) { return frenados.get(grupo) || null; }
 
@@ -368,13 +379,55 @@ function fallosAutoaceptar(horas = 24) {
   return (Array.isArray(v) ? v : []).filter((x) => x && x.ts >= desde);
 }
 
-async function aceptarPendientes(sock, grupo) {
+// LAS QUE YA CONTESTÓ WHATSAPP NO SE VUELVEN A PEDIR EN CADA REPASO (26 dic).
+//
+// Una solicitud vieja de alguien que ya está dentro da 409 siempre, y WhatsApp
+// la sigue listando. Cada repaso la pedía con sus dos formas: dos personas del
+// tope por hora de un número recién vinculado (30). Con dos de esas, el tope se
+// iba entero en ellas y quien llamaba de verdad se quedaba en la puerta.
+//
+// Se recuerda la solicitud tal cual (sus atributos): una hora si es de alguien
+// que ya está dentro o ya no existe, veinte minutos si WhatsApp dio otro error.
+// Una solicitud nueva de la misma persona lo borra (solicitudNueva), y
+// *!autoaccept on* no lo mira (`forzar`).
+const RECUERDO_RESUELTA = 60 * 60 * 1000;
+const RECUERDO_ERROR = 20 * 60 * 1000;
+const contestadas = new Map();   // grupo -> Map(solicitud -> { hasta, tipo, estado, formas })
+function recordarContestada(grupo, attrs, tipo, estado) {
+  let g = contestadas.get(grupo);
+  if (!g) contestadas.set(grupo, (g = new Map()));
+  const ahora = Date.now();
+  for (const [k, v] of g) if (v.hasta <= ahora) g.delete(k);
+  g.set(JSON.stringify(attrs), {
+    hasta: ahora + (tipo === 'error' ? RECUERDO_ERROR : RECUERDO_RESUELTA), tipo, estado, formas: formasSolicitud(attrs).map(bareJid),
+  });
+}
+function contestada(grupo, attrs) {
+  const v = contestadas.get(grupo)?.get(JSON.stringify(attrs));
+  return v && v.hasta > Date.now() ? v : null;
+}
+function solicitudNueva(grupo, formas) {
+  const g = contestadas.get(grupo);
+  if (!g) return;
+  const de = new Set((formas || []).filter(Boolean).map(bareJid));
+  for (const [k, v] of g) if (v.formas.some((f) => de.has(f))) g.delete(k);
+}
+
+async function aceptarPendientes(sock, grupo, { forzar = false } = {}) {
   if (typeof sock?.groupRequestParticipantsUpdate !== 'function') return null;
   let lista;
   try { lista = await withTimeout(sock.groupRequestParticipantsList(grupo), TOPE_COLA); }
-  catch { return null; }
-  if (!lista || !lista.length) return { aprobados: 0, sinJid: 0, rechazados: 0 };
-  const r = await aprobarLista(sock, grupo, lista);
+  catch (e) {
+    // Esto se callaba: con la lista sin leer no entraba nadie y no quedaba
+    // rastro ni en el log ni en `npm run estado`.
+    const motivo = e?.message || String(e);
+    logger.warn(`autoaceptar: no pude leer las solicitudes de ${grupo}: ${motivo}`);
+    await lecturaFallida(grupo, motivo);
+    return null;
+  }
+  if (!lista || !lista.length) return { pendientes: 0, aprobados: 0, sinJid: 0, rechazados: 0 };
+  const r = await aprobarLista(sock, grupo, lista, forzar);
+  r.pendientes = lista.length;
   // Lo que se queda fuera sin estar vetado ni dentro ya: se apunta el porque.
   if (lista.length - r.rechazados - r.aprobados - (r.yaDentro || 0) - (r.retiradas || 0) > 0) {
     await apuntarFallo(grupo, {
@@ -385,8 +438,22 @@ async function aceptarPendientes(sock, grupo) {
   return r;
 }
 
-async function aprobarLista(sock, grupo, lista) {
-  let aprobados = 0, sinJid = 0, yaDentro = 0;
+// UN LOTE, Y SI NO CABE EN EL TOPE POR HORA, LO QUE QUEPA (26 dic).
+//
+// El tope no parte los lotes: si no caben enteros, no sale nadie. Con un número
+// recién vinculado (30 personas por hora) y 40 esperando, el lote de 40 no salía
+// nunca, ni en esa hora ni en ninguna. El tope no sube: se manda la mitad, y la
+// mitad, hasta lo que quepa, y el resto entra en los repasos siguientes. Un
+// intento frenado no gasta nada ni llega a WhatsApp.
+async function pedirLoQueQuepa(sock, grupo, jids, accion) {
+  for (let n = jids.length; ; n = Math.floor(n / 2)) {
+    try { return { mandados: jids.slice(0, n), res: await sock.groupRequestParticipantsUpdate(grupo, jids.slice(0, n), accion) }; }
+    catch (e) { if (!esTope(e) || n <= 1) throw e; }
+  }
+}
+
+async function aprobarLista(sock, grupo, lista, forzar = false) {
+  let aprobados = 0, sinJid = 0, yaDentro = 0, yaRetiradas = 0;
   let muestra = null;
   const porMirar = [];  // [jid, estado] con 409: ¿ya está dentro?
   const retiradas = []; // con 404: la solicitud ya no existe
@@ -396,6 +463,13 @@ async function aprobarLista(sock, grupo, lista) {
   const formasPor = new Map();  // jid usado -> todas las formas que trae la solicitud
   const attrsPor = new Map();   // jid usado -> la solicitud tal cual, para estado
   for (const p of lista) {
+    const v = forzar ? null : contestada(grupo, p);
+    if (v) {
+      if (v.tipo === 'dentro') yaDentro++;
+      else if (v.tipo === 'retirada') yaRetiradas++;
+      else { estados[v.estado] = (estados[v.estado] || 0) + 1; if (!muestra) muestra = p; }
+      continue;
+    }
     const jid = jidDeSolicitud(p);
     if (!jid) {
       // Si aun asi no se encuentra, se dice CON EL SOBRE DELANTE. Callarse aqui
@@ -426,10 +500,10 @@ async function aprobarLista(sock, grupo, lista) {
   }
 
   let rechazados = 0;
-  for (let i = 0; i < vetados.length; i += POR_LOTE) {
-    const lote = vetados.slice(i, i + POR_LOTE);
+  for (let i = 0, lote = []; i < vetados.length; i += lote.length) {
+    lote = vetados.slice(i, i + POR_LOTE);
     try {
-      await sock.groupRequestParticipantsUpdate(grupo, lote, 'reject');
+      ({ mandados: lote } = await pedirLoQueQuepa(sock, grupo, lote, 'reject'));
       rechazados += lote.length;
       for (const jid of lote) await olvidarSolicitud(grupo, jid);
       logger.warn(`autoaceptar: ${lote.length} solicitud(es) rechazadas en ${grupo} por estar en la lista negra`);
@@ -438,21 +512,26 @@ async function aprobarLista(sock, grupo, lista) {
       // pendientes y guardOnJoin los recoge si llegan a entrar por otra via.
       logger.warn(`autoaceptar: no pude rechazar el lote de ${lote.length} en ${grupo}: ${e.message}`);
     }
-    if (i + POR_LOTE < vetados.length) await new Promise((r) => setTimeout(r, PAUSA_ENTRE_LOTES));
+    if (i + lote.length < vetados.length) await new Promise((r) => setTimeout(r, PAUSA_ENTRE_LOTES));
   }
 
-  if (!limpios.length) return { aprobados, sinJid, rechazados, yaDentro, retiradas: 0, estados, caidos, muestra };
+  if (!limpios.length) return { aprobados, sinJid, rechazados, yaDentro, retiradas: yaRetiradas, estados, caidos, muestra };
 
-  for (let i = 0; i < limpios.length; i += POR_LOTE) {
-    const lote = limpios.slice(i, i + POR_LOTE);
+  for (let i = 0, lote = []; i < limpios.length; i += lote.length) {
+    lote = limpios.slice(i, i + POR_LOTE);
     let res = null;
     try {
-      res = await sock.groupRequestParticipantsUpdate(grupo, lote, 'approve');
+      ({ mandados: lote, res } = await pedirLoQueQuepa(sock, grupo, lote, 'approve'));
     } catch (e) {
       logger.warn(`autoaceptar: no pude aprobar el lote de ${lote.length} en ${grupo}: ${e.message}`);
       caidos.push(String(e.message || e).slice(0, 160));
+      if (esTope(e)) break;   // no queda sitio en esta hora: lo demás, luego
       continue;
     }
+    // SIN RESPUESTA NO ES UN SÍ (26 dic). Aquí una contestación vacía contaba
+    // como todas aprobadas y se olvidaba la solicitud. Se vuelve a leer la lista:
+    // quien ya no esté, entró; quien siga, no.
+    if (!Array.isArray(res) || !res.length) res = await comprobarEnLista(sock, grupo, lote);
     // Lo que contesta WhatsApp, por persona (ver leerEstados).
     const fallidas = [];
     for (const [jid, estado] of leerEstados(lote, res)) {
@@ -474,6 +553,7 @@ async function aprobarLista(sock, grupo, lista) {
       let res2 = null;
       try { res2 = await sock.groupRequestParticipantsUpdate(grupo, conOtra.map(([, otra]) => otra), 'approve'); }
       catch (e) { caidos.push(String(e.message || e).slice(0, 160)); }
+      if (Array.isArray(res2) && !res2.length) res2 = await comprobarEnLista(sock, grupo, conOtra.map(([, otra]) => otra));
       const segundo = new Map(res2 ? leerEstados(conOtra.map(([, otra]) => otra), res2) : []);
       for (const [jid, otra, estado] of conOtra) {
         const e2 = segundo.get(otra);
@@ -484,7 +564,7 @@ async function aprobarLista(sock, grupo, lista) {
         } else anotarFallida(jid, `${estado}${e2 ? `/${e2}` : ''}`);
       }
     }
-    if (i + POR_LOTE < limpios.length) await new Promise((r) => setTimeout(r, PAUSA_ENTRE_LOTES));
+    if (i + lote.length < limpios.length) await new Promise((r) => setTimeout(r, PAUSA_ENTRE_LOTES));
   }
 
   // EL 409 DE QUIEN YA ESTA DENTRO (16 nov). En el grupo del dueño quedaba una
@@ -507,6 +587,7 @@ async function aprobarLista(sock, grupo, lista) {
       const formas = [jid, ...(formasPor.get(jid) || [])].map((f) => bareJid(f));
       if (formas.some((f) => dentro.has(f))) {
         yaDentro++;
+        recordarContestada(grupo, attrsPor.get(jid), 'dentro', estado);
         await olvidarSolicitud(grupo, jid);
         logger.info(`autoaceptar: la solicitud de ${jid} en ${grupo} es de alguien que ya está dentro (WhatsApp da ${estado})`);
       } else registrarFallida(jid, estado);
@@ -516,10 +597,11 @@ async function aprobarLista(sock, grupo, lista) {
   // «1 con error 404 de WhatsApp». Quien la mandó la retiró (o caducó) entre
   // que se listó y que se aprobó. No es un fallo: se olvida y ya.
   for (const jid of retiradas) {
+    recordarContestada(grupo, attrsPor.get(jid), 'retirada', '404');
     await olvidarSolicitud(grupo, jid);
     logger.info(`autoaceptar: la solicitud de ${jid} en ${grupo} ya no existe (WhatsApp da 404)`);
   }
-  return { aprobados, sinJid, rechazados, yaDentro, retiradas: retiradas.length, estados, caidos, muestra };
+  return { aprobados, sinJid, rechazados, yaDentro, retiradas: retiradas.length + yaRetiradas, estados, caidos, muestra };
 
   function anotarFallida(jid, estado) {
     if (/^409/.test(String(estado))) { porMirar.push([jid, estado]); return; }
@@ -529,6 +611,7 @@ async function aprobarLista(sock, grupo, lista) {
   function registrarFallida(jid, estado) {
     estados[estado] = (estados[estado] || 0) + 1;
     if (!muestra) muestra = attrsPor.get(jid) || null;
+    if (!/^(sin respuesta|\?)/.test(estado)) recordarContestada(grupo, attrsPor.get(jid), 'error', estado);
     logger.warn(`autoaceptar: WhatsApp rechazo aprobar a ${jid} en ${grupo} (status ${estado})`);
   }
 }
@@ -542,8 +625,17 @@ function leerEstados(lote, res) {
   const filas = Array.isArray(res) ? res : [];
   return lote.map((jid, k) => {
     const fila = filas.find((f) => f?.jid === jid) || filas[k];
-    return [jid, String(fila?.status ?? (filas.length ? '?' : '200'))];
+    return [jid, String(fila?.status ?? '?')];
   });
+}
+
+async function comprobarEnLista(sock, grupo, lote) {
+  let quedan = null;
+  try {
+    const lista = await withTimeout(sock.groupRequestParticipantsList(grupo), TOPE_COLA);
+    quedan = new Set((lista || []).flatMap(formasSolicitud).map(bareJid));
+  } catch { quedan = null; }
+  return lote.map((jid) => ({ jid, status: quedan && !quedan.has(bareJid(jid)) ? '200' : 'sin respuesta' }));
 }
 
 // Todas las formas de la persona que trae una solicitud: el `jid` y lo que
@@ -554,7 +646,7 @@ function formasSolicitud(attrs) {
 }
 
 module.exports = {
-  aceptarPendientes, jidDeSolicitud, fallosAutoaceptar,
+  aceptarPendientes, solicitudNueva, lecturaFallida, ESPERA_PROHIBIDO_AUTO, jidDeSolicitud, fallosAutoaceptar,
   _usarFicheroFallos: (f) => { ficheroFallos = f || FILE_FALLOS; },
   notarSolicitud, olvidarSolicitud, estabaPendiente, sondear, sondeoReciente, colaConocida,
   reactivarSondeo, frenoNuevo, estaFrenado, flushJoinRequests, SONDEO_VALIDO_MS,

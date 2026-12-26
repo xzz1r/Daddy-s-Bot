@@ -6,7 +6,7 @@ const logger = require('../utils/logger');
 const miniatura = require('../utils/miniatura');
 const config = require('../config');
 const { toggleAdminNotify, isAdminNotifyEnabled, toggleAntiAdmin, isAntiAdminEnabled, toggleAntiBusiness, isAntiBusinessEnabled, toggleAntiLink, isAntiLinkEnabled, toggleSoloAdmins, isSoloAdminsEnabled, toggleAutoAceptar, isAutoAceptarEnabled, vistoActivo, ponerVisto, pausaDeAura } = require('../utils/state');
-const { aceptarPendientes } = require('../utils/joinRequests');
+const { reactivarSondeo, aceptarPendientes } = require('../utils/joinRequests');
 const { businessEvidence } = require('../utils/businessCheck');
 const { getMemberFacts, recordFacts } = require('../utils/nickStore');
 const { PERFIL_NORMAL_VALE_MS } = require('../utils/antilink');
@@ -1204,6 +1204,9 @@ async function cmdAutoAceptar(sock, msg, args, groupMeta) {
     }, { quoted: msg });
   }
 
+  // Se ha podido leer: si el repaso tenía este grupo apartado, vuelve.
+  reactivarSondeo(jid);
+
   const pendientes = (cola || []).length;
   if (!pendientes) {
     return sock.sendMessage(jid, {
@@ -1213,7 +1216,7 @@ async function cmdAutoAceptar(sock, msg, args, groupMeta) {
     }, { quoted: msg });
   }
 
-  const r = await aceptarPendientes(sock, jid).catch(() => null);
+  const r = await aceptarPendientes(sock, jid, { forzar: true }).catch(() => null);
   const hechas = r?.aprobados || 0;
   const vetadas = r?.rechazados || 0;
   const dentro = r?.yaDentro || 0;

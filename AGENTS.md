@@ -747,6 +747,17 @@ WhatsApp contesta al lote con el @lid en `jid` y el teléfono en `pn_jid`: se
 casa por todas las formas (14 nov), o cada cuenta normal se quedaba sin
 respuesta y gastaba el cupo de perfiles.
 
+## !autoaccept: nadie se queda en la puerta sin que se sepa por qué
+
+El dueño (26 dic): «no acepta automáticamente». Cuatro fallos, reproducidos con
+el ritmo puesto; cuál le tocó en la VPS no se sabe. Lo que no cabe entero en el
+tope por hora se manda por partes (**el tope no se sube**). Lo que WhatsApp ya
+contestó (409, 404) no se vuelve a pedir en cada repaso, que se comía el cupo.
+Una respuesta vacía no es un sí. Y una lista que no se puede leer se apunta y
+sale en `npm run estado`. El aviso de una solicitud se reintenta a los 5 y a los
+30 s; el repaso va cada seis minutos. Sigue sin filtrar a nadie que no esté en
+la lista negra. Capa 196.
+
 ## Lo técnico no sale al chat
 
 Lo dijo el dueño (16 nov), con la captura de `!autoaccept` en el grupo: «¿por
