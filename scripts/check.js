@@ -18616,7 +18616,15 @@ const manda = async (quien, tipo, opciones) => {
           "  for (let i = 0; i < 210; i++) await incrementCasinoCount(G, U2);",
           "  const antes = avisos.length;",
           "  await checkCasinoMilestone(sock, G, U2);",
-          "  process.stdout.write('BONOS' + JSON.stringify({ hitos: avisos.slice(0, antes), adelantado: avisos.slice(antes) }));",
+          // Y *!hoy* CON TODOS COBRADOS. Esa línea solo sale pasados los mil
+          // mensajes: la rompió un nombre sin importar y nada lo habría dicho
+          // hasta que alguien los escribiera (26 dic).
+          "  const { cmdCasino } = require(path.join(ROOT, 'src/commands/social'));",
+          "  let hoy = '';",
+          "  const sockHoy = { sendMessage: async (j, c) => { hoy = c.text || ''; return {}; } };",
+          "  const pide = { key: { remoteJid: G, participant: U, fromMe: false, id: 'HOY94' }, message: { conversation: '!hoy' } };",
+          "  try { await cmdCasino(sockHoy, pide, { id: G, participants: [{ id: U }] }); } catch (e) { hoy = `se rompe: ${e.message}`; }",
+          "  process.stdout.write('BONOS' + JSON.stringify({ hitos: avisos.slice(0, antes), adelantado: avisos.slice(antes), hoy }));",
           "  process.exit(0);",
           "})().catch((e) => { process.stdout.write('ERROR' + e.message); process.exit(1); });",
         ].join('\n'));
@@ -18630,7 +18638,7 @@ const manda = async (quien, tipo, opciones) => {
         if (marca < 0) {
           exige(false, `la prueba del bono no contestó: ${bruto.slice(-200)}`);
         } else {
-          const { hitos: avisos, adelantado } = JSON.parse(bruto.slice(marca + 5));
+          const { hitos: avisos, adelantado, hoy } = JSON.parse(bruto.slice(marca + 5));
           // EL CASO DEL CONTADOR ADELANTADO. Su bono tiene que ser el de 50 —el
           // primero sin cobrar— y decir 50 arriba y 50 abajo, aunque lleve 211
           // mensajes escritos. Si la frase usara el contador, diria 211.
@@ -18656,6 +18664,8 @@ const manda = async (quien, tipo, opciones) => {
           // que eran tres, y son cinco (26 dic).
           exige((avisos[avisos.length - 1] || '').includes(`los ${HITOS94.length} bonos de hoy`),
             `al cobrar el último bono no se dice que son ${HITOS94.length}: "${(avisos[avisos.length - 1] || '').split('\n').pop()}"`);
+          exige(hoy.includes(`los ${HITOS94.length} cobrados`),
+            `!hoy con todos los bonos cobrados no lo dice: "${hoy.split('\n').find((l) => /ono|rompe/.test(l)) || hoy.slice(0, 80)}"`);
         }
       } finally {
         fs.rmSync(caja94, { recursive: true, force: true });

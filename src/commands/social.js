@@ -4,7 +4,7 @@ const { isOwner, isMainOwner, isGroupAdmin, getSender, getTarget, bareJid, canon
 const { getCasinoCount, msUntilReset, tiradasDeHoy, hitosCobrados } = require('../utils/casinoStore');
 const { verRacha } = require('../utils/rachaStore');
 const { nextMilestone } = require('../utils/casino');
-const { PRECIOS, APUESTA, CONTRA, ACTIVIDAD_MSGS, TIRADAS_PAGADAS, RACHA, ADMIN } = require('../utils/economia');
+const { PRECIOS, APUESTA, CONTRA, ACTIVIDAD_MSGS, TIRADAS_PAGADAS, RACHA, ADMIN, HITOS } = require('../utils/economia');
 const { ACCIONES, ACTIVAS } = require('./acciones');
 const { RAFAGA } = require('../utils/auraCobro');
 const config = require('../config');
