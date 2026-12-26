@@ -520,7 +520,7 @@ const LABELS = {
     ],
     mid: [
       'Te haces las uñas el lunes y el miércoles ya te las has comido, con esmalte y todo.',
-      'Te echas perfume caro encima de la camiseta de ayer, y cuela hasta que levantas el brazo.',
+      'Te compraste un liguero y la primera noche ya hubo que cortarlo con las tijeras de cocina.',
       'El maquillaje te dura la primera hora. La segunda ya es otra persona, mi niña.',
       'Sales bien de casa y al tercer recado ya vas hecha un cuadro.',
       'Te pintas los labios para la foto y a los cinco minutos te los has comido con un bocadillo de lomo.',

@@ -42,7 +42,7 @@ let VS_AJUSTADO = [
   '%W gana y %L va a soñar con los mensajes que le han faltado.',
   '%W se lo lleva. %L ha perdido con más estilo del que otros ganan.',
   '%W gana. %L, de esto se sale con dos cafés y muy mala hostia.',
-  '%W por delante y %L detrás enseñando los dientes. Esto acaba en beso o en hostias.',
+  '%W por delante y %L detrás enseñando los dientes. Que alguien guarde los cuchillos.',
   '%W gana, pero %L le ha hecho sudar cada mensaje.',
   '%L pierde hoy. %W, duerme con un ojo abierto.',
   '%W ha ganado por lo que tardó %L en ir a mear.',
@@ -56,7 +56,7 @@ let VS_AJUSTADO = [
   '%W se lo lleva. %L ya está escribiendo el siguiente mensaje, y el de después.',
   'Se enfrentan %W y %L y el resto nos apartamos, por si salpica. Gana %W.',
   '%W gana y %L le da la mano mirando para otro lado.',
-  'Duelo de los buenos. Gana %W, pero a %L también le invitaba yo a una copa y a lo que surja.',
+  '%W gana y %L está recontando con los dedos de los pies.',
   '%W y %L, buscaos un chat aparte, que aquí saltan chispas. Gana %W.',
 ];
 

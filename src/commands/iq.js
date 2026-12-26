@@ -185,7 +185,7 @@ const GENIO = [
   'Un cerebro así, y lo tienes aquí viendo stickers de culos.',
   'Podrías estar en cualquier sitio y has elegido esto. Es la mayor tontería que has hecho en tu vida.',
   'Con %IQ te puedes cagar en todos por orden alfabético y en latín.',
-  'Te sobra cerebro para cuatro. Reparte, coño, que aquí hay gente con la cabeza hueca y el wifi puesto.',
+  'Con ese cerebro podrías montar una secta. Avísame, que yo cobro la entrada.',
   'Ves las cosas antes de que pasen. Lo de este grupo no hacía falta verlo venir.',
   'Juegas en otra liga, y aun así pierdes las tardes aquí con nosotros. Muy listo no es eso.',
   'Lo tuyo es de nacimiento, lo sabes y lo sabemos todos. Qué asco.',

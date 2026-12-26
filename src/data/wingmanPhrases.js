@@ -202,7 +202,7 @@ const WINGMAN_ANECDOTAS = [
   'En un karaoke se me reventó la bragueta en el estribillo. %N se arrodilló en el escenario y me tapó la polla con la boca hasta el final. Le dieron el premio a la mejor voz.',
   'En la montaña rusa se me salió la polla en el looping y %N la cazó al vuelo con la boca. La foto de la atracción cuesta doce euros. La tenemos en la nevera.',
   'En un taxi se me enganchó la polla en el cinturón. %N se giró desde delante y la soltó con la boca en un semáforo. Pasaron cuatro verdes. El taxista no dijo nada: apagó el taxímetro.',
-  'Haciendo el pino en clase de yoga se me salió todo por la pata del pantalón corto. %N, en la esterilla de al lado, me lo tapó con la boca y aguantó la postura. La profesora puso la postura de ejemplo.',
+  'Haciendo el pino en clase de yoga se me salió todo por la pata del pantalón corto. %N, en la esterilla de al lado, lo recogió con la boca y aguantó la postura. La profesora puso la postura de ejemplo.',
   'En el súper se me rompió una botella de aceite en la entrepierna. %N se arrodilló en el pasillo de las conservas y me dejó los huevos como nuevos. Por megafonía pidieron limpieza y %N contestó que ya estaba.',
   'Fui a depilarme los huevos y la chica se mareó. %N cogió el relevo y me arrancó las tiras con los dientes, una a una. Me cobraron la mitad y a %N le dieron una bolsa para los pelos.',
   'En el carnaval de Cádiz se me quedó la polla atascada en la armadura de romano. %N me la sacó con la boca detrás de una chirigota. Al día siguiente la chirigota ya tenía letra.',
