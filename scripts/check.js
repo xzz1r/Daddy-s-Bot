@@ -21563,10 +21563,10 @@ const manda = async (quien, tipo, opciones) => {
     exige(fuera.length === 0, `tramos fuera del tamaño que fijó el dueño: ${fuera.slice(0, 6).join(' · ')}`);
 
     // 1a) Largas (dueño, 26 dic): 25 palabras de media como mínimo en cada tramo.
-    //     Un repaso las acortó a 15 y perdieron la gracia. !rizz no entra: el
-    //     dueño quiso las suyas tal cual.
+    //     Un repaso las acortó a 15 y perdieron la gracia. !rizz también: el
+    //     dueño lo pidió ese mismo día.
     const cortos = [];
-    for (const [k, cfg] of Object.entries(LAB)) {
+    for (const [k, cfg] of [...Object.entries(LAB), ['rizz', { ...RIZZ, goodIsHigh: true }]]) {
       if (!cfg || typeof cfg.goodIsHigh !== 'boolean') continue;
       for (const tr of ['high', 'mid', 'low', 'extreme']) {
         const fr = Array.isArray(cfg[tr]) ? cfg[tr] : [];

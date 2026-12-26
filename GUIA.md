@@ -440,8 +440,8 @@ esto la continuidad es todo» son frases de coach, y un veredicto no aconseja.
 frase, una línea: lo que necesita párrafo se queda fuera.
 
 **Menos las de porcentaje** (dueño, 26 dic: «los has acortado demasiado y ahora
-las frases no tienen ni puta gracia»). Las de `!puta`, `!maricon`, `!linda` y
-compañía van largas: 25 palabras de media como mínimo en cada tramo. Son una
+las frases no tienen ni puta gracia»). Las de `!puta`, `!maricon`, `!linda`,
+`!rizz` y compañía van largas: 25 palabras de media como mínimo en cada tramo. Son una
 escena de humor negro en dos o tres frases: lo que hace la persona, un detalle
 concreto y el golpe al final, vulgar y sin piedad. No se rellenan con adjetivos
 ni se acortan. La capa 120 mide la media.
@@ -504,7 +504,7 @@ usa igual con cualquiera. Quedan fuera de la regla los comandos que van de
 género a propósito (`!masculinidad`, `!feminidad`, `!gay`, `!maricon`,
 `!femboy`, `!puta`, `!guarra`, `!linda`, `!lindo`, `!fea`, `!gorda`, `!incel` y `!mog`), los pools de `!fuck`, `!anal`,
 `!cum` y `!spank`, y los piropos de `!piropo`, que el dueño quiere así (y no se reescriben, ni
-los de `!rizz` y `!wingman`: se hizo una vez y los mandó volver). La capa
+los de `!wingman`: se hizo una vez y los mandó volver). La capa
 44 del check se queda corta: en las acciones mira
 «%V se queda quieto» y el «lo» que va por %V, pero no el «la», y en el resto
 caza «eres el que», «eres el tío que» y el artículo de tío delante de un

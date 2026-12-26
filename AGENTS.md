@@ -146,8 +146,9 @@ has acortado demasiado y ahora las frases no tienen ni puta gracia»). Un repaso
 las había dejado en 15. Cada una es una escena de humor negro: lo que hace la
 persona, un detalle concreto y el golpe al final, vulgar y sin piedad, más
 bestia cuanto peor es el %. El halago también es guarro, pero no insulta a quien
-lo recibe. **No se vuelven a acortar**: la capa 120 mide la media. `!rizz` queda
-fuera: el dueño quiso las suyas de antes, tal cual.
+lo recibe. **No se vuelven a acortar**: la capa 120 mide la media. `!rizz`
+también va largo: son sus frases de antes, alargadas. `!piropo` y `!wingman` no se
+tocan («no toques ni piropo ni wingman, solo Rizz»).
 
 ## Vídeos de redes: tal cual
 
