@@ -131,6 +131,11 @@ empezaba en 70; el dueño lo bajó a 65 el 18 oct.
 «es 24% rata» con un «Cero.» debajo se contradice. Lo mismo en `!ship`, donde
 `zero` va de 0 a 9 y solo `perfect` es un 100 exacto (26 dic; capa 120).
 
+Vale para todo lo que sale con un dato al lado: la frase no lo repite ni lo
+desmiente. En una **espera** debajo va lo que falta de verdad, así que se dice
+lo que dura («entre robo y robo van seis minutos») y nunca lo que queda («tú
+vuelve en tres horas» encima de «Vuelve en *12min*»; capa 94).
+
 ### 3.2. La polaridad: `goodIsHigh`, lo más importante
 
 Cada comando declara si sacar **alto** es bueno o malo. Esto decide si una frase

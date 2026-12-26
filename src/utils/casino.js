@@ -120,7 +120,7 @@ const PHRASES = {
     ],
   },
   redemption: [
-    'Estabas en rojo y has salido a base de escribir. Así se sale de la mierda: pisándola.',
+    'Con la cuenta en rojo y la lengua fuera, y no paras. Así se sale de la mierda: pisándola.',
     'Debías aura hasta en el bar y has escrito hasta cobrar. Con dos cojones.',
     'Aura bajo cero y tú dale que te pego al chat. Toma, y no me lo gastes en putas hasta mañana.',
     'Con el saldo en el subsuelo y escribiendo como si te sobrara. Toma, cabrón, que te lo has ganado.',
@@ -128,7 +128,7 @@ const PHRASES = {
     'Estabas con el culo al aire. Toma, tápate, que has escrito para eso y para más.',
     'Te habían enterrado y sigues mandando mensajes. Ahí va un bono, por cojones.',
     'Debajo del cero también se cobra, si se escribe como escribes tú. Arriba, y sin llorar.',
-    'Por fin algo de dinero en esa cuenta. Escóndelo rápido, que aquí huelen una moneda a tres calles.',
+    'Por fin te entra algo. Escóndelo rápido, que aquí huelen una moneda a tres calles.',
     'Sin un puto duro y sin cerrar la boca. Me recuerdas a mí de joven, pero con menos aura.',
   ],
 };
@@ -350,7 +350,7 @@ async function checkCasinoMilestone(sock, jid, sender) {
   // Y cuando ya no queda ninguno, se dice eso y no un hito inventado.
   const lineaProx = next
     ? `_Próximo bono: Tier ${next.tier} a los ${fmt(next.hito)} — faltan ${fmt(next.remaining)} mensajes_`
-    : '_Ya has cobrado los tres bonos de hoy. Vuelven al reiniciarse el contador._';
+    : `_Ya has cobrado los ${HITOS.length} bonos de hoy. Mañana, otra vez._`;
 
   // La cifra salia TRES veces en cinco lineas: en la cabecera, en el "lleva X
   // mensajes hoy" y otra vez dentro de la frase. Con la cabecera basta.

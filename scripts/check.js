@@ -18652,9 +18652,31 @@ const manda = async (quien, tipo, opciones) => {
             exige(otros.length === 0,
               `el bono de ${hito} dice ${otros.join(', ')} en el cuerpo: la cabecera y la frase no cuadran — "${cuerpo.slice(0, 80)}"`);
           });
+          // Y EL ULTIMO DICE CUANTOS SON. Decia «los tres bonos de hoy» desde
+          // que eran tres, y son cinco (26 dic).
+          exige((avisos[avisos.length - 1] || '').includes(`los ${HITOS94.length} bonos de hoy`),
+            `al cobrar el último bono no se dice que son ${HITOS94.length}: "${(avisos[avisos.length - 1] || '').split('\n').pop()}"`);
         }
       } finally {
         fs.rmSync(caja94, { recursive: true, force: true });
+      }
+    }
+
+    // 3) UNA ESPERA NO DICE CUANTO FALTA: eso va debajo, con el reloj de verdad.
+    //    «Tú vuelve en tres horas» encima de «Vuelve en *12min*» (26 dic). Decir
+    //    lo que dura la espera sí vale: «entre robo y robo van seis minutos».
+    {
+      const NUM = '(?:un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\\d+)';
+      const UNI = '(?:segundos?|minutos?|horas?|días?)';
+      const FALTA = new RegExp(`(?:^|[.?!:] )${NUM} ${UNI}(?=[.,:]| te | sin | para )`
+        + `|(?:vuelv\\w*|te tocan?(?: \\w+)?|dale|faltan?|quedan?) (?:en |dentro de )?${NUM} ${UNI}`, 'i');
+      for (const mala of ['Tres horas. Aprovecha.', 'Tú vuelve en tres horas, que es un optimista.', 'Te tocan siete segundos en silencio.', 'Que no, coño. Tres horas. Llama.']) {
+        exige(FALTA.test(mala), `la regla de las esperas ya no ve «${mala}»`);
+      }
+      const CD = require(path.join(R, 'src/data/cooldownPhrases'));
+      for (const [pool, frases] of Object.entries(CD)) {
+        if (!Array.isArray(frases)) continue;
+        for (const f of frases) exige(!FALTA.test(f), `${pool} dice cuánto falta, y debajo sale el tiempo de verdad: «${f}»`);
       }
     }
 

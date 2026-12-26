@@ -148,7 +148,7 @@ async function cmdPlay(sock, msg, args, groupMeta) {
         // Encontrada, pero WhatsApp no la deja pasar. Decir «no la encontré»
         // aquí manda a la persona a reescribir el nombre contra algo que no se
         // arregla escribiendo.
-        'grande':        'Esa canción pesa más de 16MB y WhatsApp no la deja pasar como audio. Prueba con otra versión.',
+        'grande':        'Esa canción pesa más de 16 MB y WhatsApp no la deja pasar como audio. Prueba con otra versión.',
         // No es que no exista: es que el bot no tiene por dónde buscarla. Sin
         // esto el grupo reescribe el nombre contra una vía que no está puesta.
         'sin-via':       'El *!play* no está configurado ahora mismo. No es cosa tuya ni del nombre.',

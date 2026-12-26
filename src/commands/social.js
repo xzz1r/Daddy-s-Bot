@@ -227,7 +227,7 @@ const AURA_LINES = [
   'Escribir paga. Poco, como a todo el mundo, pero paga.',
   'Aquí se cuenta todo: lo que escribes, lo que pierdes y las veces que vienes a mirar esto.',
   'Los bonos premian escribir, no respirar. Si crees que por estar en la lista ya te llevas algo, vete a la mierda.',
-  'El aura se gana escribiendo. Leer a escondidas y poner caritas no cuenta, cotilla de mierda.',
+  'El aura se gana escribiendo. Por leer a escondidas y poner caritas no te cae ni una puta moneda.',
   'El bono es por mensajes, no por pena. Lo digo por si ibas a contarme tu vida.',
   'Escribir es gratis y encima paga. Más fácil no te lo puedo poner sin bajarme los pantalones.',
   'La racha se rompe el día que no llegas al mínimo. Un día de vaguear y vuelves a cero, como en todo lo tuyo.',
@@ -298,7 +298,7 @@ async function cmdCasino(sock, msg, groupMeta) {
   const next = nextMilestone(count, cobrados);
   const lineaBono = next
     ? `Próximo bono: Tier ${next.tier} a los ${fmt(next.hito)} — faltan *${fmt(next.remaining)}* msgs`
-    : 'Bonos de hoy: *los tres cobrados*';
+    : `Bonos de hoy: *los ${HITOS.length} cobrados*`;
 
   const hours = Math.floor(ms / 3_600_000);
   const mins  = Math.floor((ms % 3_600_000) / 60_000);
