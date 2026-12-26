@@ -450,12 +450,16 @@ mide `npm run progreso` y deja el texto peor. Es trampa y se nota.
 > Bien: «Suerte de gilipoyas y ni una gota de mérito.»
 > Mal: «No has ganado nada. Y, cabrón, punto final del parte.»
 
-**6. El halago también cobra.** Cuando toca cumplido, se dice de verdad y se
-cobra al final. Un halago limpio es tan defecto como un insulto en el tramo del
-halago.
+**6. El halago no insulta a quien halaga.** Lo pidió el dueño (26 dic): «si un
+comando es un halago no tiene por qué haber un insulto». En el tramo alto de
+`!linda`, `!lindo`, `!sexy`, `!crack`, `!feminidad`, `!masculinidad`, `!ganador`
+y `!fiel`, en el alto de `!rizz` y en `!piropo`, el golpe es el elogio: bestia,
+guarro o a costa de quien le envidia, nunca «eres guapo, pero tonto». Antes esta
+regla decía lo contrario. El tramo bajo sigue siendo brutal.
 
-> «Estructura buena, piel buena, proporciones buenas. Aburrido de leer y
-> molesto de aceptar.»
+> Mal: «Lo arreglas a la primera. Callándote a tiempo, follabas.»
+> Bien: «Lo arreglas a la primera, con una mano y sin instrucciones. Quien se
+> acueste contigo ya sabe lo que le espera.»
 
 **El podio de `!count` alaba.** Lo fijó el dueño: las frases de los tres
 primeros del ranking (`MEMBER_PHRASES`, `ADMIN_PHRASES` y `DISTANCIA`, en
