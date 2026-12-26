@@ -17,16 +17,16 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 const FIEL_HIGH = [
-  '[nombre] cumple hasta lo que no ha prometido, y luego te lo recuerda en cada cena.',
-  '[nombre] te cubre en una pelea de bar y encima pide perdón por no haber llegado antes. Luego te toca pagarle las copas un año.',
-  'La palabra de [nombre] vale más que un contrato. Lo malo es que la da para todo, y ahora le toca cumplir con medio grupo.',
+  '[nombre] te ayuda a esconder el cadáver y a la vuelta te pide los veinte euros que le debes.',
+  '[nombre] se lleva la hostia que iba para ti y luego te la cuenta en cada cena, con gestos.',
+  'Si [nombre] dice que viene, viene: con fiebre, con resaca y aunque ya no le quieras allí.',
   'Tú le sujetarías el pelo a cualquiera del grupo mientras vomita, y no se lo contarías a nadie. Ni a quien vomitaba.',
-  'Compartes la última cerveza. En este grupo eso ya es una declaración de amor.',
-  'Si alguien deja el móvil desbloqueado encima de la mesa, tú ni lo miras. Eso, aquí, es rarísimo.',
-  '[nombre] te dice la verdad a la cara mientras el resto te miente sonriendo. Se agradece, y escuece.',
-  'Vas a todas las mudanzas, a todos los entierros y a todas las bodas. Tienes la agenda llena de favores y ni un plan tuyo.',
+  'Das la mitad de tu última cerveza. Aquí por media cerveza se ha vendido a un hermano.',
+  'Te enseñan una foto en el móvil y no pasas a la siguiente. Eso no lo aguanta ni un cura.',
+  '[nombre] te avisa de que esa persona no te conviene, y viene a recogerte cuando ya te la has follado.',
+  'Vas a todas las mudanzas. Alguien se ha mudado dos veces solo por verte cargar la lavadora.',
   'Te ponen a tiro a la persona más buena del bar y te vas a casa a ver una serie.',
-  'Cuando alguien del grupo cae en desgracia, [nombre] le sigue invitando a los planes, y luego se pasa la noche dando explicaciones.',
+  'Te deja tu pareja y [nombre] se planta en tu casa con una botella, un hombro y dos nombres para esa noche.',
 ];
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -52,14 +52,14 @@ const FIEL_MID = [
 
 const FIEL_LOW = [
   'Eres la clase de escoria que vendería a su madre por un kebab con extra de carne, y encima regatearía el precio.',
-  '[nombre] traiciona con la frecuencia de quien se lava los dientes: dos veces al día y a veces tres si hay oportunidad.',
-  '[nombre] promete con la misma solemnidad con la que un crío jura que no ha sido él: mirándote a los ojos mientras miente de puta madre.',
-  '[nombre] te clava un cuchillo en la espalda y luego te pregunta si le puedes sacar el cuchillo porque lo necesita.',
-  'Tienes el oficio de Judas, pero sin la decencia de devolver las treinta monedas.',
-  '[nombre] es tan desleal que si le prestas un boli lo devuelve sin tinta y mordido. Y encima te dice que ya estaba así.',
+  'Si hay dinero delante, [nombre] te vende por menos de lo que vales, y mira que vales poco.',
+  '[nombre] te dice «cuenta conmigo». Cuentas, y falta dinero.',
+  'Si [nombre] te clava un cuchillo en la espalda, luego vuelve a por él, que le hace falta para la cena.',
+  'Judas por lo menos cobró. Tú lo haces gratis y por gusto.',
+  'A [nombre] le pides que te guarde el sitio en la cola y lo vende.',
   '[nombre] te quita la pareja y luego te pide consejo para la relación.',
-  '[nombre] es el tipo de persona que te denuncia a la policía y luego te visita en la cárcel para preguntarte qué tal.',
-  'Eres de esa escoria que le copia los deberes al compañero y luego le acusa de copiar.',
+  'Por la mañana [nombre] te delata y por la tarde te lleva tabaco a la cárcel.',
+  'Cuando se hunde el barco, tú ya vas en el bote con el chaleco salvavidas de un amigo.',
   'La última vez que fuiste fiel a algo fue a tu mano derecha, y eso porque la izquierda no tenía suficiente técnica.',
   'Guardas un secreto hasta que alguien te invita a una caña. Lo sueltas antes de que baje la espuma, mi niña.',
   'Te cuentan un secreto y al rato ya lo sabe gente que ni conoce a quien te lo contó.',
@@ -88,12 +88,12 @@ const INFIEL_HIGH = [
   '[nombre] no tiene ex. Tiene gente a la que todavía no se lo ha dicho.',
   'Quien salga contigo va a tener que agacharse para pasar por las puertas.',
   '[nombre] pone los cuernos y luego regala flores. Con la tarjeta de la víctima.',
-  '[nombre] borra chats más rápido de lo que escribe «te quiero».',
+  '[nombre] llega a casa y el perro le huele la entrepierna. Ese perro sabe más que su pareja.',
   '[nombre] tiene el móvil con tres contraseñas, huella dactilar y borrado automático. Lo que protege no es su intimidad.',
-  'Eres de esa gente que va al funeral de una relación con el traje puesto para la siguiente boda.',
-  'Tienes la fidelidad de un perro callejero, pero sin la excusa de no tener dueño. Tú tienes, y aun así meas en otros jardines.',
+  'Vas a terapia de pareja y te follas a la terapeuta. Dice que progresas.',
+  'De la agenda de tu pareja te has follado a la mitad. A la otra mitad le has dado like.',
   '[nombre] llama «cariño» a todo el mundo para no equivocarse de nombre follando.',
-  'Engañar es tu cardio: lo haces todos los días, mantienes el ritmo y ni sudas la camiseta.',
+  'En casa siempre te duele la cabeza. Fuera se te quita y repites.',
   'Eres de esa gente que se descarga Tinder en la boda y lo usa durante la ceremonia.',
   'Te haces una analítica y te llaman del laboratorio para felicitarte.',
   'Engañarías a tu pareja con la misma cara con la que le das los buenos días.',
@@ -102,7 +102,7 @@ const INFIEL_HIGH = [
   'Guardarías a la pareja como «Casa» y al resto como «Trabajo».',
   'Dices que vas al gimnasio y vuelves con el pelo mojado y la bolsa sin abrir, pequeña.',
   'Tienes dos cargadores, dos móviles y dos versiones del mismo finde. Las dos te salen bien, y eso asusta.',
-  'Borras el historial y acto seguido pides que confíen en ti.',
+  'Aparecen unas bragas en tu coche y tu pareja las reconoce. Son de su hermana.',
   '[nombre] pide perdón con el mismo ramo a parejas distintas. En la floristería ya le conocen.',
   'Quien salga contigo se va a enterar de la mitad. La otra mitad la sabré yo, con capturas.',
   'Eres capaz de liarte con alguien en una boda mientras tu pareja baila con la abuela.',
@@ -115,16 +115,16 @@ const INFIEL_HIGH = [
 // ═══════════════════════════════════════════════════════════════════════════
 
 const INFIEL_MID = [
-  '[nombre] no engaña pero tampoco cierra la puerta del todo. Deja una rendija por si hay corriente de aire de otra cama.',
+  '[nombre] no engaña. Tiene a tres en el banquillo calentando, por si acaso.',
   '[nombre] no ha cruzado la línea, pero ha meado justo al borde. No es faltar, pero los zapatos se mojan.',
   '[nombre] no engaña, pero baja la basura con un condón en la cartera.',
   '[nombre] tiene la coartada lista y todavía no ha hecho nada. Está ensayando.',
   'Aparece un pelo en tu sofá y dices que es del gato. No tienes gato.',
-  '[nombre] tiene conversaciones que no enseñaría ni bajo amenaza. No son prueba de nada, pero de inocencia tampoco.',
+  'A [nombre] le piden el móvil y dice que no tiene batería. La pantalla marca ochenta.',
   'No has sido infiel todavía, pero dejas el móvil boca abajo hasta para ir a mear.',
   'Sales a por tabaco y vuelves con perfume nuevo, y tú ni fumas.',
   'Tienes un contacto guardado como «Fontanero» al que se escribe cuando el resto duerme, pequeña.',
-  'Juras que solo es amistad, y a esa amistad le mandas audios que no le mandas a nadie más. Tú sabrás.',
+  'Juras que solo es amistad. Para ver a esa amistad te depilas.',
 ];
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -132,15 +132,15 @@ const INFIEL_MID = [
 // ═══════════════════════════════════════════════════════════════════════════
 
 const INFIEL_LOW = [
-  '[nombre] no engaña ni en sueños. Sueña que le ponen los cuernos y se despierta pidiéndole explicaciones a la almohada.',
-  'Eres tan fiel que podrían mandarte a una despedida en Benidorm y volverías sin nada más que quemaduras de sol.',
-  '[nombre] deja el móvil desbloqueado encima de la mesa y nadie se pone nervioso. Qué vida más tranquila, y qué aburrida.',
-  'Te sientan al lado de alguien guapísimo en la barra y no pasas de la conversación. A la media hora, se cambia de taburete.',
+  '[nombre] no engaña ni en sueños. En los sueños guarros sale su pareja, y con pijama.',
+  'Te mandan a una despedida de soltero en Benidorm y vuelves con un imán para la nevera.',
+  '[nombre] deja el móvil desbloqueado encima de la mesa y se va a cagar. Así de poco tiene que esconder.',
+  'Te meten la lengua en la oreja y tú sacas la foto de tu pareja.',
   'Te dejan las llaves del coche, la tarjeta y la pareja, y no tocas nada. Bueno, el coche quizá.',
-  'Entre tanta gente con el móvil lleno de fotos en pelotas, [nombre] no ha mandado ni una. Tampoco se las ha pedido nadie.',
+  '[nombre] no ha mandado una foto en pelotas en su vida. Tampoco se la ha pedido nadie.',
   'Tus colegas te usan de coartada cuando sus parejas sospechan: contigo nunca pasa nada.',
-  'Si un día te pillaran siendo infiel, saldría en las noticias. Mientras tanto no sale nada, y tu vida tampoco da para más.',
-  'Eres tan fiel que das asco. Del asco bueno, el que da ver algo tan limpio en este grupo de mierda.',
+  'Lo más cerca que has estado tú de unos cuernos fue comiendo caracoles.',
+  'Eres tan fiel que das asco. Te tocan el culo en un bar y pides perdón por estorbar.',
   'Si alguien te revisara el móvil, se aburriría. Lo más turbio que tienes es el grupo de la familia.',
 ];
 
