@@ -21562,6 +21562,21 @@ const manda = async (quien, tipo, opciones) => {
     }
     exige(fuera.length === 0, `tramos fuera del tamaño que fijó el dueño: ${fuera.slice(0, 6).join(' · ')}`);
 
+    // 1a) Largas (dueño, 26 dic): 25 palabras de media como mínimo en cada tramo.
+    //     Un repaso las acortó a 15 y perdieron la gracia. !rizz no entra: el
+    //     dueño quiso las suyas tal cual.
+    const cortos = [];
+    for (const [k, cfg] of Object.entries(LAB)) {
+      if (!cfg || typeof cfg.goodIsHigh !== 'boolean') continue;
+      for (const tr of ['high', 'mid', 'low', 'extreme']) {
+        const fr = Array.isArray(cfg[tr]) ? cfg[tr] : [];
+        if (!fr.length) continue;
+        const media = fr.reduce((s, f) => s + f.trim().split(/\s+/).length, 0) / fr.length;
+        if (media < 25) cortos.push(`${k}.${tr}=${media.toFixed(1)}`);
+      }
+    }
+    exige(!cortos.length, `frases de % acortadas, la media mínima es de 25 palabras: ${cortos.slice(0, 6).join(' · ')}`);
+
     // 1b) El número va encima de la frase: un tramo bajo es de 0 a 30, y el de
     //     abajo de !ship, de 0 a 9. «es 24% rata» y debajo «Cero.» se contradice
     //     (26 dic: eran 32 frases en los % y 18 en !ship).

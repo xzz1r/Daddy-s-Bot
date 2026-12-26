@@ -439,6 +439,13 @@ esto la continuidad es todo» son frases de coach, y un veredicto no aconseja.
 **4. Frases cortas y planas, con el peso al final.** Sujeto, golpe, punto. Una
 frase, una línea: lo que necesita párrafo se queda fuera.
 
+**Menos las de porcentaje** (dueño, 26 dic: «los has acortado demasiado y ahora
+las frases no tienen ni puta gracia»). Las de `!puta`, `!maricon`, `!linda` y
+compañía van largas: 25 palabras de media como mínimo en cada tramo. Son una
+escena de humor negro en dos o tres frases: lo que hace la persona, un detalle
+concreto y el golpe al final, vulgar y sin piedad. No se rellenan con adjetivos
+ni se acortan. La capa 120 mide la media.
+
 > «De ganador, el discurso. De resultado, una puta nada.»
 > «Prometes mucho y sostienes una mierda. Lo que cuenta es lo que sostienes. Tú
 > sueltas. Siempre.»

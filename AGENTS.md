@@ -141,6 +141,14 @@ otros dos, quedándose con las mejores. Los tramos: low hasta 30, mid de 31 a
 sacando otra. La regla vive en `src/commands/percent.js` (`TAMANO_TRAMO`,
 `tramoPrincipal`) y la capa 120 no deja pasar otro tamaño. Salen en baraja.
 
+**Largas: 25 palabras de media como mínimo, en cada tramo** (dueño, 26 dic: «los
+has acortado demasiado y ahora las frases no tienen ni puta gracia»). Un repaso
+las había dejado en 15. Cada una es una escena de humor negro: lo que hace la
+persona, un detalle concreto y el golpe al final, vulgar y sin piedad, más
+bestia cuanto peor es el %. El halago también es guarro, pero no insulta a quien
+lo recibe. **No se vuelven a acortar**: la capa 120 mide la media. `!rizz` queda
+fuera: el dueño quiso las suyas de antes, tal cual.
+
 ## Vídeos de redes: tal cual
 
 Lo pidió el dueño (12 oct): lo menos comprimidos y lo menos pesados posible, y
