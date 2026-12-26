@@ -293,7 +293,7 @@ const HABLA_MAS = [
   'Habla más y lloriquea menos, que lo segundo no te paga.',
   'Tu aura sale de escribir en el grupo. De quejarte no sale ni un punto.',
   'Escribe algo en el grupo y a lo mejor un día te lo puedes pagar.',
-  'Dale a los pulgares en el grupo, que esto no te lo paga nadie.',
+  'Dale a los pulgares y escribe en el grupo, que esto no te lo paga nadie.',
   'Escribir es gratis y te da aura. Mirar también es gratis y te da esto.',
   'Escribe en el grupo lo que escribes para pedir, y te sobrará.',
   'Escribe en el grupo, que ahí te pagan. Poco, pero más que por venir a llorarme a mí.',
