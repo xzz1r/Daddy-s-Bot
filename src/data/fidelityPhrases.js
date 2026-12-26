@@ -141,7 +141,7 @@ const INFIEL_LOW = [
   'Tus colegas te usan de coartada cuando sus parejas sospechan: contigo nunca pasa nada. Según las cuentas, este mes has cenado con nueve personas a la vez y en tres provincias.',
   'Lo más cerca que has estado tú de unos cuernos fue comiendo caracoles, y pediste permiso antes de sacar el primero. Contigo follan poco los demás y mucho tu pareja.',
   'Eres tan fiel que das asco. Te tocan el culo en un bar y pides perdón por estorbar. Te lo vuelven a tocar, y preguntas si buscaban a alguien y si pueden esperarle sentados.',
-  'Si alguien te revisara el móvil, se aburriría. Lo más turbio que tienes es el grupo de la familia, y ahí el único que manda pollas es tu tío, sin querer y con el dedo en la foto.',
+  'Si alguien te revisara el móvil, se aburriría. Lo más turbio que tienes es el grupo de la familia, y ahí el único que manda poyas es tu tío, sin querer y con el dedo en la foto.',
 ];
 
 module.exports = {

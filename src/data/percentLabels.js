@@ -449,7 +449,7 @@ const LABELS = {
       'Con tres copas lo haces mejor que otros con un máster. No hablo de follar, pero también. Con cuatro lo haces mejor que tú, y ahí ya hay que pedir turno.',
       'Cuando algo sale mal te llaman a ti. Cuando sale bien, es que ya habías pasado tú, te habías subido la bragueta y no habías querido ni desayunar.',
       'Los demás ponen en el currículum lo que tú haces cagando. Tú no tienes currículum, porque te llaman ellos, y te preguntan si estás en postura de hablar.',
-      'Donde tú apareces, los demás bajan la cabeza y hacen como que trabajan. Uno lleva diez años tecleando con el ordenador apagado para que no le preguntes nada, pequeña.',
+      'Donde tú apareces, los demás bajan la cabeza y hacen como que trabajan. Uno lleva diez años aporreando el teclado con el ordenador apagado para que no le preguntes nada, pequeña.',
       'Lo tuyo no se aprende en un curso de fin de semana, ni vendiendo un riñón para pagarlo. Hay dos que lo intentaron, y ahora mean la mitad y siguen sin enterarse.',
       'Eres la vara de medir del grupo, y a tu lado todos la tienen pequeña. Uno pidió que se midiera desde el culo, y tampoco le llegó.',
       'Tienes un talento tan indecente que habría que pixelarte. Lo que haces con un teclado ya lo han denunciado dos asociaciones de padres, y las dos te han pedido el tutorial.',
