@@ -62,7 +62,7 @@ const ROTA = [
   '%N, se acabó la racha de *%P días*. Vuelves silbando, como si nada. Se te ha visto.',
   'Se acabó la racha de %N a los *%P días*. Se te corta el grifo del aura. Vuelve a abrirlo, que sabes dónde está.',
   '*%P días* de %N y uno de descanso. Hasta Dios libró uno, y tú escribes mejor.',
-  '%N corta la racha en *%P días*. El día que faltaste sonrió alguien. Averigua quién.',
+  '%N corta la racha en *%P días*. Tú di que ese día estabas conmigo.',
   'Racha cerrada a los *%P días*, %N. Hay quien no pasa de tres seguidos en su puta vida.',
   '%N vuelve sin racha y con *%P días* a la espalda. Un día sin ti y esto parecía un tanatorio.',
   '*%P días* rotos por un solo día, %N. Jode como un polvo que se corta al final.',

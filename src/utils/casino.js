@@ -79,7 +79,7 @@ const PHRASES = {
       '%M mensajes y pago de más. A quien pregunte por qué tú sí, le mando el contador.',
       '%M mensajes y un pago de los que hacen ruido. Perdón a los vecinos.',
       'Pago generoso por %M. A este chat le has dado de comer tú, y hoy invita la casa.',
-      '%M mensajes y bono gordo. Medio grupo te odia y el otro medio quiere que le invites.',
+      '%M mensajes y bono gordo. Te van a salir amigos de debajo de las piedras, y todos con sed.',
       '%M mensajes y cobras de más. Mañana te quiero aquí otra vez, y no es una pregunta.',
     ],
     jackpot: [
