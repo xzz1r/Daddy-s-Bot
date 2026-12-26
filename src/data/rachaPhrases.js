@@ -44,8 +44,8 @@ const HITO = [
   '%N, *%D días*. Ni tu tía mandando los buenos días tiene tanta constancia.',
   '*%D días* para %N. Como sigas así, te tengo que dar llaves.',
   '%N, *%D días* seguidos. Llegas tú y esto se mueve. El resto esperaba a que hablara alguien.',
-  '*%D días*, %N. Te van a poner una placa en el váter, que es donde se ha escrito casi todo.',
-  '%N, *%D días* sin soltar esto. Con ese agarre, alguien va a tener mucha suerte.',
+  '*%D días*, %N. A la gente nueva le explicamos las normas y luego te explicamos a ti.',
+  '%N, *%D días* seguidos sin cerrar. Hasta el puticlub libra los lunes.',
 ];
 
 // ─── Volver después de romper una racha larga ────────────────────────────────
@@ -62,7 +62,7 @@ const ROTA = [
   '%N, se acabó la racha de *%P días*. Vuelves silbando, como si nada. Se te ha visto.',
   'Se acabó la racha de %N a los *%P días*. Se te corta el grifo del aura. Vuelve a abrirlo, que sabes dónde está.',
   '*%P días* de %N y uno de descanso. Hasta Dios libró uno, y tú escribes mejor.',
-  '%N corta la racha en *%P días*. Yo no he dicho nada, pero he hecho captura.',
+  '%N corta la racha en *%P días*. El día que faltaste sonrió alguien. Averigua quién.',
   'Racha cerrada a los *%P días*, %N. Hay quien no pasa de tres seguidos en su puta vida.',
   '%N vuelve sin racha y con *%P días* a la espalda. Un día sin ti y esto parecía un tanatorio.',
   '*%P días* rotos por un solo día, %N. Jode como un polvo que se corta al final.',

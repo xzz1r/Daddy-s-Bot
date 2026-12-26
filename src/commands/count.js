@@ -30,7 +30,7 @@ let MEMBER_PHRASES = [
     'En cabeza. Aquí hay gente con pareja que te da las buenas noches a ti antes.',
     'Hablas tú y resucita gente que ya dábamos por muerta.',
     'Oro. Ni los admins mandan tanto, y mira que les gusta mandar.',
-    'Número uno. Haz captura y súbela al estado, que para eso está.',
+    'Número uno. Tatúatelo en una nalga, que quien te la vea sepa con quién está.',
     'Este sitio es tuyo. Los demás mean donde tú les dejas.',
     'Nadie te gana a mensajes y nadie te gana a gracia. Lo segundo es lo que de verdad jode.',
     'Te callas una tarde y alguien pregunta si te has muerto.',
@@ -40,16 +40,16 @@ let MEMBER_PHRASES = [
   ],
   [
     'Plata. Con el oro te mirarían mal. Así solo te envidian un poco.',
-    'Te quedas la plata. Fúndela y hazte un piercing donde no se vea.',
+    'Te quedas la plata. Con todo lo que has contado, aquí ya te sabemos hasta la talla.',
     'Plata, y con más gracia tú que la ceremonia entera.',
     'Escribes mucho y todavía quieren más. Así se gana una plata.',
     'Cuando hablas tú, la gente deja lo que estaba haciendo. Y había gente follando.',
     'Tienes la plata y un carisma de oro. El ranking es un poco gilipoyas, no te lo tomes a mal.',
-    'Puesto dos. A ti te contestan hasta cagando. En un chat no hay mayor prueba de amor.',
+    'Puesto dos. Quien tarda tres días en contestarle a su madre te contesta a ti en dos segundos.',
     'Plata. Con la mitad de lo que sueltas tú, otros se montan un podcast.',
-    'Medalla de plata. Empéñala con calma, que la de bronce no te la cogen.',
+    'Medalla de plata. Empéñala y te pagas una noche de las que luego se niegan.',
     'Te lo digo bajito, con la plata puesta: hay quien te lee con una sola mano.',
-    'A tus mensajes les hacen captura para bien, que no es lo normal aquí.',
+    'A ti se te cita con nombre y apellidos, como a los clásicos y a los morosos. Plata.',
     'Cada mensaje que mandas tú vale por tres de los de abajo.',
     'Sueltas una de las tuyas y hay quien escupe el café encima del móvil.',
     'Medalla de plata. Muérdela para la foto y pon cara de que no te importa.',
@@ -57,7 +57,7 @@ let MEMBER_PHRASES = [
     'Sale tu nombre y ya se están riendo, sin leerte. Plata.',
     'Segundo puesto con fans. Hay gente que abre el chat solo para ver qué has dicho tú.',
     'Caes bien hasta cuando insultas. Sobre todo cuando insultas. Plata.',
-    'Contigo más de uno ha aprendido a insultar con estilo. Plata, y de honor.',
+    'Plata. Pones un emoji y ya hay tres teorías.',
     'Plata. Los de abajo te copian. Se les nota y no les sale.',
     'Cuando arrancas tú un tema, no hay Dios que lo pare.',
     'Segundo puesto. El día que vayas en serio, el oro te lo traen a la cama con el desayuno.',
@@ -79,7 +79,7 @@ let MEMBER_PHRASES = [
     'Los tríos siempre mejoran contigo dentro. Bronce.',
     'Tercer puesto. Llegas tú y la gente se sienta recta.',
     'Dices dos palabras y alguien se está aguantando la risa en una reunión. Bronce.',
-    'Tercer escalón. Los dos de arriba escriben. Tú das que hablar.',
+    'Tercer escalón. Hay privados hablando de ti, y en más de uno ya van sin ropa.',
     'Te has metido en el podio sin llamar y sin pantalones. Así me gusta.',
     'Bronce. A ti nadie te deja en visto, y mira que aquí hay costumbre.',
     'Bronce en mensajes y oro haciendo reír. El marcador mide mal.',
@@ -121,13 +121,13 @@ let ADMIN_PHRASES = [
     'Quien diga que los admins no hacen nada, que te mire a ti y se calle la puta boca.',
     'Oro con placa. Te ascenderían, pero por encima solo estoy yo.',
     'Admin, y quien más habla. Juzgas, sentencias y haces el resumen.',
-    'Contigo sobran los demás admins. Alguno lo sabe y por eso no dice nada.',
+    'Con esa placa y esa lengua, ya te han pedido de todo menos matrimonio.',
     'Te ríen las gracias de verdad, y eso que podrían hacerlo por miedo.',
     'Pones orden con una frase y montas el lío con la siguiente. Contigo no se aburre nadie.',
     'Tienes la placa, el oro y la última palabra. Deja algo para los demás.',
     'Admin de guardia y número uno del ranking. Hasta tu ausencia impone, y todavía no la hemos visto.',
-    'Te hacen caso a la primera, que con este grupo es una hazaña de cojones.',
-    'Admin en la cima. Te llevan la contraria una vez en la vida, y luego lo cuentan.',
+    'Oro y placa. Has conseguido que esta gente lea un aviso entero.',
+    'Admin en la cima. Te tratan de tú porque les dejas.',
     'Primer puesto y placa. Tú disparas más mensajes que nadie, y encima con permiso de armas.',
     'Hasta la gente que expulsas te echa de menos.',
     'Tienes poder sobre todo el chat, y el chat encantado. Eso no lo consigue ni un político.',
@@ -141,9 +141,9 @@ let ADMIN_PHRASES = [
     'Contigo no se discute. Se pide hora.',
     'Puesto dos y admin. Cuando hay lío te buscan a ti. Y cuando no lo hay, te lo inventas.',
     'Tienes el cargo, el respeto y la plata. El oro, cuando te apetezca.',
-    'Admin número dos. Dices «fuera» al aire y se van tres por si acaso.',
+    'Admin número dos. Dices «fuera» al aire y se despiden tres.',
     'Moderas tan bien que le dices a alguien que se calle y te da las gracias.',
-    'Segundo puesto con placa. Quien va primero manda mensajes. Tú mandas.',
+    'Segundo puesto con placa. Tú mandas mensajes y mandas a la mierda, y las dos cosas las bordas.',
     'Cuando hablas tú, se acaba el cachondeo y nadie se queja. Plata con placa.',
     'Admin y plata. El cargo te sienta como la lencería cara.',
     'Das más miedo tú con un «ok» que otros a gritos.',
@@ -161,10 +161,10 @@ let ADMIN_PHRASES = [
     'Te hacen la pelota tres, y dos creen que no lo sabes.',
     'Admin y plata. Si un día escribes tus memorias, aquí se divorcian cuatro.',
     'Cuentas un chiste malo y se ríen todos. Eso es poder.',
-    'Puesto dos con placa. Echas a alguien y el resto pregunta si quedan más.',
-    'Contigo delante, las broncas se acaban antes de que alguien saque la captura. Plata.',
+    'Puesto dos con placa. Contigo hasta las amenazas suenan a invitación.',
+    'Contigo delante, cualquier bronca acaba en un pulgar para arriba. Plata.',
     'Admin número dos. Por debajo te temen y por encima te vigilan.',
-    'Mandas y caes bien. En los demás admins hay que elegir.',
+    'Segunda plaza y admin. A media peña la tienes en el bolsillo y a la otra media, avisada.',
     'Silencias tú a alguien y los demás le dan el pésame.',
     'Admin y plata. Cierras tú un tema y no lo abre ni un cerrajero.',
     'Admin en plata. Si hubiera elecciones, al otro candidato ya lo habrías expulsado tú.',
@@ -188,16 +188,16 @@ let ADMIN_PHRASES = [
     'Cuando entras tú, alguien se sube los pantalones.',
     'Podio y placa. Nunca dices «soy admin», y eso es lo que acojona.',
     'Das tú una opinión y medio grupo cambia la suya. Bronce con autoridad.',
-    'Eres admin y te escriben por gusto. A los demás admins les escriben para cagarse en ellos.',
+    'Eres admin y te escriben por gusto. Lo normal con un admin es cagarse en sus muertos.',
     'Mandas poco, y menos mal, porque cuando mandas hay bajas.',
-    'Te llaman cuando hay lío y te cagas en todos por igual. Eso es justicia.',
+    'Te llaman cuando hay lío y repartes hostias sin mirar a quién. Eso es justicia.',
     'Admin en el podio. Con esa mano, los azotes los darías tú y harían cola.',
     'Tercer puesto con placa. Si echaras a la gente con las mismas ganas con que escribes, aquí quedábamos tú y yo.',
     'Escribes con cabeza y moderas con mala hostia. El orden perfecto.',
     'Podio con placa. Quien te llevó la contraria ahora solo escribe para felicitar cumpleaños.',
     'Bronce con placa. Echas a alguien y te quedas más a gusto que cagando.',
     'Admin en bronce. A otros les piden permiso. A ti te lo piden por favor.',
-    'Admin en el podio. Lo ves todo, lo lees todo y te lo callas todo. Das un miedo que te cagas.',
+    'Admin en el podio. Lo ves todo, lo lees todo y te lo callas todo. De momento.',
     'Tú no levantas la voz. Levantas una ceja y llega el «perdón».',
     'Tercer puesto con cargo: lo justo de esfuerzo y todo el poder. Qué bien te lo montas.',
   ],
@@ -214,11 +214,11 @@ const DISTANCIA = {
   primeroJusto: [
     'Vas en cabeza por %G. Te están oliendo la nuca, y les gusta cómo huele.',
     'Arriba del todo, por %G. En tu medalla no pone por cuánto.',
-    'Lideras por %G. Eso te lo quitan mientras cagas, así que llévate el móvil.',
+    'Lideras por %G. Como estornudes, te lo quitan.',
     'Oro con %G de ventaja. Tú duerme con la medalla puesta y el móvil en la mano.',
-    'Vas arriba por %G. Con menos se han ganado elecciones.',
+    'Vas arriba por %G. Por menos margen que ese nació más de uno de aquí.',
     'En cabeza por %G. Detrás hay alguien escribiendo ahora mismo. Tú verás.',
-    'Tienes %G de margen en lo alto. Es poco, pero lo importante es saber usarlo.',
+    'Tienes %G de margen en lo alto. Es poco. Un orgasmo también dura poco y nadie lo devuelve.',
     'Número uno por %G. Te aprietan por detrás y tú como si nada.',
     'Te llevas el oro por %G. Quien quiera repetir el recuento, que lo haga. Sale lo mismo.',
     'En lo alto por %G. Tú ganas por poco y a ellos les duele mucho.',
@@ -229,11 +229,11 @@ const DISTANCIA = {
     'Número uno por %G. Desde ahí arriba no se oye ni cómo te insultan.',
     'Le has metido %G a quien te sigue. Y sin vaselina.',
     'Tienes %G de foso alrededor del trono. Quien quiera tocártelo, que venga en bañador.',
-    'Te puedes ir de vacaciones con %G de ventaja y volver en cabeza.',
+    'Con %G de ventaja tú ya no compites: posas.',
     'Vas %G por delante de quien te sigue. Lo único que te ven es el culo, y no se quejan.',
     'Número uno, con %G de distancia sobre el resto. Podrías escribir con el culo y seguirías arriba.',
     'Llevas %G de ventaja. Si fuera una carrera, ya estarías en el hotel, y no a solas.',
-    'En cabeza con %G de colchón. Ahí te caben tres, si alguien se anima.',
+    'En cabeza con %G de colchón. Te da tiempo a follar, ducharte y volver sin perder el puesto.',
   ],
   segundoCerca: [
     'Estás a %G del primer puesto. Con dos copas encima, eso lo escribes tú antes de la tercera.',
@@ -248,12 +248,12 @@ const DISTANCIA = {
     'Tienes la plata, a %G. El trono ya está caliente, solo falta echar a quien lo calienta.',
   ],
   segundoLejos: [
-    'Quien va primero te saca %G en mensajes. En carisma no te saca ni uno.',
+    'Quien va primero te saca %G. Así tienes a alguien a quien amargarle la semana.',
     'Te quedas a %G del oro. Para pillarlo tendrías que dejar de follar, y no compensa.',
     'Segundo puesto, a %G del oro. Sin prisa, que con prisa se acaba antes y se disfruta menos.',
     'Te faltan %G para el primer puesto. El oro pesa y la plata pega con todo, princesa.',
     'Tienes la plata, a %G del oro. Cerca del poder y lejos de las responsabilidades.',
-    'Medalla de plata a %G del número uno. Si un día le pasa algo, heredas tú. Yo no he dicho nada.',
+    'Medalla de plata a %G del número uno. Si un día le pasa algo, heredas tú. Ve pensando dónde estabas.',
     'A %G del primer puesto. Mejor para ti: a quien va en cabeza le caen todas las hostias.',
     'Te quedan %G hasta el oro. Ve pidiendo la cena, que esto va para largo.',
     'Estás a %G del primer puesto. Quien lo tiene ni te ve venir, y así es como se apuñala.',
@@ -264,7 +264,7 @@ const DISTANCIA = {
     'Tienes el bronce, a %G de la plata. Eso se arregla soltando un cotilleo.',
     'Te faltan %G para el segundo puesto. Dos burradas de las tuyas y la plata duerme contigo.',
     'Bronce, a %G de quien va arriba. Con estirar la mano ya le tocas algo.',
-    'Te quedas a %G del segundo puesto. Eso te lo haces sin bajarte los pantalones.',
+    'Te quedas a %G del segundo puesto. Eso te lo haces con la mano izquierda.',
     'Bronce, y quien va arriba te saca %G. Dile que vaya haciendo las maletas.',
     'Estás a %G de la plata. Ponte detrás y empuja.',
     'Vas en bronce, a %G de la plata. A ti se te nota el hambre. A quien la lleva, el miedo.',
@@ -274,10 +274,10 @@ const DISTANCIA = {
   terceroLejos: [
     'Vas a %G de la plata y en el podio igual. El esfuerzo justo, como debe ser.',
     'Tienes el bronce, a %G de la plata. Arriba se matan y tú aquí, con los pies encima de la mesa.',
-    'Te faltan %G para la plata, y la plata te la suda. Así se liga.',
+    'Te faltan %G para la plata. Que te espere despierta.',
     'Estás a %G de la plata. Escribes menos, y lo tuyo se nota el doble.',
     'Te quedas %G por detrás de la plata. Con el bronce te abres las cervezas, que para eso está.',
-    'Tienes el bronce, y la plata a %G. Que suba a por ella quien tenga prisa, que tú has venido a que te miren, reina.',
+    'Tienes el bronce, y la plata a %G. Que suba a por ella quien tenga el culo inquieto. Tú has venido a que te lo miren, reina.',
     'Estás a %G de la plata. Podrías ir a por ella, y también podrías madrugar.',
     'Vas en bronce, a %G de la plata. Si alguien pregunta, la plata la perdiste apostando.',
     'Te sacan %G desde la plata. En una orgía nadie pregunta por el orden.',
@@ -298,6 +298,17 @@ function estaCerca(gap, arriba) {
 
 const msgsTxt = (n) => `*${n}* ${n === 1 ? 'mensaje' : 'mensajes'}`;
 
+// La frase con el hueco ya puesto. Con uno solo el verbo va en singular: «te
+// queda *1* mensaje», no «te quedan *1* mensaje».
+const conHueco = (f, gap) => (gap === 1 ? f.replace(/\bTe (queda|falta|separa|saca)n %G/g, 'Te $1 %G') : f)
+  .replace(/%G/g, msgsTxt(gap));
+
+// La línea de debajo de la frase: a cuánto está del puesto de al lado.
+const lineaDelHueco = (i, gap) => {
+  if (gap === 0) return `_Empate con el ${i === 1 ? 'primero' : 'segundo'}._`;
+  return i === 0 ? `_Le saca ${msgsTxt(gap)} al segundo._` : `_A ${msgsTxt(gap)} del ${i === 1 ? 'primero' : 'segundo'}._`;
+};
+
 // La frase de un puesto del podio, mirando el hueco real.
 function fraseDelPodio(jid, i, admin, gap, arriba) {
   const cerca = estaCerca(gap, arriba);
@@ -310,8 +321,9 @@ function fraseDelPodio(jid, i, admin, gap, arriba) {
   });
   // Mitad y mitad: la distancia se dice siempre en la linea de abajo, asi que
   // no hace falta que todas las frases la repitan.
-  if (Math.random() < 0.5 || !viejas.length) {
-    return pickFresh(DISTANCIA[clave], `${jid}|count|dist|${clave}`).replace(/%G/g, msgsTxt(gap));
+  // Con un empate no hay distancia que contar: «estás a *0* mensajes del oro».
+  if (gap > 0 && (Math.random() < 0.5 || !viejas.length)) {
+    return conHueco(pickFresh(DISTANCIA[clave], `${jid}|count|dist|${clave}`), gap);
   }
   return pickFresh(viejas, `${jid}|count|${i}|${admin ? 'a' : 'm'}|${cerca ? 'c' : 'l'}`);
 }
@@ -415,7 +427,8 @@ async function cmdCount(sock, msg, groupMeta, args) {
     // Y a cuanto esta del de arriba, que es lo que de verdad quiere saber
     // quien pregunta por alguien.
     const arriba = rankIdx > 0 ? sorted[rankIdx - 1] : null;
-    const huecoStr = arriba ? `\n_A ${msgsTxt(arriba.count - count)} del puesto #${rankIdx}._` : '';
+    const hueco = arriba ? arriba.count - count : 0;
+    const huecoStr = !arriba ? '' : hueco === 0 ? `\n_Empate con el puesto #${rankIdx}._` : `\n_A ${msgsTxt(hueco)} del puesto #${rankIdx}._`;
     return sock.sendMessage(jid, {
       text: `@${phone} tiene *${msgs}* en este grupo${rankStr}.` + huecoStr + await pieDeReset(jid),
       mentions: [mentioned],
@@ -445,9 +458,7 @@ async function cmdCount(sock, msg, groupMeta, args) {
       const phrase = ref
         ? fraseDelPodio(jid, i, admin, gap, i === 0 ? u.count : ref.count)
         : pickFresh(admin ? ADMIN_PHRASES[i] : MEMBER_PHRASES[i], `${jid}|count|${i}|${admin ? 'a' : 'm'}`);
-      const linea = !ref ? ''
-        : i === 0 ? `_Le saca ${msgsTxt(gap)} al segundo._\n`
-        : `_A ${msgsTxt(gap)} del ${i === 1 ? 'primero' : 'segundo'}._\n`;
+      const linea = ref ? `${lineaDelHueco(i, gap)}\n` : '';
       text += `${pos} *@${phone}* — ${msgs}\n`;
       text += `${phrase}\n${linea}\n`;
     } else {
@@ -481,4 +492,4 @@ async function cmdResetCount(sock, msg, groupMeta) {
   }, { quoted: msg });
 }
 
-module.exports = { cmdCount, cmdResetCount, MEMBER_PHRASES, ADMIN_PHRASES, DISTANCIA, estaCerca, fechaCorta, rankedUsers };
+module.exports = { cmdCount, cmdResetCount, MEMBER_PHRASES, ADMIN_PHRASES, DISTANCIA, estaCerca, fechaCorta, rankedUsers, fraseDelPodio, conHueco, lineaDelHueco };

@@ -22500,6 +22500,16 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
     const podio = [...cnt.MEMBER_PHRASES.flat(), ...cnt.ADMIN_PHRASES.flat(), ...Object.values(cnt.DISTANCIA).flat()];
     const bajan = podio.filter((f) => /ojera|no duerm|insomnio|hacen bulto|le sobran horas|horas muertas|des el co[ñn]azo|no tiene ni de co[ñn]a|solo escribe m[aá]s|que escriba lo que quiera/i.test(f));
     exige(!bajan.length, `el podio vuelve a subir a uno bajando a otro: «${(bajan[0] || '').slice(0, 90)}»`);
+    // Y EL HUECO, BIEN DICHO (26 dic). %G ya trae la palabra «mensajes», asi que
+    // «te saca %G en mensajes» salia «te saca 478 mensajes en mensajes»; con uno
+    // de diferencia, «te quedan 1 mensaje»; y en un empate, «estas a 0 mensajes».
+    const rellenas = Object.values(cnt.DISTANCIA).flat().flatMap((f) => [1, 340].map((g) => cnt.conHueco(f, g)));
+    const malDichas = rellenas.filter((f) => /mensajes? (?:en|de) mensajes|\b(?:quedan|faltan|separan|sacan) \*1\*|%G/i.test(f));
+    exige(rellenas.length >= 100 && !malDichas.length, `la distancia del podio esta mal dicha (${malDichas.length}): «${(malDichas[0] || '').slice(0, 90)}»`);
+    const empates = [0, 1, 2].flatMap((i) => Array.from({ length: 60 }, () => cnt.fraseDelPodio('capa126@g.us', i, i === 1, 0, 100)))
+      .concat([0, 1, 2].map((i) => cnt.lineaDelHueco(i, 0)));
+    const conCero = empates.filter((f) => /\*0\*|%G/.test(f));
+    exige(!conCero.length, `con un empate el podio habla de 0 mensajes: «${(conCero[0] || '').slice(0, 90)}»`);
     if (fallos === antes126) console.log(verde('   ✓ rachas, bonos, relevancia alta, duelos ajustados y podio: halagan sin rematar'));
   }
 

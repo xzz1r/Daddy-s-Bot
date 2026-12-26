@@ -67,7 +67,7 @@ const PHRASES = {
     win: [
       '%M mensajes. Si hoy no llegas a aparecer, aquí no habla ni Dios.',
       '%M mensajes. Este grupo era un entierro y tú has puesto a bailar al muerto.',
-      '%M mensajes hoy. Si esto fuera sexo, ya estarías pidiendo agua.',
+      '%M mensajes hoy. Si follas como escribes, pobre somier.',
       '%M mensajes. Has dado más conversación hoy que otros en toda su puta vida.',
       'Bono por %M. Esto no lo cobra quien entra a mirar y se va.',
       '%M mensajes. Hay podcasts con menos contenido.',
@@ -86,7 +86,7 @@ const PHRASES = {
       'Pleno con %M mensajes. Hoy puedes mandar a la mierda a quien quieras y encima te dan las gracias.',
       'Premio máximo por %M mensajes. Que se joda el que dijo que escribir no servía para nada.',
       'Pleno con %M mensajes. Si jugaras así en un casino, te sacarían entre dos gorilas.',
-      'Pleno con %M. Mete el brazo hasta el codo, que hay sitio y hay aura.',
+      'Pleno con %M mensajes. Guárdatelo sin hacer ruido, que como lo vean hay muertos.',
       'Premio gordo. %M mensajes y te lo llevas todo. A los demás les dejo el ticket, para que lloren.',
       'Pleno por %M mensajes. Gástalo en algo que te dé vergüenza contar.',
     ],
