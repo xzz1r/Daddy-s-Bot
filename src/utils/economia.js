@@ -1612,9 +1612,9 @@ const IMPUESTO = {
 // el texto que se lee EN EL MOMENTO DE PAGAR, asi que ahi una cifra vieja es de
 // las peores: alguien compra por lo que dice y recibe otra cosa.
 OBJETOS.escudo.desc  = `nadie te puede robar durante ${OBJETOS.escudo.horas} h`;
-OBJETOS.cebo.desc    = `aparentas ${OBJETOS.cebo.multiplicador} veces tu aura durante ${OBJETOS.cebo.horas} h`;
+OBJETOS.cebo.desc    = `aparentas ${String(OBJETOS.cebo.multiplicador).replace('.', ',')} veces tu aura durante ${OBJETOS.cebo.horas} h`;
 OBJETOS.pase.desc    = `publicas tus redes ${OBJETOS.pase.horas} h sin que el bot te borre nada`;
-OBJETOS.indulto.desc = `el bot no te banea solo durante ${OBJETOS.indulto.horas} h — no te salva de un admin`;
+OBJETOS.indulto.desc = `el bot no te banea por su cuenta durante ${OBJETOS.indulto.horas} h, pero no te salva de un admin`;
 OBJETOS.socio.desc = `todos los comandos te cuestan un ${Math.round(OBJETOS.socio.descuento * 100)} % menos durante ${OBJETOS.socio.horas} h`;
 
 // Lo que cuesta de verdad mandar una cantidad, y lo unico que hay que llamar

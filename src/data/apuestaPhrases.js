@@ -93,9 +93,9 @@ const APUESTA_PIERDE = [
   'La mesa se lo queda sin pestañear. %A, a contar calderilla.',
   '%A lo pierde de golpe. %S y una cuenta que da asco mirarla.',
   'Pierde. Una parte al bote y el resto a la casa. Para %A, la vergüenza entera.',
-  '%A lo ha puesto todo de golpe, como los gilipoyas. Se queda en %S.',
+  '%A ha apostado como si el aura fuera de otro. Y ahora lo es. %S.',
   'Revancha en tres horas, si a %A le quedan cojones. De momento, %S.',
-  '%A tenía aura y tenía un plan. Ya no tiene ninguna de las dos cosas.',
+  '%A tenía un plan. El plan era ganar.',
   '%A se queda en %S y con ganas de más. Que alguien le quite el móvil.',
 ];
 

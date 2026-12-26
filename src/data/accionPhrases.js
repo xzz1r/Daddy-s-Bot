@@ -1346,7 +1346,7 @@ const LICK = [
   '%A le lame la boca a %V. %V dice que eso no es un beso y abre la boca igual.',
   'Lengua de %A en el cuello de %V. %V lo ha estirado tanto que ahora ve por encima de la gente.',
   '%A le lame la cara a %V y %V se limpia con la mano. Luego %V se lame la mano. Qué guarrada.',
-  'La lengua de %A baja por el cuello de %V y sigue bajando. %V acaba de anular lo que tenía esta tarde.',
+  'La lengua de %A baja por el cuello de %V y sigue bajando. %V acaba de anular todo lo que tenía hoy.',
 ];
 
 // ACORRALAR CONTRA LA PARED. Dominancia: %A manda y %V cede, se derrite o

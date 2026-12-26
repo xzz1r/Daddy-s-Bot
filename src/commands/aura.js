@@ -225,7 +225,7 @@ const AURA = {
     'Más aura para ti, que te cuelas en el metro. Qué puto imperio.',
     'Fortuna de pantalla. Apaga el móvil y comprueba la mierda que te queda.',
     'Tienes aura para comprarte medio grupo, y ni así te escribe nadie.',
-    'Tienes millones de una moneda que ni Hacienda se molesta en robarte.',
+    'Tienes miles de una moneda que ni Hacienda se molesta en robarte.',
     'Otra subida. Ya te sobra el aura y te faltan amigos fuera de este puto grupo.',
     'Forrarte en un bot tiene mérito. Ninguno, pero algo había que decirte.',
     'Con esta fortuna y sigues pidiendo la contraseña del wifi en los bares.',
@@ -320,7 +320,7 @@ const AURA = {
     'Con lo que has perdido se compraba medio grupo. Del malo, pero medio.',
     'Te han dado por culo sin vaselina y con testigos.',
     'Golpe de los gordos. Te has quedado con un saldo de risa y cara de velatorio, reina.',
-    'Ni las ratas del grupo se molestan ya en robarte: no te queda ni para eso.',
+    'Las ratas del grupo te han visto caer y les has dado pena. A las ratas.',
     'Un «joder» se queda corto para lo que acabas de perder.',
     'Pérdida gorda. Cada vez que abras el saldo te vas a cagar en todo.',
     'La peor franja y te la has tragado entera. Qué hambre tenías.',
@@ -337,7 +337,7 @@ const AURA = {
     'Tú das asco y pena a partes iguales.',
     'Se te ha quedado la cara de cuando te cagas encima en el coche de otro.',
     'Has caído sin red, y no pienso levantarte: te estoy grabando.',
-    'Por mucho que mires la cifra, no va a cambiar: estás en la puta ruina.',
+    'Mira la cifra otra vez. Sigue siendo una mierda, y sigue siendo tuya.',
     'Has perdido tanto que te llamo gilipoyas y te lo tomas como un abrazo.',
     'Lo último del chat es tu ruina, y nadie tiene ninguna prisa por taparla.',
   ],
@@ -876,7 +876,7 @@ async function jugarApuesta(sock, msg, groupMeta, args) {
       `\n` +
       `${nm} puso *${fmt(apuesta)}* sobre la mesa.` +
       (recortada ? `\n_Ibas a por ${fmt(bruto)}, pero es todo lo que puedes cubrir._` : '') +
-      `\n_${Math.round(pVisible * 100)}% de salir · ×${mult.toFixed(2)} si gana${sello ? ` · ${sello}` : ''}._` +
+      `\n_${Math.round(pVisible * 100)}% de salir · ×${mult.toFixed(2).replace('.', ',')} si gana${sello ? ` · ${sello}` : ''}._` +
       // Los objetos se DICEN. Un amuleto que actua en silencio es aura tirada:
       // el jugador no sabe si le sirvio de algo y no vuelve a comprarlo.
       (conAmuleto ? `\n_El amuleto se gastó: tiraste con un ${Math.round(OBJETOS.amuleto.bono * 100)} % más de suerte._` : '') +

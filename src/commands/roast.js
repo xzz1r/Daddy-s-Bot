@@ -104,7 +104,7 @@ function frasesDeActividad(count) {
       `${c} mensajes, %N. Si mañana no apareces, el chat se queda en coma. Eso da poder, cabrón, y lo sabes.`,
       `%N, ${c}. Tú escribes y los demás leen, así va la cadena alimenticia de este grupo.`,
       `${c} mensajes, %N. Para roastearte habría que buscar lo que no has dicho, y no queda mucho.`,
-      `%N, ${c} mensajes. Das la cara más que nadie, y con la cara que tienes, eso tiene mérito.`,
+      `%N, ${c} mensajes. Tú das la cara, y con la cara que tienes eso tiene mérito.`,
       `${c} mensajes, %N. El marcador no miente, y el que se ría de ti que enseñe primero su número.`,
       `%N, ${c} mensajes. Te has ganado el derecho a ser insoportable, y lo estás usando.`,
       `${c} mensajes, %N. Con ese número se te puede decir de todo menos que te calles.`,
@@ -113,7 +113,7 @@ function frasesDeActividad(count) {
       `%N, ${c} mensajes. Si follas con las mismas ganas que escribes, pido turno.`,
       `${c} mensajes, %N. El ritmo lo pones tú y los demás van con la lengua fuera.`,
       `%N, ${c} mensajes. Te insulto con respeto, que aquí mandas más que los admins.`,
-      `${c} mensajes, %N. Presume, cabrón, que los demás no te alcanzan ni sumando los suyos.`,
+      `${c} mensajes, %N. Presume, cabrón, que te lo has ganado con los dos pulgares y sin ayuda de nadie.`,
     ];
   }
   // 60-149

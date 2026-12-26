@@ -197,7 +197,7 @@ const ROBO_VENGANZA = [
   '%A no olvida. %D %V le quitó %C, y hoy ha ido a buscarlos con la mano entera.',
   '%V se llevó %C de %A %D y durmió de puta madre. Esta noche, no.',
   'Devuelta la de %D. %V acaba de descubrir que %A también sabe abrir puertas.',
-  '%D robó %V, hoy roba %A. %V ya puede ir contando lo que le queda, que no es mucho.',
+  '%D robó %V, hoy roba %A. Follad ya y dejad de meteros la mano en el bolsillo.',
   '%A le saca a %V del bolsillo lo de %D, y le cobra hasta el susto.',
   '%V creía que lo de %D estaba olvidado. %A lo tenía de fondo de pantalla.',
   '%A le ha devuelto a %V el robo de %D. Con la misma mano y el doble de mala hostia.',

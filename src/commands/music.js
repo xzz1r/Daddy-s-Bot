@@ -190,7 +190,7 @@ async function cmdPlay(sock, msg, args, groupMeta) {
     // —de 16 a 25— en la que el envio fallaba o llegaba roto.
     if (bytes > MAX_BYTES) {
       await reembolsar();
-      salida = await di(`Esa canción pesa ${(bytes / 1048576).toFixed(1)}MB y WhatsApp no deja pasar de 16MB.${notaSinCobro()}`);
+      salida = await di(`Esa canción pesa ${(bytes / 1048576).toFixed(1).replace('.', ',')} MB y WhatsApp no deja pasar de 16 MB.${notaSinCobro()}`);
       return salida;
     }
 

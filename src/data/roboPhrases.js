@@ -181,7 +181,7 @@ const ROB_DESASTRE = [
   '%A ha entrado en casa de %V con una bolsa vacía y se la ha dejado llena.',
   '%A ha repartido la herencia en vida. Se la queda entera %V.',
   '%A ha atacado por la espalda y le han dado en la cara. No me preguntéis cómo.',
-  '%A fue a robar y ha vuelto sin aura y con un ojo morado. %V no recuerda haberse movido.',
+  '%A fue a robar y ha vuelto con menos aura y un ojo morado. %V no recuerda haberse movido.',
   'Hoy %V abre el chat con más aura y ni sabe por qué. %A sí lo sabe, y le jode en silencio.',
   '%A se ha tropezado con sus propios pies en mitad del robo y %V ha recogido todo lo que se le cayó.',
   '%A roba como mea: fuera. %V ha puesto el cubo.',

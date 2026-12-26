@@ -7115,8 +7115,11 @@ console.log(JSON.stringify({
           const msgT = { key: { remoteJid: GT, participant: comprador, fromMe: false, id: 'T' + Math.random() },
             message: { conversation: '!comprar ganzua' } };
           const { cmdRobo } = require(path.join(R, 'src/commands/robo'));
-          await cmdRobo(sk, msgT, ['comprar', 'ganzua'], { id: GT, participants: [{ id: comprador }] }).catch(() => {});
+          // Y con la tilde que pone el corrector del movil: *!comprar ganzúa*
+          // enseñaba el catalogo en vez de venderla (26 dic).
+          for (const como of ['ganzua', 'ganzúa']) await cmdRobo(sk, msgT, ['comprar', como], { id: GT, participants: [{ id: comprador }] }).catch(() => {});
           const txt = salida.join('\n');
+          exige(!/LA TIENDA DEL LADR/.test(txt), '*!comprar ganzúa*, con tilde, enseña el catalogo en vez de venderla');
           dijoApagada = /apagad|pausa|desactivad/i.test(txt);
           entrego = /comprad|te llevas|en el inventario/i.test(txt);
         } catch { /* si revienta, no ha entregado nada */ }
@@ -16002,8 +16005,8 @@ const hacerFichero = async () => {
     const msg = { key: { remoteJid: G, fromMe: false, id: 'Q' + Math.random(), participant: YO },
       messageTimestamp: Math.floor(Date.now() / 1000), message: { conversation: '!play gorda' } };
     await music2.cmdPlay(sock, msg, ['gorda' + Math.random()], { id: G, participants: [{ id: YO }] }).catch(() => {});
-    ok(dichos.some((t) => /16MB/.test(t)), 'una canción de 26 MB se rechaza y se dice con el tope de verdad');
-    ok(dichos.some((t) => /26\.0MB|26MB/.test(t)), 'y se dice cuánto pesa, no solo que pesa');
+    ok(dichos.some((t) => /16 ?MB/.test(t)), 'una canción de 26 MB se rechaza y se dice con el tope de verdad');
+    ok(dichos.some((t) => /26(?:,0)? ?MB/.test(t)), 'y se dice cuánto pesa, no solo que pesa');
     ok(!dichos.includes('[AUDIO]'), 'y no se intenta mandar');
     ok(soltado === true, 'por el camino de «pesa demasiado» TAMBIÉN se suelta el fichero');
     ok(!(await fs.pathExists(ficheroDePrueba)), 'y no se queda en temp/ hasta el barrido');
@@ -22521,6 +22524,11 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
       .concat([0, 1, 2].map((i) => cnt.lineaDelHueco(i, 0)));
     const conCero = empates.filter((f) => /\*0\*|%G/.test(f));
     exige(!conCero.length, `con un empate el podio habla de 0 mensajes: «${(conCero[0] || '').slice(0, 90)}»`);
+    // Y una sola vez: si la frase ya lleva la distancia, la linea de debajo no
+    // la repite; si no la lleva, la linea la dice.
+    const dichas = (f, i) => `${f}\n${cnt.lineaDelHueco(i, 340, f)}`.split('*340*').length - 1;
+    const deMas = Object.values(cnt.DISTANCIA).flat().map((f) => cnt.conHueco(f, 340)).concat(['Plata.']).filter((f) => dichas(f, 1) !== 1);
+    exige(!deMas.length, `el podio no dice la distancia una sola vez: «${(deMas[0] || '').slice(0, 90)}»`);
     if (fallos === antes126) console.log(verde('   ✓ rachas, bonos, relevancia alta, duelos ajustados y podio: halagan sin rematar'));
   }
 

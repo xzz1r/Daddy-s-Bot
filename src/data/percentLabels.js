@@ -1263,7 +1263,7 @@ const LABELS = {
     goodIsHigh: false,
     high: [
       'Cuentas tus polvos en la cena familiar, [nombre], y luego pides que te pasen el pan.',
-      'Te huelen las bragas a viernes, [nombre], y es miércoles.',
+      'Las bragas del viernes te duran hasta el miércoles, [nombre], y huelen a todos los que han pasado.',
       'Te rascas el coño viendo una serie, [nombre], y luego metes la mano en las patatas.',
       'Mandas audios meando, [nombre], y se oye cuándo acabas.',
       'Tu forma de ligar, [nombre], es enseñar una teta y pedir fuego.',

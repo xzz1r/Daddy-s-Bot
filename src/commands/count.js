@@ -303,8 +303,11 @@ const msgsTxt = (n) => `*${n}* ${n === 1 ? 'mensaje' : 'mensajes'}`;
 const conHueco = (f, gap) => (gap === 1 ? f.replace(/\bTe (queda|falta|separa|saca)n %G/g, 'Te $1 %G') : f)
   .replace(/%G/g, msgsTxt(gap));
 
-// La línea de debajo de la frase: a cuánto está del puesto de al lado.
-const lineaDelHueco = (i, gap) => {
+// La línea de debajo de la frase: a cuánto está del puesto de al lado. Si la
+// frase ya lo dice, no hay línea: «Plata a *59* mensajes del oro» y debajo «A
+// *59* mensajes del primero» era lo mismo dos veces seguidas (26 dic).
+const lineaDelHueco = (i, gap, frase = '') => {
+  if (gap > 0 && frase.includes(msgsTxt(gap))) return '';
   if (gap === 0) return `_Empate con el ${i === 1 ? 'primero' : 'segundo'}._`;
   return i === 0 ? `_Le saca ${msgsTxt(gap)} al segundo._` : `_A ${msgsTxt(gap)} del ${i === 1 ? 'primero' : 'segundo'}._`;
 };
@@ -319,8 +322,8 @@ function fraseDelPodio(jid, i, admin, gap, arriba) {
     if (i === 0) return cerca ? !SUENA_SOBRADO.test(f) : true;
     return cerca ? true : !SUENA_CERCA.test(f);
   });
-  // Mitad y mitad: la distancia se dice siempre en la linea de abajo, asi que
-  // no hace falta que todas las frases la repitan.
+  // Mitad y mitad: la distancia se dice siempre una vez, en la frase o en la
+  // linea de abajo.
   // Con un empate no hay distancia que contar: «estás a *0* mensajes del oro».
   if (gap > 0 && (Math.random() < 0.5 || !viejas.length)) {
     return conHueco(pickFresh(DISTANCIA[clave], `${jid}|count|dist|${clave}`), gap);
@@ -458,9 +461,9 @@ async function cmdCount(sock, msg, groupMeta, args) {
       const phrase = ref
         ? fraseDelPodio(jid, i, admin, gap, i === 0 ? u.count : ref.count)
         : pickFresh(admin ? ADMIN_PHRASES[i] : MEMBER_PHRASES[i], `${jid}|count|${i}|${admin ? 'a' : 'm'}`);
-      const linea = ref ? `${lineaDelHueco(i, gap)}\n` : '';
+      const linea = ref ? lineaDelHueco(i, gap, phrase) : '';
       text += `${pos} *@${phone}* — ${msgs}\n`;
-      text += `${phrase}\n${linea}\n`;
+      text += `${phrase}\n${linea ? `${linea}\n` : ''}\n`;
     } else {
       text += `${pos} @${phone} — ${msgs}\n`;
     }

@@ -491,8 +491,16 @@ async function asaltarBote(sock, msg, jid, sender, groupMeta) {
 }
 
 // ─── !robo tienda / !robo comprar <objeto> ───────────────────────────────────
+//
+// La clave de la ganzúa va sin tilde y lo que se lee, con ella. Y al comprar vale
+// de las dos formas: *!comprar ganzúa*, que es como la escribe el corrector del
+// móvil, enseñaba el catálogo en vez de venderla (26 dic).
+const nombreObjeto = (k) => (k === 'ganzua' ? 'ganzúa' : k);
+const claveObjeto = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const mayuscula = (t) => t[0].toUpperCase() + t.slice(1);
+
 async function laTienda(sock, msg, jid, sender, args, groupMeta) {
-  const que = (args[1] || '').toLowerCase();
+  const que = claveObjeto(args[1]);
   const nombre = tag(sender);
 
   if (!que || !OBJETOS[que]) {
@@ -503,7 +511,7 @@ async function laTienda(sock, msg, jid, sender, args, groupMeta) {
     const familia = (titulo, claves) =>
       `*${titulo}*\n` + claves
         .filter((k) => OBJETOS[k])
-        .map((k) => `· *${k}* — ${fmt(OBJETOS[k].precio)} · ${OBJETOS[k].desc}`)
+        .map((k) => `· *${nombreObjeto(k)}* — ${fmt(OBJETOS[k].precio)} · ${OBJETOS[k].desc}`)
         .join('\n');
     const lineas = [
       familia('PARA SALIR DE CAZA', ['escudo', 'cebo', 'ganzua']),
@@ -531,12 +539,12 @@ async function laTienda(sock, msg, jid, sender, args, groupMeta) {
     // El limite de los objetos de ventaja se dice AQUI y con el reloj puesto. Es
     // la unica regla de la tienda que puede hacer que una compra rebote, y
     // enterarse al intentar pagar es la peor forma de enterarse.
-    const conVentaja = Object.keys(OBJETOS).filter((k) => OBJETOS[k].ventaja);
+    const conVentaja = mayuscula(Object.keys(OBJETOS).filter((k) => OBJETOS[k].ventaja).map(nombreObjeto).join(', ').replace(/, (?=[^,]*$)/, ' y '));
     const desdeVentaja = tienda.ahoraJuego() - await tienda.ultimaVentaja(jid, sender);
     const esperaVentaja = VENTAJA.cooldownHoras * 3600000;
     const avisoVentaja = desdeVentaja < esperaVentaja
-      ? `_${conVentaja.join(', ')} dan ventaja de verdad: solo *uno cada ${VENTAJA.cooldownHoras}h*. Te toca en *${restanteEnTexto(esperaVentaja - desdeVentaja)}*._`
-      : `_${conVentaja.join(', ')} dan ventaja de verdad: solo *uno cada ${VENTAJA.cooldownHoras}h*, y ahora mismo lo tienes disponible._`;
+      ? `_${conVentaja} dan ventaja de verdad: solo *uno cada ${VENTAJA.cooldownHoras}h*. Te toca en *${restanteEnTexto(esperaVentaja - desdeVentaja)}*._`
+      : `_${conVentaja} dan ventaja de verdad: solo *uno cada ${VENTAJA.cooldownHoras}h*, y ahora mismo lo tienes disponible._`;
 
     // Y cuanto hay en la caja, porque cada compra la engorda: es la consecuencia
     // directa de estar mirando esta pantalla y el enganche con !atraco.
@@ -604,7 +612,7 @@ async function comprarObjeto(sock, msg, jid, sender, que, nombre) {
       return sock.sendMessage(jid, {
         text: bloqueCooldown({
           que: 'ventaja',
-          frase: `La tienda solo fía *un* objeto de ventaja cada *${VENTAJA.cooldownHoras}h*, y ya gastaste el tuyo.`,
+          frase: `La tienda solo vende *un* objeto de ventaja cada *${VENTAJA.cooldownHoras}h*, y tú ya te has llevado el tuyo.`,
           queda: espera - desde,
           cola: '\n_Mientras tanto, el escudo, el cebo y el socio no cuentan para esto._',
         }),
@@ -647,13 +655,13 @@ async function comprarObjeto(sock, msg, jid, sender, que, nombre) {
              : que === 'cebo'   ? RX.COMPRA_CEBO
              : RX.COMPRA_OK;
   return sock.sendMessage(jid, {
-    text: `*COMPRA HECHA — ${que.toUpperCase()}*\n\n` +
+    text: `*COMPRA HECHA — ${nombreObjeto(que).toUpperCase()}*\n\n` +
       // %H son las horas DEL OBJETO, no un numero escrito en la frase. Las frases
       // del escudo decian "doce horas" y "medio dia" mientras el objeto duraba
       // 24: la misma mentira que tenia el socio, en el texto que se lee justo al
       // pagar. Un texto fijo al lado de una constante que se toca al reequilibrar
       // siempre acaba asi.
-      `${fraseCon(pool, `${jid}|compra|${que}`, { '%N': nombre, '%C': fmt(obj.precio), '%H': String(obj.horas || '') })}\n\n_${obj.desc}._`,
+      `${fraseCon(pool, `${jid}|compra|${que}`, { '%N': nombre, '%C': fmt(obj.precio), '%H': String(obj.horas || '') })}\n\n_${mayuscula(obj.desc)}._`,
     mentions: [sender],
   }, { quoted: msg });
 }
