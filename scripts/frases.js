@@ -170,7 +170,9 @@ const POOLS_MODO = args.includes('--pools');
 // !maricon) y los puntos y coma: nadie 187, y signo entra en cero.
 // El 26 dic, con el repaso de todas las frases del bot (dueño: «reescribe lo que
 // parezca IA»): coletilla 5, molde 40, enlatado 55.
-const TECHO = { nadie: 185, analogia: 2, coletilla: 5, eco: 0, molde: 35, enlatado: 55, roto: 0, signo: 0 };
+// Y ese mismo día los piropos vuelven a ser los de antes del repaso (dueño:
+// «las has dañado»), y el techo con ellos: coletilla 7, molde 54, enlatado 59.
+const TECHO = { nadie: 185, analogia: 2, coletilla: 7, eco: 0, molde: 54, enlatado: 59, roto: 0, signo: 0 };
 
 // ─── corpus ────────────────────────────────────────────────────────────────
 const vistos = new Set();
