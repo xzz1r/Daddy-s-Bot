@@ -13,7 +13,7 @@
 
 // Lo ha guardado. Se lee en el grupo.
 const GUARDADO = [
-  'Guardadito. Que nadie diga que no sabes esconder lo poco que tienes.',
+  'Guardadito. Ahora a ver si escondes igual de bien tu cara de susto.',
   'Guardado, y la cerradura ya ha cobrado su parte. Tu miedo empieza a salir caro.',
   'Al banco. Ahora sé que tienes algo que esconder, y que te cagas por perderlo.',
   'Con dos vueltas de llave. El candado ya ha cobrado, y tú ya puedes dejar de temblar.',
@@ -23,7 +23,7 @@ const GUARDADO = [
   'Candado echado. Ahora a rezar para no necesitarlo, que sacarlo te va a costar un ojo.',
   'A cubierto. Guardar aura es admitir que te da miedo el grupo.',
   'Bajo llave. Lo de fuera queda a la vista, y con tu suerte, ya tiene dueño.',
-  'Escondido, rata. Cuatro duros bajo llave y ya vas de millonario.',
+  'Escondido, rata. Un candado y ya vas de millonario.',
   'Guardado. Ya puedes dormir sin la mano en la cartera. Ponla donde quieras.',
   'A cubierto. Ahora para robarte hay que traer pala, y en este grupo palas sobran. Tú, a dormir con un ojo abierto.',
   'Candado puesto delante de todos. Has anunciado dónde está el botín, que es justo lo contrario de esconderlo.',
@@ -93,7 +93,7 @@ const LLENO = [
 
 // No llega al mínimo o no tiene saldo suficiente.
 const POCO = [
-  'Por esa miseria no merece la pena ni abrir el banco. Y es todo lo que tienes, ¿verdad?',
+  'Por esa miseria no merece la pena ni abrir el banco, ni que tú te agaches a recogerla.',
   'Por debajo del mínimo. Vuelve cuando tengas algo que te dé pena perder.',
   'Trae una cifra de verdad o deja el banco en paz, que se está riendo de ti.',
   'Muy poco. El banco tiene dignidad, tú no.',
@@ -101,9 +101,9 @@ const POCO = [
   'Con eso no llenas ni la ranura. Ni el banco ni nadie te toma en serio.',
   'No llega. Y si es todo lo que tienes, peor todavía.',
   'Esa cantidad da vergüenza hasta bajo llave, y tú la traes con orgullo.',
-  'Eso no llega ni para que el candado se moleste. Trae más, si es que tienes más, que lo dudo.',
+  'Eso no llega ni para que el candado se moleste. Trae dinero, no lo que has encontrado en el sofá.',
   'No. Esconder calderilla es de rata, y hasta las ratas guardan más.',
-  'Con eso no se llena un banco, se llena una hucha de cerdito, y a ti ni eso te alcanza.',
+  'Con eso no se llena un banco, se llena una hucha de cerdito, y te sobra cerdito.',
   'No. Por eso no saco ni la llave. Cómprate un chicle y sé feliz.',
 ];
 
@@ -111,7 +111,7 @@ const POCO = [
 const VACIO = [
   'El banco está vacío. Ahorrar no está entre tus putas virtudes, y tienes pocas.',
   'Nada. Todo tu aura anda suelta por el grupo, esperando a que alguien se la lleve, reina.',
-  'No hay nada ahí dentro, y no es que lo escondas bien: es que no tienes nada que esconder.',
+  'No hay nada ahí dentro, y no es que lo escondas bien: es que no has metido ni un puto punto.',
   'Cero bajo llave. Todo tuyo y todo robable.',
   'Vacío. He metido la cabeza en tu banco y me ha contestado el eco.',
   'Nada guardado. Vas a pecho descubierto, y no por valiente.',

@@ -163,7 +163,7 @@ const AURA_TOP_POBRE = [
   'Pides la puta lista para confirmar una humillación que ya te sabes de memoria.',
   'Mirar el podio desde abajo es gratis, cabrón. Subir cuesta, y tú no pagas ni el esfuerzo.',
   'Miras el top como se mira el porno: gente haciendo lo que tú no haces.',
-  'Los de esa puta lista no piden verla: están escribiendo. Tú no.',
+  'Los de esa puta lista no piden verla: salen en ella. Tú no.',
   'Consultas el top como quien cuenta monedas sabiendo que no llegan. No te llegan, muerto de hambre, ni contándolas dos veces.',
   'Pedir la lista no te mete en ella. Te mete escribir, robar o tirar, y tú solo sabes mirarla desde fuera con la boca abierta.',
   'Estás leyendo el puto ranking como quien mira la carta sin dinero.',
