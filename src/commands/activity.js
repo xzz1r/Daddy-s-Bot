@@ -56,7 +56,7 @@ let VS_AJUSTADO = [
   '%W se lo lleva. %L ya está escribiendo el siguiente mensaje, y el de después.',
   'Se enfrentan %W y %L y el resto nos apartamos, por si salpica. Gana %W.',
   '%W gana y %L le da la mano mirando para otro lado.',
-  'Duelo de los buenos. %W gana y %L no queda mal, que es más de lo que se puede decir del resto del grupo.',
+  'Duelo de los buenos. Gana %W, pero a %L también le invitaba yo a una copa y a lo que surja.',
   '%W y %L, buscaos un chat aparte, que aquí saltan chispas. Gana %W.',
 ];
 

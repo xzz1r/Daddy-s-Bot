@@ -376,7 +376,7 @@ const PERMISO_ENLACE = [
   'ese enlace no entra sin el *!allow*. Búscate a un admin, ponte de rodillas y pídelo bonito.',
   'ese link, a tomar por culo. El permiso se llama *!allow*, te lo da un admin y no se paga con cara dura.',
   'borrado. Ahórrate el numerito: sin el *!allow* de un admin, todo lo que pegues acaba en la puta basura.',
-  'a la papelera. Ese link ha durado menos que tú en una entrevista de trabajo. El *!allow*, a un admin.',
+  'a la papelera. Ese link ha visto menos mundo que tú, que ya es decir. El *!allow*, a un admin.',
   'fuera. Ese enlace te importa a ti y a nadie más. Cuéntaselo a un admin, y de paso pídele el *!allow*.',
   'quitado. Has confundido el grupo con la nevera de tu casa: aquí no se cuelga nada sin el *!allow* de un admin.',
   'ese enlace no lo quiere ver ni tu madre. Y aunque lo quisiera, hace falta el *!allow* de un admin. Ve y pídelo.',

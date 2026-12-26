@@ -168,7 +168,9 @@ const POOLS_MODO = args.includes('--pools');
 // decidido», «el grupo te ha visto») y pasó a decirlo él: enlatado 116.
 // El 24 dic, al cambiar las que no se entendían (casi todas de !gay, !femboy y
 // !maricon) y los puntos y coma: nadie 187, y signo entra en cero.
-const TECHO = { nadie: 187, analogia: 3, coletilla: 7, eco: 0, molde: 65, enlatado: 116, roto: 0, signo: 0 };
+// El 26 dic, con el repaso de todas las frases del bot (dueño: «reescribe lo que
+// parezca IA»): coletilla 5, molde 40, enlatado 55.
+const TECHO = { nadie: 187, analogia: 3, coletilla: 5, eco: 0, molde: 40, enlatado: 55, roto: 0, signo: 0 };
 
 // ─── corpus ────────────────────────────────────────────────────────────────
 const vistos = new Set();

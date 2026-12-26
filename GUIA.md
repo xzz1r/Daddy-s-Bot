@@ -381,6 +381,22 @@ tiene que decirle a esa persona algo concreto que le duela.
 La primera es una sentencia que vale para cualquiera. La segunda es algo que
 alguien hace, y quien lo hace se reconoce.
 
+**A la yugular y nunca cursi** (dueño, 25 y 26 dic: «debe ser ultra hiriente y
+gracioso», «nada de frases cursis»). Ese repaso leyó todas las frases del bot y
+rehízo las que no se entendían, sonaban a máquina o eran blandas. Lo que dejó
+claro:
+
+- **Lo guarro se dice, no se insinúa.** Explícito, en serio y con un remate que
+  haga gracia. El doble sentido de guiño y codazo ya se tiró una vez entero (20
+  nov): eso no es guarro, es cursi.
+- **Cada una cuenta algo que pasa.** Una persona haciendo una cosa concreta y el
+  golpe al final. Si la frase solo opina, no está acabada.
+- **El halago tampoco es cursi.** El podio, las rachas y los bonos van con
+  chulería y con morbo, sin veneno: «hay quien te lee con una sola mano», no
+  «eres el alma del grupo».
+- **El mismo chiste, una vez en todo el bot**, no una vez por pool. Antes de
+  escribir uno se busca su palabra clave en `src/`.
+
 ### Lo que tiene que tener
 
 **1. La frase termina en una imagen concreta, no en un insulto.** El insulto es

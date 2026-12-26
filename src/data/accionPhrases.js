@@ -241,7 +241,7 @@ const SLAP = [
 const BITE = [
   '%A le hinca el diente a %V y le sabe a champú barato. Repite.',
   '%A muerde a %V donde va a tener que dar explicaciones.',
-  '%A le pega un bocado a %V y se le queda un trozo entre los dientes. %V pregunta si le falta sal.',
+  '%A le pega un bocado a %V y se le queda un trozo entre los dientes. %V le ha ofrecido un palillo.',
   '%A le deja los dientes marcados en el brazo a %V. %V ha ido a que se los tatúen encima.',
   '%A le muerde el cuello a %V. Mañana, bufanda. En agosto, también.',
   '%A muerde a %V hasta hacerle sangre. %V pregunta si hay sitio para quedarse a dormir.',

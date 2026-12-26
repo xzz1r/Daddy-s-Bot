@@ -42,7 +42,7 @@ const FIEL_MID = [
   'Contestarías al primer mensaje de un ex «por educación». La educación, en ti, no tiene hora de cierre.',
   'No has hecho nada todavía, pero tienes la excusa redactada por si acaso.',
   'Eres fiel cuando te miran. Cuando no te miran, miras tú, y bastante, chiquitina.',
-  'Ayudas a tus amigos si no coincide con el fútbol, con la siesta o con un plan mejor.',
+  'Ayudas a tus amigos si no hay fútbol, siesta o alguien con quien follar. O sea, algún martes.',
   '[nombre] no engaña a nadie porque no le sale ligar. El día que le salga, tengo tema para un año.',
 ];
 

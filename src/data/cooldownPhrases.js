@@ -229,7 +229,7 @@ const ROBO_ASALTO = [
   'Seis minutos entre asalto y asalto. Ni el bote ni yo tenemos ganas de ver tu puta cara tan pronto.',
   'Acabas de ir a por el bote y ya estás otra vez en la puerta con el pasamontañas puesto. Ni un asalto sabes dejar enfriar.',
   'Quítate la media de la cabeza, que te he reconocido por el olor.',
-  'Tu avaricia corre más que tu cabeza, y tu cabeza no corre una puta mierda.',
+  'Todavía jadeas del último asalto. No tienes fondo, ni en los pulmones ni en la cuenta.',
   'Por mucha hambre con la que lo mires, el bote no se abre. Hace falta algo más que tus ganas de muerto de hambre.',
   'Contaste el fondo con la mirada y ahora lo quieres con la puta mano. Mirar era gratis. Tocar, no.',
   'El bote no se asalta cada seis minutos, por mucha falta que le haga a tu cuenta, pequeña.',

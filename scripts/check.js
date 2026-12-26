@@ -1193,7 +1193,7 @@ async function capaStores() {
       let salto = 3 * 60 * 60 * 1000 + 1000;
       Date.now = () => ahoraReal() + salto;
       const igual = await top(A);
-      comprueba(/no ha cambiado/i.test(igual.text || ''),
+      comprueba(/sigue igual que la última/i.test(igual.text || ''),
         'aura top: con el mismo top de antes, avisa en vez de repetirlo');
       await st.addAura(GT, B, 6200);             // ahora si cambia, y sin pasar mas tiempo
       comprueba(publica(await top(A)),

@@ -54,7 +54,7 @@ const VEREDICTOS = {
     'Más de un mes sin escribir. Hay presos que llaman más.',
     'Más de un mes sin dar señales. A estas alturas la policía ya busca un cuerpo.',
     'Lleva más de un mes sin escribir. Yo me he enterado ahora, al abrir esto.',
-    'Existe en la lista de miembros y en ningún otro sitio.',
+    'Hace más de un mes que se fue sin salirse. Se ha dejado el número aquí, como el cepillo en casa de un ex.',
   ],
   fantasma: [
     'Más de una semana sin abrir la boca. Ojalá le durara lo mismo todo lo demás.',
