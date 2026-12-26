@@ -425,7 +425,7 @@ async function cmdCount(sock, msg, groupMeta, args) {
   // !count — top 10 ranking
   const users = rankedUsers(await getActiveUsers(jid, 1), groupMeta);
   if (!users.length) {
-    return sock.sendMessage(jid, { text: 'Aun no hay mensajes contados en este grupo.' }, { quoted: msg });
+    return sock.sendMessage(jid, { text: 'Aquí no hay ni un mensaje contado todavía.' }, { quoted: msg });
   }
 
   const top = users.slice(0, 10);

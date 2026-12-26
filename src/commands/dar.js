@@ -150,7 +150,7 @@ async function cmdPremiar(sock, msg, args, groupMeta) {
     return sock.sendMessage(jid, { text: 'Menciona a quién le das el aura: *!premiar @alguien 500*' }, { quoted: msg });
   }
   if (isBotJid(sock, target)) {
-    return sock.sendMessage(jid, { text: 'Al bot no le hace falta aura.' }, { quoted: msg });
+    return sock.sendMessage(jid, { text: 'A mí no me hace falta aura. Dásela a algún muerto de hambre.' }, { quoted: msg });
   }
   if (aDuenoAjeno(sender, msg.key.fromMe, target, groupMeta)) {
     return sock.sendMessage(jid, { text: NO_SE_LE_DA }, { quoted: msg });

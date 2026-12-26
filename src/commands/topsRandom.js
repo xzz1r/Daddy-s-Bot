@@ -121,7 +121,7 @@ async function cmdTopRandom(sock, msg, n, args, groupMeta) {
   if (users.length < n) {
     await devolver(jid, quienPide, pago, concepto).catch((e) => logger.unaVez('devolver aura (tops)', e));
     return sock.sendMessage(jid, {
-      text: `No hay suficientes miembros activos. Necesito ${n}, hay ${users.length}.`,
+      text: `Para esto hacen falta ${n} que hayan abierto la boca, y aquí van ${users.length}.`,
     }, { quoted: msg });
   }
 

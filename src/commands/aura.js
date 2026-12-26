@@ -437,9 +437,9 @@ function olvidarAura() {
 const SIN_NOMBRE = [
   'alguien',
   'un fantasma',
-  'uno que no habla',
+  'alguien sin nombre',
   'un anónimo',
-  'alguien que pasaba',
+  'vete a saber quién',
   'un desconocido',
 ];
 function huella(txt) {
@@ -546,7 +546,7 @@ async function showRanking(sock, msg, groupMeta) {
   const ranking = rankingCompleto.slice(0, 10);
   if (ranking.length === 0) {
     ultimoRanking.delete(jid);
-    return sock.sendMessage(jid, { text: 'Nadie ha medido su aura todavía. Usa *!aura*.' }, { quoted: msg });
+    return sock.sendMessage(jid, { text: 'Aquí todavía no tiene aura nadie. Empieza tú: *!aura*.' }, { quoted: msg });
   }
 
   const huella = huellaDe(ranking);
@@ -558,7 +558,7 @@ async function showRanking(sock, msg, groupMeta) {
       // dos veces el mismo mensaje. Lleva cabecera igual que el rechazo por
       // cooldown —es la misma pregunta desde fuera, "pedi el top y no salio"—
       // pero no dice "EN COOLDOWN", que seria mentira: el reloj ya corrio.
-      text: `*TOP SIN CAMBIOS*\nEl top no ha cambiado desde la última vez. Mueve algo y vuelve${apel(['princesa', 'muñeca', 'chiquitina'])}.`,
+      text: `*TOP SIN CAMBIOS*\nEl top sigue igual que la última vez. Roba a alguien y vuelve${apel(['princesa', 'muñeca', 'chiquitina'])}.`,
     }, { quoted: msg });
   }
   if (huellaRanking.size >= 500) huellaRanking.delete(huellaRanking.keys().next().value);
@@ -702,7 +702,7 @@ const APUESTA_POBRE = [
   'Joder, qué vergüenza ajena da tu saldo. Vuelve cuando no seas un puto pordiosero.',
   'Aquí se apuesta con cojones, no con las migajas que te quedan.',
   'Con ese agujero de saldo lo único que arriesgas es hacer el ridículo.',
-  'No hay mínimo que sobreviva a tu miseria. Larga de la mesa, muñeca.',
+  'No hay mínimo que sobreviva a tu miseria. Largo de la mesa, muñeca.',
   'Con esa cuenta vienes a la mesa a mirar, no a jugar. Largo de aquí, que hueles a ruina.',
   'Ni la ficha más pequeña te cabe en el bolsillo. Aquí no se juega fiado.',
   'Apuestas aire. Ni para pipas te llega, y aun así te sientas a la puta mesa.',

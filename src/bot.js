@@ -782,9 +782,9 @@ async function sancionarPorAñadir(sock, groupJid, autor, meta, aDedo) {
   await paso('aviso', () => sock.sendMessage(groupJid, {
     text:
       `*Anti-admin:* ${tag(autor)} ha metido gente a dedo.\n\n` +
-      `${degradado ? '· Se le ha quitado el admin.' : '· No he podido quitarle el admin.'}\n` +
-      `· ${vetados.map(tag).join(', ')} fuera del grupo.\n\n` +
-      `_Aquí no se mete a nadie a dedo. Aceptar solicitudes no cuenta._`,
+      `${degradado ? '· Se le ha quitado el admin.' : '· Quitadle el admin, que lo sigue teniendo.'}\n` +
+      (vetados.length ? `· ${vetados.map(tag).join(', ')} fuera del grupo.\n` : '') +
+      `\n_Aquí no se mete a nadie a dedo. Aceptar solicitudes no cuenta._`,
     mentions: [autor, ...vetados],
   }));
 }
@@ -2191,7 +2191,7 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
           // fallo que ya se corrigio en las expulsiones y en el antilink.
           text: quitado
             ? `${tag} ${pickFresh(PURGA_ADMIN, `purga|${groupJid}`)}`
-            : `${tag} acaba de echar a ${total} personas de golpe. No he podido quitarle el rango: dádselo vosotros a alguien que no lo use así.`,
+            : `${tag} acaba de echar a ${total} personas de golpe. Quitadle el admin ya, antes de que siga.`,
           mentions: [author],
         }).catch(() => {});
       }
@@ -2305,12 +2305,12 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
         // solo lo que el bot hizo, igual que el anti-admin corriente.
         const partes = ['*Expulsión revertida.*'];
         if (vueltos.length)   partes.push(`${lista(vueltos)} está de vuelta con su admin.`);
-        if (sinAdmin.length)  partes.push(`${lista(sinAdmin)} ha vuelto, pero no he podido devolverle el admin.`);
+        if (sinAdmin.length)  partes.push(`${lista(sinAdmin)} está de vuelta, pero sin admin: dádselo vosotros.`);
         if (invitados.length) partes.push(`${lista(invitados)} tiene la privacidad activa: le he mandado la invitación por privado.`);
-        if (fallidos.length)  partes.push(`No he podido devolver a ${lista(fallidos)}: metedlo a mano.`);
+        if (fallidos.length)  partes.push(`Falta ${lista(fallidos)}: metedlo vosotros.`);
         partes.push(degradado
           ? `${autorTag} se queda sin admin.`
-          : `No he podido quitarle el admin a ${autorTag}.`);
+          : `Quitadle el admin a ${autorTag}, que lo sigue teniendo.`);
 
         sock.sendMessage(groupJid, { text: partes.join('\n'), mentions: menciones }).catch(() => {});
       }
@@ -2462,7 +2462,7 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
         (degradados.length === 1
           ? `${tags(degradados)} ha sido degradado.`
           : `Degradados: ${tags(degradados)}.`) +
-        (fallidos.length ? `\nNo he podido degradar a ${tags(fallidos)}.` : '');
+        (fallidos.length ? `\nQuitadle el admin a ${tags(fallidos)}, que lo sigue teniendo.` : '');
       sock.sendMessage(groupJid, { text, mentions: toDemote }).catch(() => {});
       return;
     }
@@ -2531,11 +2531,11 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
         // dejar ver cuál de los restaurados es el que manda en el bot.
         const partes = ['*Degradación revertida.*'];
         if (repuestos.length)   partes.push(`${tags(repuestos)} ${repuestos.length === 1 ? 'lo tiene' : 'lo tienen'} de vuelta.`);
-        if (sinReponer.length)  partes.push(`No he podido devolvérselo a ${tags(sinReponer)}: hacedlo a mano.`);
+        if (sinReponer.length)  partes.push(`Falta devolvérselo a ${tags(sinReponer)}: hacedlo vosotros.`);
         if (!autorEsGuardian) {
           partes.push(castigado
             ? `${authorTag} se queda sin admin.`
-            : `No he podido quitarle el admin a ${authorTag}.`);
+            : `Quitadle el admin a ${authorTag}, que lo sigue teniendo.`);
         }
 
         sock.sendMessage(groupJid, {
@@ -2586,12 +2586,12 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
 
       if (repuestos.length || castigado) {
         const sinReponer = aReponer.filter(j => !repuestos.includes(j));
-        const parts = [`*Anti-admin: acción revertida.*`, `${authorTag} intento quitar admin a ${targets}.`];
+        const parts = [`*Anti-admin: acción revertida.*`, `${authorTag} intentó quitar admin a ${targets}.`];
         const recupera = repuestos.length === 1 ? 'recupera' : 'recuperan';
         if (repuestos.length && castigado) parts.push(`${tags(repuestos)} ${recupera} el admin y ${authorTag} lo pierde.`);
         else if (repuestos.length)         parts.push(`${tags(repuestos)} ${recupera} el admin.`);
         else                               parts.push(`${authorTag} ha sido degradado.`);
-        if (sinReponer.length && repuestos.length) parts.push(`No he podido devolvérselo a ${tags(sinReponer)}.`);
+        if (sinReponer.length && repuestos.length) parts.push(`Falta devolvérselo a ${tags(sinReponer)}: hacedlo vosotros.`);
         sock.sendMessage(groupJid, {
           text: parts.join('\n'),
           mentions: [...partJids, ...(author ? [author] : [])],

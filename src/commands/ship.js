@@ -253,7 +253,7 @@ async function cmdShip(sock, msg, args, groupMeta) {
     a = sender;
     const resto = participantIds.filter(id => !sameUser(id, sender));
     if (!resto.length) {
-      await sock.sendMessage(jid, { text: 'No hay nadie más en el grupo con quien shipearte.' }, { quoted: msg });
+      await sock.sendMessage(jid, { text: 'Aquí no queda nadie con quien emparejarte. Ni por pena.' }, { quoted: msg });
       return SIN_SERVICIO;
     }
     b = shuffle(resto)[0];

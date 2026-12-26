@@ -137,7 +137,7 @@ async function resolveDuel(sock, jid, d, groupMeta) {
     // en vez de "duelo anulado" el grupo veia "Error inesperado: msg is not
     // defined", y justo en el camino de fallo, que es el que menos se prueba.
     return sock.sendMessage(jid, {
-      text: `@${loser.split('@')[0]} ya no tiene los *${fmt(d.stake)}* que apostó. Duelo anulado.`,
+      text: `@${loser.split('@')[0]} apostó *${fmt(d.stake)}* y ya no los tiene. Duelo anulado por muerto de hambre.`,
       mentions: [loser],
     });
   }
@@ -179,7 +179,7 @@ async function cmdDuel(sock, msg, args, groupMeta) {
   // --- accept ---
   if (['aceptar', 'acepto', 'accept', 'ok', 'si', 'sí', 'vamos', 'dale'].includes(sub)) {
     const d = getPending(jid);
-    if (!d) return sock.sendMessage(jid, { text: 'No hay ningún duelo pendiente.' }, { quoted: msg });
+    if (!d) return sock.sendMessage(jid, { text: 'No hay ningún duelo que aceptar. A ti no te ha retado nadie.' }, { quoted: msg });
     const resolvedSender = resolveJid(sender, groupMeta?.participants);
     // El que retó no es un intruso: DUELO_AJENO le diría «a ti no te han
     // llamado» a quien abrió el duelo.
@@ -214,7 +214,7 @@ async function cmdDuel(sock, msg, args, groupMeta) {
     if (auraC < d.stake) {
       pending.delete(jid);
       return sock.sendMessage(jid, {
-        text: `@${d.challenger.split('@')[0]} ya no tiene *${fmt(d.stake)}* de aura (tiene *${fmt(auraC)}*). Duelo cancelado.`,
+        text: `@${d.challenger.split('@')[0]} retó por *${fmt(d.stake)}* y ahora tiene *${fmt(auraC)}*. Duelo cancelado por insolvente.`,
         mentions: [d.challenger],
       }, { quoted: msg });
     }
@@ -224,7 +224,7 @@ async function cmdDuel(sock, msg, args, groupMeta) {
   // --- decline / cancel ---
   if (['rechazar', 'rechazo', 'no', 'cancelar', 'cancel', 'decline', 'paso'].includes(sub)) {
     const d = getPending(jid);
-    if (!d) return sock.sendMessage(jid, { text: 'No hay ningún duelo pendiente.' }, { quoted: msg });
+    if (!d) return sock.sendMessage(jid, { text: 'No hay ningún duelo que rechazar. A ti no te ha retado nadie.' }, { quoted: msg });
     const resolvedSender2 = resolveJid(sender, groupMeta?.participants);
     const isTarget = sameUser(resolvedSender2, d.target);
     const isChallenger = sameUser(resolvedSender2, d.challenger);
@@ -234,12 +234,14 @@ async function cmdDuel(sock, msg, args, groupMeta) {
     pending.delete(jid);
     if (isTarget) {
       return sock.sendMessage(jid, {
-        text: `@${d.target.split('@')[0]} le saca el cuerpo al duelo de @${d.challenger.split('@')[0]}. Cobarde confirmado.`,
+        text: isOwner(d.target, false, groupMeta) || isMainOwner(d.target, false, groupMeta)
+          ? `@${d.target.split('@')[0]} pasa del duelo de @${d.challenger.split('@')[0]}. Ni para eso le vale.`
+          : `@${d.target.split('@')[0]} se caga encima y rechaza el duelo de @${d.challenger.split('@')[0]}.`,
         mentions: [d.target, d.challenger],
       }, { quoted: msg });
     }
     return sock.sendMessage(jid, {
-      text: `@${d.challenger.split('@')[0]} cancela su propio reto. Se arrepintió a tiempo.`,
+      text: `@${d.challenger.split('@')[0]} se raja de su propio reto. No ha hecho falta ni pegarle.`,
       mentions: [d.challenger],
     }, { quoted: msg });
   }

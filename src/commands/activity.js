@@ -122,9 +122,9 @@ async function cmdVs(sock, msg, args, groupMeta) {
   let verdict;
 
   if (ca === 0 && cb === 0) {
-    verdict = 'Ninguno de los dos habla. Empate técnico entre dos fantasmas.';
+    verdict = 'Cero a cero. Ninguno de los dos ha escrito una mierda. Pierde quien haya preguntado.';
   } else if (ca === cb) {
-    verdict = 'Empate exacto. Ni uno se deja ganar ni el otro afloja.';
+    verdict = 'Empate clavado. Que alguno mande un puto mensaje más, que esto no puede acabar así.';
   } else {
     const winNum = ca > cb ? numA : numB;
     const loseNum = ca > cb ? numB : numA;
@@ -198,7 +198,7 @@ async function cmdFantasmas(sock, msg, groupMeta) {
   users = soloMiembros(users, groupMeta);
 
   if (users.length < 3) {
-    await sock.sendMessage(jid, { text: 'No hay suficientes datos de actividad todavía. Hablad más.' }, { quoted: msg });
+    await sock.sendMessage(jid, { text: 'Aquí todavía no ha hablado casi nadie. Fantasmas sois todos.' }, { quoted: msg });
     return SIN_SERVICIO;   // no ha salido ningún ranking: no se cobra
   }
 
@@ -216,7 +216,7 @@ async function cmdFantasmas(sock, msg, groupMeta) {
     text += `*${i + 1}.* @${phone} — ${msgs}\n${roasts[i]}\n\n`;
     mentions.push(u.jid);
   });
-  text += '_Hablad más o seguid en la lista de la vergüenza._';
+  text += '_O escribís algo, o seguís dando asco en esta lista._';
 
   await sock.sendMessage(jid, { text: text.trimEnd(), mentions }, { quoted: msg });
 }
@@ -452,7 +452,7 @@ async function cmdInactivos(sock, msg, groupMeta, args = []) {
 
   if (!flojos.length) {
     return sock.sendMessage(jid, {
-      text: `Todo el mundo pasa de ${UMBRAL_INACTIVO} mensajes. Hoy no hay a quien echar.`,
+      text: `Todo el mundo pasa de ${UMBRAL_INACTIVO} mensajes. Hoy me quedo con las ganas de echar a alguien.`,
     }, { quoted: msg });
   }
 
@@ -546,7 +546,7 @@ async function purgaInactivos(sock, msg, groupMeta, args) {
     return sock.sendMessage(jid, {
       text: admins
         ? `Los únicos que no pasan de ${UMBRAL_INACTIVO} mensajes son admins. Quítales el admin primero.`
-        : `Todo el mundo pasa de ${UMBRAL_INACTIVO} mensajes. Hoy no hay a quien echar.`,
+        : `Todo el mundo pasa de ${UMBRAL_INACTIVO} mensajes. Hoy me quedo con las ganas de echar a alguien.`,
     }, { quoted: msg });
   }
 

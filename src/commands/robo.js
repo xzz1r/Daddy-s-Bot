@@ -1055,7 +1055,7 @@ async function robados(sock, msg, jid, sender) {
   if (!lista.length) {
     return sock.sendMessage(jid, {
       text: propio
-        ? 'Esta semana no te ha robado nadie.'
+        ? 'Esta semana no te ha robado nadie. O no se atreven o no les compensa.'
         : `A ${tag(quien)} no le ha robado nadie esta semana.`,
       mentions: propio ? [] : [quien],
     }, { quoted: msg });
@@ -1133,7 +1133,7 @@ async function topLadrones(sock, msg, jid, groupMeta) {
 
   if (!r.length) {
     return sock.sendMessage(jid, {
-      text: 'Esta semana no ha robado nadie. Un grupo de gente honrada, o de cobardes.',
+      text: 'Esta semana no ha robado nadie. O sois gente honrada o sois unos cagados.',
     }, { quoted: msg });
   }
 
@@ -1261,7 +1261,7 @@ async function cmdRobo(sock, msg, args, groupMeta) {
   if (auraV <= 0) {
     lastRob.delete(coolKey); // no robó: devuelve el cooldown
     return sock.sendMessage(jid, {
-      text: `@${target.split('@')[0]} no tiene aura que robar.`,
+      text: `@${target.split('@')[0]} no tiene ni un punto de aura. Hasta para robar eliges mal.`,
       mentions: [target],
     }, { quoted: msg });
   }

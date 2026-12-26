@@ -1248,7 +1248,7 @@ function hazAccion(nombre) {
     }
     if (sameUser(objetivo, quien)) {
       return sock.sendMessage(jid, {
-        text: 'A ti mismo no. Búscate a alguien.',
+        text: '¿A ti? Eso en tu casa, a solas y con la puerta cerrada.',
       }, { quoted: msg });
     }
 

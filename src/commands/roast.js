@@ -200,7 +200,7 @@ async function cmdRoast(sock, msg, groupMeta) {
 
   if (sameUser(target, sender)) {
     await sock.sendMessage(jid, {
-      text: 'Roastearte a ti mismo es un nivel de autodestrucción que ni el bot va a facilitar.',
+      text: '¿Que me meta contigo porque me lo pides tú? Eso se cobra por horas.',
     }, { quoted: msg });
     return SIN_SERVICIO;
   }

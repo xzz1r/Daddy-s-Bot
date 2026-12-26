@@ -17683,7 +17683,7 @@ console.log('CAPA87:' + JSON.stringify(quejas));
     exige(/decidirPurga\(\{/.test(botSrc87), 'bot.js ya no consulta la purga: un admin puede vaciar el grupo entero');
     exige(/esBot: isBotJid\(author\)/.test(botSrc87), 'la purga ya no exime al bot: se degradaría a sí mismo con sus propios baneos');
     exige(/esDelDueno: esOwnerAmplio\(author, authorPn, meta\)/.test(botSrc87), 'la purga ya no exime al dueño');
-    exige(/quitado[\s\S]{0,200}No he podido quitarle el rango/.test(botSrc87),
+    exige(/quitado[\s\S]{0,200}Quitadle el admin ya/.test(botSrc87),
       'el aviso da por hecho el degradado: si el bot no es admin, anunciaría un castigo que no ha ocurrido');
 
     if (fallos === antes) console.log(verde('   \u2713 a la quinta expulsion en cinco minutos se pierde el rango, y ni el bot ni el dueño caen en ella'));
@@ -29047,7 +29047,7 @@ const salen = (f) => [...new Set(Array.from({ length: 400 }, f))].sort();
         `*!fklist* enseña identificadores de dentro o quién vetó: ${j(r.lista)}`);
 
       // LO QUE NO SE SIRVE, NO SE COBRA.
-      exige(/No hay suficientes datos/.test(r.fantasmas.sale[0]?.texto) && r.fantasmas.cuesta <= 0, `*!fantasmas* cobra sin sacar ningún ranking: ${j(r.fantasmas)}`);
+      exige(/no ha hablado casi nadie/.test(r.fantasmas.sale[0]?.texto) && r.fantasmas.cuesta <= 0, `*!fantasmas* cobra sin sacar ningún ranking: ${j(r.fantasmas)}`);
       exige(/No hay canciones/.test(r.cachelist.sale[0]?.texto) && r.cachelist.cuesta <= 0, `*!cachelist* cobra por una lista vacía: ${j(r.cachelist)}`);
       exige(/No he podido mandar el gif/.test(r.gif.sale[0]?.texto) && r.gif.sale.length === 1 && r.gif.cuesta <= 0, `una acción que WhatsApp no deja mandar no devuelve lo cobrado: ${j(r.gif)}`);
 

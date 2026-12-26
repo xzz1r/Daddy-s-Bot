@@ -78,11 +78,11 @@ function anotarYRematar(grupo, key, jid, percent, nombreDe) {
   // un máximo, y el máximo más que "ya lo preguntaste".
   if (empate) {
     const otro = nombreDe ? nombreDe(empate.quien) : null;
-    return otro ? `Lo mismo que le salió a ${otro} hace un rato. Coincidencia o diagnóstico.` : null;
+    return otro ? `Lo mismo que le salió a ${otro} hace un rato. Buscaos un hotel.` : null;
   }
-  if (masAlto && mismoComando.length >= 2) return 'Lo más alto que ha salido hoy aquí. Que conste en acta.';
-  if (masBajo && mismoComando.length >= 2) return 'Lo más bajo del día. Alguien tenía que sostener el suelo.';
-  if (repite) return 'Y van dos hoy. El número no mejora por insistir.';
+  if (masAlto && mismoComando.length >= 2) return 'Lo más alto que ha salido hoy aquí. Los demás, a mirar y a aprender.';
+  if (masBajo && mismoComando.length >= 2) return 'Lo más bajo del día. Y mira que era difícil.';
+  if (repite) return 'Otra vez hoy. Qué obsesión con un puto número.';
   return null;
 }
 

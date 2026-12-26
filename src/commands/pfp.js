@@ -228,14 +228,14 @@ async function cmdPfp(sock, msg, args, groupMeta) {
   await reembolsar();
   return sock.sendMessage(jid, {
     text: restringida
-      ? `${tag} tiene la foto limitada a sus contactos. No es que no tenga: es que a este número no se la enseña. Reintentar no cambia nada.`
+      ? `${tag} solo enseña la foto a sus contactos, y yo no estoy entre ellos. Por mucho que insistas, no va a salir.`
       : tope === 'TOPE_DIARIO'
-      ? `Hoy ya he mirado todas las fotos que me deja el tope (es lo que evita que WhatsApp bloquee el número). La de ${tag}, mañana.`
+      ? `Por hoy he llegado al tope de fotos. La de ${tag}, mañana.`
       : tope
-      ? `Esta hora ya he mirado todas las fotos que me deja el tope (es lo que evita que WhatsApp bloquee el número). Prueba con ${tag} dentro de un rato.`
+      ? `He llegado al tope de fotos de esta hora. La de ${tag}, dentro de un rato.`
       : falloPasajero
       ? `No pude comprobar la foto de ${tag} ahora mismo (fallo de red). Prueba otra vez en un rato.`
-      : `${tag} no tiene foto de perfil visible, y el bot nunca la vio antes para guardarla.`,
+      : `${tag} no tiene foto a la vista, y yo no le he visto ninguna antes.`,
     mentions: [target],
   }, { quoted: msg });
 }
