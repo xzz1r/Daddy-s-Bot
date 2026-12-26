@@ -496,8 +496,8 @@ Un «cabrón» suelto al final no cuenta como género: es el registro del bot y 
 usa igual con cualquiera. Quedan fuera de la regla los comandos que van de
 género a propósito (`!masculinidad`, `!feminidad`, `!gay`, `!maricon`,
 `!femboy`, `!puta`, `!guarra`, `!linda`, `!lindo`, `!fea`, `!gorda`, `!incel` y `!mog`), los pools de `!fuck`, `!anal`,
-`!cum` y `!spank`, y los piropos de `!piropo`, que el dueño quiere así (y no se reescriben: se
-hizo una vez y los mandó volver). La capa
+`!cum` y `!spank`, y los piropos de `!piropo`, que el dueño quiere así (y no se reescriben, ni
+los de `!rizz` y `!wingman`: se hizo una vez y los mandó volver). La capa
 44 del check se queda corta: en las acciones mira
 «%V se queda quieto» y el «lo» que va por %V, pero no el «la», y en el resto
 caza «eres el que», «eres el tío que» y el artículo de tío delante de un
