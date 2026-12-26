@@ -21527,6 +21527,17 @@ const manda = async (quien, tipo, opciones) => {
       if (RIZZ[tr].length !== quiere) fuera.push(`rizz.${tr}=${RIZZ[tr].length} (tocan ${quiere})`);
     }
     exige(fuera.length === 0, `tramos fuera del tamaño que fijó el dueño: ${fuera.slice(0, 6).join(' · ')}`);
+
+    // 1b) El número va encima de la frase: un tramo bajo es de 0 a 30, y el de
+    //     abajo de !ship, de 0 a 9. «es 24% rata» y debajo «Cero.» se contradice
+    //     (26 dic: eran 32 frases en los % y 18 en !ship).
+    const CIFRA = /^\s*(cero|nulo|cien|ni un punto|ningún punto)\b/i;
+    const shipJs = fs.readFileSync(path.join(R, 'src/commands/ship.js'), 'utf8');
+    const deShip = (/\n {2}zero: \[([\s\S]*?)\n {2}\]/.exec(shipJs) || ['', ''])[1].split('\n').map((l) => l.trim().replace(/^['"`]/, '')).filter(Boolean);
+    exige(deShip.length >= 20, `no se leen las frases del tramo de abajo de !ship (${deShip.length})`);
+    const mienten = deShip.filter((f) => CIFRA.test(f));
+    for (const cfg of [...Object.values(LAB), RIZZ]) for (const tr of ['high', 'mid', 'low']) mienten.push(...((cfg && Array.isArray(cfg[tr]) && cfg[tr]) || []).filter((f) => CIFRA.test(f)));
+    exige(!mienten.length, `una frase dice otra cifra que la que lleva encima: «${(mienten[0] || '').slice(0, 80)}»`);
     // Las 25 van a la paliza: high en los peyorativos, low en los positivos, y
     // feminidad al high por su tirada propia.
     exige(tramoPrincipal('puta') === 'high' && tramoPrincipal('linda') === 'low'

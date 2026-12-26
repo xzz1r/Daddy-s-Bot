@@ -127,6 +127,10 @@ Todos siguen exactamente tres pasos:
 Fronteras cerradas: 65 es `high` y 30 es `low`. No hay huecos. El alto
 empezaba en 70; el dueño lo bajó a 65 el 18 oct.
 
+**La frase no dice la cifra**, que ya va encima: un `low` puede ser un 24 %, y
+«es 24% rata» con un «Cero.» debajo se contradice. Lo mismo en `!ship`, donde
+`zero` va de 0 a 9 y solo `perfect` es un 100 exacto (26 dic; capa 120).
+
 ### 3.2. La polaridad: `goodIsHigh`, lo más importante
 
 Cada comando declara si sacar **alto** es bueno o malo. Esto decide si una frase
