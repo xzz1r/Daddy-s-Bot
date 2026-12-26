@@ -3750,6 +3750,10 @@ const di=async(quien,texto,extra)=>{
     if (n < 140) { fallos++; console.log(rojo(`   ✗ solo quedan ${n} frases con apelativo de dominancia: el dueño las quiere (la mitad de las 337 de antes)`)); }
     const enviados = [];
     const falso = { sendMessage: async (j, c) => { enviados.push(c.text || c.caption); }, user: { id: 'x' } };
+    // Los que abren las frases de % (26 dic): tampoco le llegan al tier dueño.
+    for (const [de, a] of [['x\n\nAy, mi pequeño: te crees', 'x\n\nTe crees'], ['Ven aquí, pequeña: metes tripa', 'Metes tripa'], ['Eh, cabrón: vas', 'Eh, cabrón: vas']]) {
+      if (V.quitarApelativo(de) !== a) { fallos++; console.log(rojo(`   ✗ al tier dueño le llega «${V.quitarApelativo(de)}» y tocaba «${a}»`)); }
+    }
     const envuelto = V.sinApelativo(falso);
     await envuelto.sendMessage('g', { text: 'No llegas ni a eso, pequeña.' });
     await envuelto.sendMessage('g', { text: '¿Otra vez aquí, mi niña?' });

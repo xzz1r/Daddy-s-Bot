@@ -146,7 +146,13 @@ has acortado demasiado y ahora las frases no tienen ni puta gracia»). Un repaso
 las había dejado en 15. Cada una es una escena de humor negro: lo que hace la
 persona, un detalle concreto y el golpe al final, vulgar y sin piedad, más
 bestia cuanto peor es el %. El halago también es guarro, pero no insulta a quien
-lo recibe. **No se vuelven a acortar**: la capa 120 mide la media. `!rizz`
+lo recibe. **No se vuelven a acortar**: la capa 120 mide la media. Y con carisma (dueño, 26 dic: «le falta carisma al bot, decir eh cabrón,
+el cabrón de, mi colega, mi pequeño»): una de cada tres le habla a la persona
+antes del golpe («Eh, cabrón», «Mira, colega», «Ay, mi pequeño», «El cabrón de
+@…»), variado y sin repetir el mismo más de tres veces por tramo. Solo en las
+dinámicas de %. En las que valen para cualquiera, los neutros (figura, fiera,
+criatura, máquina, bicho). «Mi pequeño» y compañía no le llegan al tier dueño
+(`src/utils/vocativo.js`). `!rizz`
 también va largo: son sus frases de antes, alargadas. `!piropo` y `!wingman` no se
 tocan («no toques ni piropo ni wingman, solo Rizz»).
 
@@ -837,7 +843,8 @@ cargar enteros en RAM. Capas 127 y 43. Ver `MOTOR.md`.
 
 «…, pequeña.», «…, mi niña.», «…, princesa.» y el resto al final de las
 frases los quiere el dueño. Se borraron todos el 8 oct y pidió recuperarlos a
-la mitad (10 oct). No se quitan ni se añaden más. Al tier dueño no le llegan:
+la mitad (10 oct). No se quitan ni se añaden más, salvo los que abren las frases de
+% (dueño, 26 dic). Al tier dueño no le llegan:
 `src/utils/vocativo.js` los quita por el camino. La capa 12d lo vigila.
 
 ## Analogías: CERRADO

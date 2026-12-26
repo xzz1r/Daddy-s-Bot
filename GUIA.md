@@ -443,8 +443,9 @@ frase, una línea: lo que necesita párrafo se queda fuera.
 las frases no tienen ni puta gracia»). Las de `!puta`, `!maricon`, `!linda`,
 `!rizz` y compañía van largas: 25 palabras de media como mínimo en cada tramo. Son una
 escena de humor negro en dos o tres frases: lo que hace la persona, un detalle
-concreto y el golpe al final, vulgar y sin piedad. No se rellenan con adjetivos
-ni se acortan. La capa 120 mide la media.
+concreto y el golpe al final, vulgar y sin piedad. Una de cada tres abre hablándole a la
+persona («Eh, cabrón», «Mira, colega», «El cabrón de [nombre]»…). No se rellenan
+con adjetivos ni se acortan. La capa 120 mide la media.
 
 > «De ganador, el discurso. De resultado, una puta nada.»
 > «Prometes mucho y sostienes una mierda. Lo que cuenta es lo que sostienes. Tú

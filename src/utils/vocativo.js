@@ -14,6 +14,12 @@ const { isOwner } = require('./wa');
 const APELATIVOS = ['pequeña', 'chiquitina', 'muñeca', 'princesa', 'reina', 'mi niña', 'cosita', 'gatita', 'bebé', 'muñequita'];
 const RE_APELATIVO = new RegExp(`, (?:${APELATIVOS.join('|')})(?=[.!?…]|$)`, 'g');
 
+// Los que abren o van dentro de las frases de % («Ay, mi pequeño: …», dueño,
+// 26 dic). Al tier dueño tampoco le llegan: se quita solo el apelativo. Los
+// demás («Eh, cabrón», «Mira, colega») sí, que esos no son de dominancia.
+const RE_APERTURA = /, (?:mi pequeñ[oa]|pequeñ[oa]|princeso|princesa|criatura)(?=[:,])/g;
+const RE_AY = /(^|\n)(Ay|Oye|Ven aquí|Mira|Eh)[:,] (\S)/g;
+
 function voc(jid, fromMe, groupMeta, palabra) {
   try { if (isOwner(jid, fromMe, groupMeta)) return ''; } catch { return ''; }
   const p = Array.isArray(palabra) ? palabra[Math.floor(Math.random() * palabra.length)] : palabra;
@@ -28,7 +34,9 @@ function apel(palabra) {
 }
 
 function quitarApelativo(texto) {
-  return typeof texto === 'string' ? texto.replace(RE_APELATIVO, '') : texto;
+  return typeof texto === 'string' ? (RE_APERTURA.lastIndex = 0, RE_APERTURA.test(texto))
+    ? texto.replace(RE_APELATIVO, '').replace(RE_APERTURA, '').replace(RE_AY, (t, i, p, l) => i + l.toUpperCase())
+    : texto.replace(RE_APELATIVO, '') : texto;
 }
 
 function sinApelativo(sock) {
