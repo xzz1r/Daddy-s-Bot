@@ -750,7 +750,8 @@ respuesta y gastaba el cupo de perfiles.
 ## !autoaccept: nadie se queda en la puerta sin que se sepa por qué
 
 El dueño (26 dic): «no acepta automáticamente». Cuatro fallos, reproducidos con
-el ritmo puesto; cuál le tocó en la VPS no se sabe. Lo que no cabe entero en el
+el ritmo puesto; el de su VPS fue el tope por hora de un número recién vinculado (`npm run
+estado`: «1 esperando y 0 aprobadas… tope por hora alcanzado (30)»). Lo que no cabe entero en el
 tope por hora se manda por partes (**el tope no se sube**). Lo que WhatsApp ya
 contestó (409, 404) no se vuelve a pedir en cada repaso, que se comía el cupo.
 Una respuesta vacía no es un sí. Y una lista que no se puede leer se apunta y

@@ -5143,7 +5143,7 @@ const di=async(quien,texto,extra)=>{
         const conCola = {
           user: { id: BOTB },
           groupRequestParticipantsList: async () => [{ jid: 'a@s.whatsapp.net' }, { jid: 'b@s.whatsapp.net' }, { jid: 'c@s.whatsapp.net' }],
-          groupRequestParticipantsUpdate: async () => [],
+          groupRequestParticipantsUpdate: async (g, l) => l.map((jid) => ({ jid, status: '200' })),
           sendMessage: async (j, c) => { t = c.text || ''; return {}; },
         };
         await cmdAutoAceptar(conCola,
@@ -5201,8 +5201,7 @@ const di=async(quien,texto,extra)=>{
           'la lista de avisos de solicitud ya no cubre el 144 y el 172: el 144 es el caso normal, pedir entrar por el enlace');
         exige(/avisarSolicitudNueva[\s\S]{0,1200}?aceptarPendientes\(sock, grupo\)/.test(botSrc),
           'el aviso aprueba por su cuenta en vez de usar la lista de solicitudes, que es la que da el JID con el formato bueno');
-        exige(/avisarSolicitudNueva[\s\S]{0,600}?clearTimeout\(autoAcceptPendiente\.get\(grupo\)\)/.test(botSrc),
-          'sin juntar las rafagas: cinco solicitudes de golpe lanzan cinco barridos contra WhatsApp');
+        // Que cinco solicitudes de golpe sean UN barrido se prueba de verdad en la 196.
       }
 
       // Y UN 'ninguna aprobada' HABIENDO COLA SE DICE COMO FALLO, no como
@@ -29594,6 +29593,14 @@ const pone = async (texto, yo = GENTE[turno++]) => {
         bot._avisarSolicitudNueva({ key: { remoteJid: G5 }, messageStubType: 172, messageStubParameters: ['{}', 'revoked'] });
         await new Promise((s) => { reloj(s, 80); });
         exige(tarde.lecturas === 0, 'una solicitud retirada hace barrer la cola');
+        // Cinco avisos de golpe son un solo barrido.
+        const racha = mundo(false, ids(5, '60'));
+        bot._sockDePrueba(racha.sock);
+        for (let i = 0; i < 5; i++) bot._avisarSolicitudNueva({ key: { remoteJid: G5 }, messageStubType: 144, messageStubParameters: [] });
+        for (let i = 0; i < 50 && racha.quedan(); i++) await new Promise((s) => { reloj(s, 20); });
+        await new Promise((s) => { reloj(s, 100); });
+        exige(racha.lecturas === 1 && racha.quedan() === 0, `sin juntar las rafagas: cinco solicitudes de golpe lanzan ${racha.lecturas} barridos contra WhatsApp y quedan ${racha.quedan()}`);
+        bot._sockDePrueba(tarde.sock);
         const lee = tarde.sock.groupRequestParticipantsList;
         tarde.sock.groupRequestParticipantsList = async () => { const l = await lee(); if (tarde.lecturas === 1) tarde.llega('500001'); return l; };
         bot._avisarSolicitudNueva({ key: { remoteJid: G5 }, messageStubType: 144, messageStubParameters: [] });
