@@ -391,11 +391,13 @@ claro:
   nov): eso no es guarro, es cursi.
 - **Cada una cuenta algo que pasa.** Una persona haciendo una cosa concreta y el
   golpe al final. Si la frase solo opina, no está acabada.
-- **El halago tampoco es cursi.** El podio, las rachas y los bonos van con
-  chulería y con morbo, sin veneno: «hay quien te lee con una sola mano», no
-  «eres el alma del grupo».
+- **El halago tampoco es cursi, ni babea.** El podio, las rachas y los bonos van
+  con chulería y con morbo, sin veneno: «hay quien te lee con una sola mano», no
+  «eres el alma del grupo». El bot da el veredicto, no se arrodilla: que le ponga
+  a él o que le eche de menos es de lameculos.
 - **El mismo chiste, una vez en todo el bot**, no una vez por pool. Antes de
-  escribir uno se busca su palabra clave en `src/`.
+  escribir uno se busca su palabra clave en `src/`. El remate «en la cama, igual»
+  ya está gastado: quedan unas pocas y no se añade ninguna.
 
 ### Lo que tiene que tener
 

@@ -88,7 +88,7 @@ const LLENO = [
   'No cabe más. Gástalo, cabrón, que a la tumba no te lo vas a llevar.',
   'No cabe. Un banco por persona, y el tuyo ya no admite ni una moneda.',
   'Sin sitio. Si tienes tanto, ya puedes ir comprando escudo para lo de fuera.',
-  'Lleno. Tienes más aura de la que te cabe en el banco, y lo que sobra, a la vista.',
+  'Lleno. No te entra más ni escupiendo.',
 ];
 
 // No llega al mínimo o no tiene saldo suficiente.

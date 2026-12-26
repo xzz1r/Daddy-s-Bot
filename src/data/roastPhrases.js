@@ -93,7 +93,7 @@ const COMBINED_INACTIVE = [
   '%N, me he leído tu bio y todos tus mensajes. He tardado lo mismo.',
   '%N, tú aquí has venido a mirar. Ponlo en la bio, que hay gente que paga por eso.',
   '«%B». Muy bien, %N. ¿Y qué más? Porque llevamos esperando desde que entraste.',
-  '%N, la bio promete mucho y luego no hay nada. Follando te pasará igual.',
+  '%N, la bio promete mucho y luego no hay nada. Devuélveme los cuatro segundos.',
   '%N, la bio la escribiste con ganas. Aquí escribes como si te cobraran por letra.',
   'Con esa bio y lo poco que hablas, %N, o escondes un cadáver o eres el cadáver.',
   '%N, tus mensajes caben en la bio. Y sobra sitio para una disculpa.',

@@ -253,7 +253,7 @@ let AVISO_PURGA = [
   'Os he tenido que buscar en la lista de miembros. En el chat no había ni rastro.',
   'No habéis abierto la boca ni para bostezar.',
   'Vuestra relevancia en el grupo, calculada dos veces por si acaso: cero.',
-  'Habéis pasado por el grupo sin que nadie os mencione ni para insultaros. Ni eso os habéis ganado.',
+  'No sé si estáis callados o atragantados. Por si acaso, os doy en la espalda con el pie.',
   'Podéis hablar, que no estáis en la sala de espera del dentista.',
   'Un bot de spam aporta más que vosotros. Y a ese por lo menos lo puedo bloquear.',
   'Os leéis el grupo entero cada día como mirones de mierda y no soltáis ni un puto jaja.',

@@ -162,7 +162,7 @@ const SOLO_ADMINS = [
   'No eres admin ni lo vas a ser. Haz el duelo rapidito, que molesta.',
   'Tocar lo de los admins es lo más cerca que vas a estar de tocar a alguien.',
   'Das órdenes sin rango y los admins se parten el culo contigo. Sigue, que es gratis.',
-  'Tienes las mismas opciones de ser admin que de follar este año: cero.',
+  'Para mandar hay que dar miedo o dar ejemplo. Tú das asco.',
   'Aquí el rango se gana, y tú no has ganado ni una puta discusión en tu vida.',
   'Has llamado a la puerta de los admins. Se han hecho los dormidos.',
   'Eso es cosa de admins. Lo tuyo es hacer bulto en la lista de participantes.',
@@ -171,7 +171,7 @@ const SOLO_ADMINS = [
   'No tienes rango, NPC de mierda. Tienes un móvil y la cara dura de intentarlo.',
   'Para esto hace falta rango, y te falta eso, cerebro y un puto amigo en el grupo.',
   'Te dejan estar. No confundas que te dejen estar con que te quieran.',
-  'Con ganas no se abre nada. Eso ya te lo habrán dicho en la cama.',
+  'Con ganas no se manda. Con ganas se mea, y para eso tienes el baño.',
 ];
 
 // Se ha puesto a si mismo de objetivo. Se lee en el grupo.
@@ -203,7 +203,7 @@ const A_TI_MISMO = [
   'Eres la única persona que no te ha dicho que no, y aun así no te sale.',
   'Menciona a otra persona. A ti no te quiero ni para insultarte.',
   'Eso va para otra persona. Tú ya te jodes sin ayuda.',
-  'Contra ti no. Se te nota que te sobra tiempo y te falta follar.',
+  'Contra ti no. Si quieres que te duela, relee lo que escribes.',
   'Te quieres dar caña a ti. Normal: eres lo único que se deja tocar por ti.',
   'A ti no. Ya te dio la vida lo tuyo, y se quedó a gusto.',
 ];
@@ -235,7 +235,7 @@ const AL_BOT = [
   'Tu cerebro de mierda le ha respondido al bot. Responde a la persona que querías.',
   'Has respondido al bot. Con otra neurona lo ves, pero ya tenías las dos ocupadas.',
   'A mi mensaje no, subnormal: responde al de la persona. Ni eso te entra en la puta cabeza.',
-  'Respondes al bot sin mencionar a nadie, idiota. Lo básico no te cabe en el cerebro.',
+  'Respondes al bot sin mencionar a nadie, idiota. ¿A quién le querías dar, al aire?',
   'Me has respondido a mí, que soy el bot. Tienes el puto cerebro apagado, pequeña.',
 ];
 
@@ -276,7 +276,7 @@ const CONTRA_UN_ADMIN = [
   'Ese mute rebota, y te da en toda tu cara de gilipoyas.',
   'Estáis al mismo nivel. A ti ya se te ve de puntillas.',
   'Le has tirado el mute a otro admin, pedazo de mierda. No entra, y ahora te tiene fichado.',
-  'Golpe de estado entre admins. Ha durado lo que tú en la cama: nada.',
+  'Golpe de estado entre admins. Ha fallado, y yo de ti no le daba la espalda.',
   'Tu rango llega hasta donde empieza el suyo. El resto del camino, de rodillas.',
   'Un admin contra otro. Yo me descojono, y tú te quedas sin mute y sin cara.',
   'Mute denegado. Díselo a la cara, cobarde, que para eso la tienes tan dura.',
@@ -317,7 +317,7 @@ const DUELO_AJENO = [
   'Se van a partir la cara entre dos. El trío lo pides antes, y con más gracia.',
   'Esa aura no es tuya, buitre de mierda, y ese duelo tampoco.',
   'Con esos puños no aceptas un duelo ajeno. Abres un yogur, y con ayuda.',
-  'Deja pelear a quien tiene con quién. Tú no tienes ni con quién follar.',
+  'Deja pelear a quien tiene con quién. Tú vete a pegarte con una puerta, y pierde.',
   'Contestas a retos que no son tuyos. Lo siguiente es saludar a los anuncios.',
   'Llegas a un duelo ajeno sin que nadie te espere, como a todas partes.',
 ];
@@ -354,7 +354,7 @@ const PURGA_ADMIN = [
   'El grupo no es tuyo, cabrón. El admin tampoco, desde hace un segundo.',
   'Ser admin no era echar a quien te cayera mal. Ahora me caes mal tú a mí.',
   'A quien juega así con el botón no se le avisa: se le corta la luz.',
-  'Te has creído Dios con un botón. Dios, al menos, descansó el domingo.',
+  'Te has creído Dios con un botón. Ahora eres un mortal con el dedo cansado.',
   'Le has cogido gusto a echar gente, pedazo de mierda, y se te ha acabado el juguete.',
   'Querías quedarte a solas en el grupo. Quédate a solas con tu cara, y sin admin.',
   'El poder te ha sentado como el tequila. Te he quitado el vaso.',

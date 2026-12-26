@@ -108,7 +108,7 @@ const DUELO_REVANCHA = [
   '%D %V le quitó %C a %A. Hoy %A se lo cobra con intereses y %V se queda mirando la cuenta.',
   '%A perdió %C contra %V %D y hoy se los ha cobrado. A %V le queda la captura.',
   '%V ganó %D. Hoy %A le ha bajado los humos y el saldo a la vez.',
-  '%V ganó %D y se lo creyó. Hoy %A le ha bajado de la nube a hostias.',
+  '%V ganó %D y todavía lo estaba contando. Hoy %A le ha quitado el aura y la anécdota.',
   'Cobrado lo de %D. %A recupera lo suyo y %V recupera la cara de siempre.',
   '%V le ganó a %A %D y ya se veía viviendo de los dados. Hoy le toca pedir.',
   '%V pensó que lo de %D se iba a repetir. %A le ha quitado la idea, el aura y la tontería de una sola hostia.',

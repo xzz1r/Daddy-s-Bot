@@ -243,17 +243,17 @@ const AURA_LINES = [
   'Cada !aura es una tirada. El número lo pone la suerte y la cara de gilipoyas la pones tú.',
   'Hay hitos de mensajes que pagan extra. Habla más y piensa menos, que lo segundo no paga.',
   'Quien escribe cobra. Quien mira, que se traiga palomitas.',
-  'En la tienda hay escudo, ganzúa y cebo. Vergüenza no vendemos, y mira que te haría falta.',
+  'En la tienda hay escudo, ganzúa y cebo. Cómpralos con tu aura, que con la cara no te fían.',
   'Tu saldo lo puede mirar cualquiera con un comando. Métele algo, que da apuro.',
   'Lo que tienes lo has escrito, lo has robado o te ha tocado en los dados. Mérito, lo justo.',
-  'Los fantasmas no ven un punto. Ni aquí ni en la cama.',
+  'Los fantasmas no ven un punto, ni una caña, ni un puto gracias.',
   'Robar sale bien a veces y escribir sale bien siempre. Tú vas a robar igual, porque eres así.',
   'Ahí tienes las cifras de hoy. Míralas otra vez, a ver si suben por pena.',
   'Las excusas no puntúan. Lástima, porque ahí irías en cabeza.',
   'La racha es venir todos los días y cumplir. Justo lo que no has hecho nunca con nadie.',
   'El aura no se puede fingir. Los orgasmos y tu felicidad en las historias, sí.',
   'Puedes ganar aura desde el váter. Es el único sitio donde cagarla sale rentable.',
-  'El banco cobra por meterla y por sacarla. Hablo del aura.',
+  'Lo que guardas en el banco no te lo roban en la calle. Ya te robo yo en la ventanilla.',
 ];
 
 // !casino / !aura hoy — progreso diario de aura del que lo pide

@@ -65,7 +65,7 @@ const FIEL_LOW = [
   'Te cuentan un secreto y al rato ya lo sabe gente que ni conoce a quien te lo contó.',
   '[nombre] dice que ayuda con la mudanza y a esa hora está subiendo historias desde una piscina.',
   'Te vas de la cena antes del postre y sin pagar tu parte, y luego preguntas qué tal fue.',
-  'Cambias de bando en una bronca según quién tenga más gente detrás. Tu lealtad la decide un recuento.',
+  'Te dejan vigilando un bolso y al volver faltan el bolso y tú.',
   '[nombre] tiene capturas de todos sus amigos guardadas por si algún día hacen falta. Ya han hecho falta.',
   'Celebras tu cumpleaños con la gente que les cae mal a tus amigos, y dejas que se enteren por las historias.',
   'Prometes que vas y a la hora te inventas una fiebre. La fiebre sale luego en una foto de discoteca.',
