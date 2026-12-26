@@ -337,7 +337,9 @@ Ver `MOTOR.md`; capa 179.
 Con un enlace de YouTube, Spotify o Apple Music suena esa canción, el enlace se
 borra como el de `!tt` y no castiga a nadie (24 dic: el antilink expulsaba por
 usarlo). Un comando nuevo que acepte enlaces va en `CMD_REDES`, o pasa otra vez.
-Capa 194.
+Capa 194. Ese cambio rompió pedirla **por su nombre** dos días (26 dic) con la
+puerta en verde: la 194 no pasaba por el bajador de verdad. La 197 lo recorre
+entero y solo finge la red; si se toca `!play`, que siga así.
 
 ## Al tier dueño, el admin de vuelta al momento
 

@@ -158,7 +158,7 @@ if (!fs.existsSync(envPath)) {
     const intentos = (x) => (x.intentos || []).slice(0, 3).map((i) => `«${i.titulo || i.id}» → ${i.motivo}`).join('; ');
     if (fallidas.length) {
       const u = fallidas[fallidas.length - 1];
-      aviso(`!play: ${fallidas.length} canción(es) sin salir en 24 h; la última, «${u.consulta}»: ${POR[u.causa] || u.causa}${intentos(u) ? ` (${intentos(u)})` : ''}`,
+      aviso(`!play: ${fallidas.length} canción(es) sin salir en 24 h; la última, «${u.consulta}»: ${POR[u.causa] || u.causa}${intentos(u) ? ` (${intentos(u)})` : u.motivo ? ` (no llegó a probar ninguna subida: «${u.motivo}»)` : ''}`,
         'pásale esta línea a quien mantenga el bot');
     }
     if (salvadas.length) {

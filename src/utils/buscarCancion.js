@@ -465,7 +465,12 @@ function duracionDeVerdad(segundos) {
 // `segundos` es lo que dura la canción cuando se sabe de antemano, porque venía
 // en un enlace de Spotify o de Apple Music (24 dic): manda sobre lo que se deduce
 // de los resultados, y lo que dura justo eso es la misma grabación.
-function ordenar(consulta, candidatos, { segundos: exactos = null } = {}) {
+//
+// `pista` llega a null cuando la canción se pide por su nombre. Con un valor por
+// defecto en los argumentos no bastaba (solo salta con undefined): del 24 al 26 de
+// diciembre todo *!play* por nombre se cayó aquí. Capa 197.
+function ordenar(consulta, candidatos, pista = null) {
+  const exactos = pista?.segundos || null;
   const { estrictas: pedidas, opcionales } = palabrasDeConsulta(consulta);
   // La frase entera, con sus artículos: «la bachata» está en «La Bachata -
   // Manuel Turizo» y no en «Bailando Bachata».

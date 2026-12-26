@@ -29617,6 +29617,71 @@ const pone = async (texto, yo = GENTE[turno++]) => {
     if (fallos === antes196) console.log(verde('   ✓ entra lo que cabe, lo ya contestado no gasta cupo, sin respuesta no es un sí, y lo que falla queda apuntado'));
   }
 
+  // ── 197. *!play* POR SU NOMBRE, DE PRINCIPIO A FIN (26 dic) ──────────────
+  //
+  // El 24 de diciembre se rompió pedir una canción por su nombre y la puerta
+  // salió en verde: la 194 cambia el bajador entero por uno de mentira, y el
+  // fallo estaba entre el comando y ese bajador. Aquí solo es de mentira la red.
+  {
+    console.log('\n197. *!play* POR SU NOMBRE, DE PRINCIPIO A FIN');
+    const antes197 = fallos;
+    const exige = (cond, queja) => { if (!cond) { fallos++; console.log(rojo(`   ✗ ${queja}`)); } };
+    const GUION_197 = String.raw`
+const { Readable } = require('stream'), axios = require('axios');
+const pedidos = [];
+let rompe = false;
+axios.get = async (url) => {
+  if (url.startsWith('https://www.youtube.com/results')) throw new Error('sin red');
+  if (url.startsWith('https://api.falsa/dl?id=')) { const id = url.split('=')[1]; pedidos.push(id); return { data: rompe ? { status: 'fail', msg: 'no se puede' } : { status: 'ok', link: 'https://cdn.falsa/' + id + '.mp3', title: 'Cancion ' + id, duration: 169 } }; }
+  if (url.startsWith('https://cdn.falsa/')) return { data: Readable.from([Buffer.alloc(5000, 1)]) };
+  if (url === 'https://open.spotify.com/embed/track/0wwPcA6wtMf6HUMpIRdeP7') return { status: 200, headers: {}, data: '<script id="__NEXT_DATA__" type="application/json">' + JSON.stringify({ props: { pageProps: { state: { data: { entity: { type: 'track', name: 'Otra Mas', artists: [{ name: 'Alguien' }], duration: 200000 } } } } } }) + '</script>' };
+  throw new Error('red cortada: ' + url);
+};
+const D = require('./src/utils/downloader'), A = require('./src/utils/auraStore');
+D._conBusquedaYtDlp(async (q) => (/fantasma/.test(q) ? [] : [['aaaaaaaaaaa', q + ' (Official Video)', 169], ['bbbbbbbbbbb', q + ' (Lyrics)', 170]].map(([id, titulo, segundos], pos) => ({ id, titulo, canal: 'Canal', segundos, vistas: 1e6 - pos, pos }))));
+const { cmdPlay } = require('./src/commands/music');
+const G = '120363000000197000@g.us';
+let n = 0;
+const pone = async (texto) => {
+  const yo = '34600197' + String(100 + (++n)) + '@s.whatsapp.net', salen = [];
+  pedidos.length = 0;
+  await A.addAura(G, yo, 5000);
+  const sock = { user: { id: '34600000197@s.whatsapp.net' }, sendMessage: async (j, c) => { salen.push(c.audio ? 'AUDIO' : c.delete ? 'BORRA' : c.text); return { key: { id: 'B' + n, remoteJid: j } }; } };
+  await cmdPlay(sock, { key: { remoteJid: G, participant: yo, fromMe: false, id: 'M' + n }, message: { conversation: texto } }, texto.split(' '), { id: G, participants: [] });
+  return { suena: salen.includes('AUDIO'), dice: salen.filter((x) => x !== 'AUDIO').at(-1) || '', pedidos: [...pedidos] };
+};
+(async () => {
+  await require('./src/utils/state').initState();
+  const r = { nombre: await pone('make it to the morning partynextdoor'), una: await pone('ferxxo 100'), youtube: await pone('https://youtu.be/ccccccccccc'), spotify: await pone('https://open.spotify.com/track/0wwPcA6wtMf6HUMpIRdeP7'), nada: await pone('fantasma') };
+  rompe = true;
+  r.servicio = await pone('otra que no baja');
+  await D._esperarFallos();
+  r.apuntados = D.fallosPlay(1).map((x) => [x.causa, (x.intentos || []).length]);
+  console.log('R197' + JSON.stringify(r)); process.exit(0);
+})().catch((e) => { console.log('R197' + JSON.stringify({ error: String(e && e.stack || e) })); process.exit(0); });
+`;
+    const caja = fs.mkdtempSync(path.join(os.tmpdir(), 'nombre197-'));
+    try {
+      fs.cpSync(path.join(R, 'src'), path.join(caja, 'src'), { recursive: true });
+      for (const d of ['data', 'temp']) fs.mkdirSync(path.join(caja, d));
+      fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
+      fs.copyFileSync(path.join(R, 'package.json'), path.join(caja, 'package.json'));
+      fs.writeFileSync(path.join(caja, 'guion.js'), GUION_197);
+      const out = spawnSync('node', ['guion.js'], { cwd: caja, encoding: 'utf8', timeout: 60000, env: { ...process.env, RAPIDAPI_KEY: 'falsa', RAPIDAPI_HOST: 'api.falsa', OWNER_NUMBER: '33600000197', CO_OWNERS: '', LOG_LEVEL: 'error' } });
+      const l = (out.stdout || '').split('\n').find((x) => x.startsWith('R197'));
+      const r = l ? JSON.parse(l.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
+      if (r.error) throw new Error(String(r.error).split('\n').slice(0, 3).join(' '));
+      const j = (x) => JSON.stringify(x);
+      for (const k of ['nombre', 'una']) exige(r[k].suena && r[k].pedidos.join() === 'aaaaaaaaaaa', `pedir una canción por su nombre no la baja (${k}): ${j(r[k])}`);
+      exige(r.youtube.suena && r.youtube.pedidos.join() === 'ccccccccccc', `pedirla con su enlace de YouTube no la baja: ${j(r.youtube)}`);
+      exige(r.spotify.suena && r.spotify.pedidos.length === 1, `pedirla con su enlace de Spotify no la baja: ${j(r.spotify)}`);
+      exige(!r.nada.suena && /No encontré esa canción/.test(r.nada.dice), `lo que no existe no se dice como tal: ${j(r.nada)}`);
+      exige(!r.servicio.suena && /No pude bajar/.test(r.servicio.dice) && r.servicio.pedidos.length === 2, `si el servicio no puede con una subida, no se prueba la otra: ${j(r.servicio)}`);
+      exige(j(r.apuntados) === '[["no-encontrada",0],["no-baja",2]]', `los fallos de *!play* no quedan bien apuntados: ${j(r.apuntados)}`);
+    } catch (err) { exige(false, `no pude probarlo: ${String(err.stack || err).split('\n').slice(0, 3).join(' ')}`); } finally { fs.rmSync(caja, { recursive: true, force: true }); }
+    if (fallos === antes197) console.log(verde('   ✓ por su nombre o con su enlace, la canción se busca, se baja y suena'));
+  }
+
   }
 
   alFinal = true;
