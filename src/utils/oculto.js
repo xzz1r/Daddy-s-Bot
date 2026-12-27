@@ -28,9 +28,20 @@
 
 const config = require('../config');
 const logger = require('./logger');
-const { getSender, isOwner, isMainOwner, isBotAdmin, dueñoEnPrivado, canonicalJid, bareJid } = require('./wa');
+const { getSender, isOwner, isMainOwner, isBotAdmin, isBotJid, dueñoEnPrivado, canonicalJid, bareJid } = require('./wa');
 
 const enUnGrupo = (msg) => String(msg?.key?.remoteJid || '').endsWith('@g.us');
+
+// ¿LO LEE ALGUIEN MÁS? En un grupo, siempre. Y en el chat de otra persona, cuando la
+// orden se escribe desde el propio número del bot (27 dic): se contestaba ahí mismo,
+// delante de ella. El chat del bot consigo mismo y los de las líneas del dueño son
+// suyos; el de un co-dueño, no.
+function loLeeOtro(sock, msg) {
+  if (enUnGrupo(msg)) return true;
+  const k = msg?.key || {};
+  return Boolean(k.fromMe) && ![k.remoteJid, k.remoteJidAlt].filter(Boolean)
+    .some((f) => isBotJid(sock, f) || isMainOwner(canonicalJid(f) || f, false, null));
+}
 
 function puedeOculto(quien, msg, groupMeta = null) {
   const fromMe = Boolean(msg?.key?.fromMe);
@@ -70,9 +81,11 @@ function privadoDelOwner(sender, groupMeta) {
 // de «mi mensaje» (edit 7) y ese solo lo quita del teléfono del bot: la orden se
 // quedaba a la vista de todo el grupo. Es lo que ya sabía *!limpiar* (ver
 // claveBorrado en limpiar.js). Siendo admin se borra como la de cualquiera
-// (edit 8, para todos); sin serlo, la de siempre es lo único que hay.
+// (edit 8, para todos); sin serlo, la de siempre es lo único que hay. Y en el chat
+// de una persona tampoco hay otra.
 function claveDeOrden(sock, msg, groupMeta = null) {
   const k = msg.key;
+  if (!enUnGrupo(msg)) return { remoteJid: k.remoteJid, fromMe: true, id: k.id };
   let participant = k.participant;
   if (!participant) participant = (k.addressingMode === 'lid' && sock.user?.lid) ? sock.user.lid : sock.user?.id;
   const comoAdmin = !k.fromMe || isBotAdmin(sock, groupMeta);
@@ -85,27 +98,34 @@ function claveDeOrden(sock, msg, groupMeta = null) {
 }
 
 function borrarOrden(sock, msg, groupMeta = null) {
-  if (!enUnGrupo(msg)) return Promise.resolve(false);
+  if (!loLeeOtro(sock, msg)) return Promise.resolve(false);
   return Promise.resolve(sock.sendMessage(msg.key.remoteJid, { delete: claveDeOrden(sock, msg, groupMeta) }))
     .then(() => true)
     .catch((e) => { logger.warn(`comando oculto: no pude borrar la orden en ${msg.key.remoteJid}: ${e?.message || e}`); return false; });
 }
 
 // Borra la orden y devuelve con qué contestar: en un grupo, al privado de quien
-// la escribió y sin citar; por privado, ahí mismo y citando, como siempre.
+// la escribió y sin citar; por privado, ahí mismo y citando, como siempre. Y desde el
+// número del bot en el chat de otra persona, al chat del bot consigo mismo.
 //
 // SI LA ORDEN NO SE HA PODIDO QUITAR, SE DICE. Sin ser admin en ese grupo, la
 // orden se queda a la vista, y el único que puede borrarla a tiempo es quien la
-// escribió. Va una vez, con la primera respuesta.
+// escribió. Va una vez, con la primera respuesta. En el chat de otra persona se
+// borra como mensaje propio y no hay forma de saber si a ella se le ha quitado: se
+// dice igual, que la ha podido leer (`EN_CHAT_AJENO`).
 //
 // `decir` no lanza nunca: lo que no sale queda en el log. Quien necesite saber
 // si ha salido (*!k*, con el archivo) usa `decir.oLanza`.
+const EN_CHAT_AJENO = '_Lo has escrito en el chat de otra persona. Lo he borrado, pero ha podido leerlo: mejor escríbemelo aquí._';
+
 function respuestaOculta(sock, msg, groupMeta = null, { borrar = true } = {}) {
   const jid = msg.key.remoteJid;
   const grupo = enUnGrupo(msg);
-  if (grupo && borrar) borrarOrden(sock, msg, groupMeta);
-  const destino = grupo ? privadoDelOwner(getSender(msg), groupMeta) : jid;
+  const aLaVista = loLeeOtro(sock, msg);
+  if (borrar) borrarOrden(sock, msg, groupMeta);
+  const destino = grupo ? privadoDelOwner(getSender(msg), groupMeta) : aLaVista ? bareJid(sock.user?.id) : jid;
   let sigueAhi = Boolean(grupo && borrar && groupMeta?.participants?.length && !isBotAdmin(sock, groupMeta));
+  let enAjeno = !grupo && borrar && aLaVista;
   const oLanza = async (contenido) => {
     if (!destino) throw new Error('no sé cuál es el privado de quien lo escribió');
     let c = typeof contenido === 'string' ? { text: contenido } : contenido;
@@ -114,7 +134,11 @@ function respuestaOculta(sock, msg, groupMeta = null, { borrar = true } = {}) {
       sigueAhi = false;
       c = { ...c, [campo]: `${c[campo]}\n\n_Tu mensaje sigue en ${nombreDe(groupMeta)}: ahí no soy admin y no puedo borrarlo. Bórralo tú._`.trim() };
     }
-    return sock.sendMessage(destino, c, grupo ? {} : { quoted: msg });
+    if (enAjeno && campo) {
+      enAjeno = false;
+      c = { ...c, [campo]: `${c[campo]}\n\n${EN_CHAT_AJENO}`.trim() };
+    }
+    return sock.sendMessage(destino, c, aLaVista ? {} : { quoted: msg });
   };
   const decir = (contenido) => oLanza(contenido)
     .catch((e) => { logger.warn(`comando oculto: no pude escribir al privado: ${e?.message || e}`); return null; });
@@ -137,4 +161,4 @@ function nombreDe(groupMeta) {
   return groupMeta?.subject ? `*${groupMeta.subject}*` : 'ese grupo';
 }
 
-module.exports = { puedeOculto, privadoDelOwner, claveDeOrden, borrarOrden, respuestaOculta, cuentaQueLee, nombreDe, enUnGrupo };
+module.exports = { puedeOculto, privadoDelOwner, claveDeOrden, borrarOrden, respuestaOculta, cuentaQueLee, nombreDe, enUnGrupo, loLeeOtro, EN_CHAT_AJENO };

@@ -11,7 +11,7 @@ const config = require('../config');
 const logger = require('../utils/logger');
 const { SOLO_GRUPOS } = require('../data/avisos');
 const { aviso, avisoPermiso } = require('../utils/helpers');
-const { respuestaOculta } = require('../utils/oculto');
+const { respuestaOculta, loLeeOtro } = require('../utils/oculto');
 
 // Captured once at startup (module load ≈ process start). Used for a real
 // "uptime" — state.stats.startTime persists across restarts so it measured the
@@ -552,10 +552,12 @@ async function cmdHelp(sock, msg, groupMeta, args = []) {
   // sus comandos debajo, delante de todos: pedirlo una vez decia quien es y que
   // puede hacer. Y a quien del tier no es admin de ese grupo le salia la lista
   // de los admins. Ahora en el grupo manda lo que se ve en el grupo —si es admin
-  // ahi o no— y lo suyo le llega a el, al privado. Por privado sale entero.
+  // ahi o no— y lo suyo le llega a el, al privado. Por privado sale entero, menos
+  // desde el numero del bot en el chat de otra persona, que lo lee ella.
   const enGrupo = jid.endsWith('@g.us');
-  const esAdmin = enGrupo ? isAdmin(groupMeta?.participants, quien) : isGroupAdmin(quien, msg.key.fromMe, groupMeta);
-  const conLoSuyo = esOwner && !enGrupo;
+  const aLaVista = loLeeOtro(sock, msg);
+  const esAdmin = aLaVista ? isAdmin(groupMeta?.participants, quien) : isGroupAdmin(quien, msg.key.fromMe, groupMeta);
+  const conLoSuyo = esOwner && !aLaVista;
 
   // El menu se lee en un movil, de una sentada. Cada linea que sobra empuja
   // hacia abajo la que alguien necesitaba, asi que va condensado a proposito:
@@ -647,9 +649,9 @@ _Contacto: wa.me/${contactoPublico()}_` : ''}`;
     ? text.replace(/ {2,}/g, ' ').replace(/ +$/gm, '').replace(/\n{3,}/g, '\n\n')
     : text;
   await sock.sendMessage(jid, { text: final }, { quoted: msg });
-  if (esOwner && enGrupo) {
+  if (esOwner && aLaVista) {
     await respuestaOculta(sock, msg, groupMeta, { borrar: false })(
-      `*LO TUYO, QUE EN EL GRUPO NO SALE*\n${(completo ? loDelTierTodo : loDelTier)(p, enPausa)}\n`
+      `*LO TUYO, QUE EN ${enGrupo ? 'EL GRUPO' : 'ESE CHAT'} NO SALE*\n${(completo ? loDelTierTodo : loDelTier)(p, enPausa)}\n`
       + `_El menú entero, con todo junto: escríbeme *${p}menu* por aquí._`);
   }
 }

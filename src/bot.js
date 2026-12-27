@@ -735,12 +735,11 @@ let _baileysVersion = null;
 // mejor que no arrancar.
 const ESPERA_VERSION_MS = 10000;
 
-// EL NUMERO DE --codigo, COMO LO ESCRIBA EL DUEÑO. Lo pidio el: el +57 lo pone
-// el bot. Vale «3001234567», «+57 300 123 4567» o «57 300-123-4567»: se juntan
-// los trozos hasta el siguiente --algo (la shell parte el numero en los
-// espacios) y, si queda un movil colombiano sin prefijo (diez digitos
-// empezando por 3), se le pone el 57 delante. Cualquier otro numero va tal
-// cual, con su prefijo.
+// EL NUMERO DE --codigo, COMO SE ESCRIBA. Vale todo junto, con espacios, con
+// guiones o con el + delante: se juntan los trozos hasta el siguiente --algo (la
+// shell parte el numero en los espacios) y, si quedan diez digitos que empiezan
+// por 3, se les pone PREFIJO_PAIS delante. Cualquier otro numero va tal cual, con
+// su prefijo.
 const PREFIJO_PAIS = '57';
 function numeroDeVinculacion(trozos) {
   const hasta = trozos.findIndex((t) => String(t).startsWith('--'));
@@ -1100,7 +1099,7 @@ async function connectToWhatsApp() {
       `${MIN_DIGITOS_NUMERO} y ${MAX_DIGITOS_NUMERO}. No pido ningun codigo.`);
     logger.error(
       'Casi siempre es que el numero llevaba espacios y la shell lo partio. ' +
-      'Va el numero del bot; el +57 lo pongo yo:  node index.js --codigo 3001234567');
+      'Va el numero del bot, con su prefijo:  node index.js --codigo 34600000000');
     detenido = true;
     pararElProceso();
     try { sock.ev.removeAllListeners(); } catch {}

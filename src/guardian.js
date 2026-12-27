@@ -759,7 +759,7 @@ function fichaEn(p, meta) {
 }
 
 // LOS @lid DEL DUEÑO, LOS QUE EL BOT YA HA CONFIRMADO (25 oct). El dueño
-// dijo «parece que el guardián solo protege el +57 y no mi +33». Un aviso de
+// dijo que parecía proteger solo uno de sus números. Un aviso de
 // WhatsApp puede traer al dueño solo por su @lid, sin teléfono, y si ya no está
 // en la ficha del grupo (lo acaban de echar) no hay de dónde sacar el número:
 // esDueno daba que no. El bot apunta en data/ownerJids.json cada forma del

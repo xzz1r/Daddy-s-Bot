@@ -3243,7 +3243,7 @@ const di=async(quien,texto,extra)=>{
   // sea cada 200 mensajes y no una vez al dia: a los 400, 600, 800 y 1.200
   // volvia a saltar. Y la cabecera estaba escrita a mano por tramo, asi que las
   // cinco veces decia "200 MENSAJES" aunque el contador fuera por 1.200 — de
-  // ahi lo de "se repite". Del segundo al quinto pagaban 8-14: el +11.
+  // ahi lo de "se repite". Del segundo al quinto pagaban 8-14.
   //
   // Esto se comprueba EJECUTANDO, no leyendo: el fallo no se ve en el codigo
   // (una linea con un modulo parece razonable), se ve al escribir mil mensajes.
@@ -3893,7 +3893,7 @@ const di=async(quien,texto,extra)=>{
         const guion = [
           "const W = require('./src/utils/wa');",
           "const LO = '777777777777777@lid', LX = '888888888888888@lid';",
-          "const sk = { signalRepository: { lidMapping: { getPNForLID: async (l) => (l === LO ? '33600000001:0@s.whatsapp.net' : l === LX ? '34600000555:0@s.whatsapp.net' : null) } } };",
+          "const sk = { signalRepository: { lidMapping: { getPNForLID: async (l) => (l === LO ? '39600000001:0@s.whatsapp.net' : l === LX ? '34600000555:0@s.whatsapp.net' : null) } } };",
           '(async () => {',
           '  const r = { own: await W.resolverLid(sk, LO), otro: await W.resolverLid(sk, LX), nada: await W.resolverLid(sk, "999999999999999@lid"),',
           '    vacio: await W.resolverLid({}, "666666666666666@lid") };',
@@ -3902,10 +3902,10 @@ const di=async(quien,texto,extra)=>{
           '})();',
         ].join('\n');
         const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 30000,
-          env: { ...process.env, OWNER_NUMBER: '33600000001', CO_OWNERS: '' } });
+          env: { ...process.env, OWNER_NUMBER: '39600000001', CO_OWNERS: '' } });
         const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R12E'));
         const r = linea ? JSON.parse(linea.slice(4)) : {};
-        if (r.own !== '33600000001@s.whatsapp.net' || r.otro !== '34600000555@s.whatsapp.net' || r.nada !== null || r.vacio !== null) {
+        if (r.own !== '39600000001@s.whatsapp.net' || r.otro !== '34600000555@s.whatsapp.net' || r.nada !== null || r.vacio !== null) {
           fallos++; console.log(rojo(`   ✗ resolverLid no traduce bien con la sesion: ${JSON.stringify(r).slice(0, 160)}`));
         }
         if (r.ownEsDueño !== true) { fallos++; console.log(rojo('   ✗ un @lid del dueño traducido por la sesion no se reconoce como dueño: el blindaje de las explicitas quedaria abierto')); }
@@ -3934,7 +3934,7 @@ const di=async(quien,texto,extra)=>{
       fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
       const guion = [
         "const D = require('./src/commands/dar'); const A = require('./src/utils/auraStore');",
-        "const G = '120000912@g.us', OWN = '33600000001@s.whatsapp.net', CO = '34600000123@s.whatsapp.net', M = '34600000555@s.whatsapp.net', V = '34600000666@s.whatsapp.net';",
+        "const G = '120000912@g.us', OWN = '39600000001@s.whatsapp.net', CO = '34600000123@s.whatsapp.net', M = '34600000555@s.whatsapp.net', V = '34600000666@s.whatsapp.net';",
         "const meta = { participants: [{ id: OWN, admin: 'superadmin' }, { id: CO }, { id: M }, { id: V }] };",
         "const msg = (quien, txt) => ({ key: { remoteJid: G, participant: quien, fromMe: false, id: 'P' + Math.random() }, message: { extendedTextMessage: { text: txt, contextInfo: { mentionedJid: [V] } } } });",
         "(async () => { const out = []; const sk = { user: { id: '549199@s.whatsapp.net' }, sendMessage: async (j, c) => { out.push(c.text || ''); return {}; } };",
@@ -3956,7 +3956,7 @@ const di=async(quien,texto,extra)=>{
         "  process.exit(0); })();",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 30000,
-        env: { ...process.env, OWNER_NUMBER: '33600000001', CO_OWNERS: '34600000123' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000001', CO_OWNERS: '34600000123' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R12F'));
       const r = linea ? JSON.parse(linea.slice(4)) : {};
       if (r.d1 !== 500) { fallos++; console.log(rojo(`   ✗ el dueño premia 500 y llegan ${r.d1}`)); }
@@ -3988,7 +3988,7 @@ const di=async(quien,texto,extra)=>{
       if (mM?.privado || mMtodo?.privado) { fallos++; console.log(rojo('   ✗ a un miembro el menú le escribe por privado')); }
       if (/dueñ/i.test((r.out || [])[0] || '')) { fallos++; console.log(rojo('   ✗ el regalo nombra al «dueño»: el tier se llama ADMINS PREMIUM')); }
       const textos = r.out || [];
-      if (!textos[0] || !/REGALO DE AURA/.test(textos[0]) || !/@33600000001/.test(textos[0])) {
+      if (!textos[0] || !/REGALO DE AURA/.test(textos[0]) || !/@39600000001/.test(textos[0])) {
         fallos++; console.log(rojo(`   ✗ el regalo no dice quién lo da, y el dueño lo quiere a la vista: ${(textos[0] || '').slice(0, 80)}`));
       }
     } finally { fs.rmSync(caja, { recursive: true, force: true }); }
@@ -5426,6 +5426,17 @@ const di=async(quien,texto,extra)=>{
               exige(false,
                 `${rel}:${i + 1} lleva un telefono real escrito en el codigo (${d.slice(0, 3)}…${d.slice(-2)}): sacalo a .env`);
             }
+          }
+        }
+        // NI DE QUÉ PAÍS SON, NI CÓMO LOS LLAMA (27 dic). Seis comentarios citaban al
+        // dueño hablando de sus números por el prefijo, y otros nombraban los del bot
+        // por sus tres primeras cifras. Los documentos se leen igual que el código.
+        const papeles = fs.readdirSync(R).filter((f) => f.endsWith('.md') || f === '.env.example' || f.endsWith('.config.js'));
+        const pista = /(?:n[uú]meros?|l[ií]neas?|\bmis?|\bel|\blos|\bal|dueño:?) \+(?!18\b)\d{2}(?![\d%])|\bel 3[1-9]\d\b/i;
+        for (const rel of [...ficheros, ...papeles]) {
+          for (const [i, linea] of fs.readFileSync(path.join(R, rel), 'utf8').split('\n').entries()) {
+            const [ahi] = linea.match(pista) || [];
+            if (ahi && !/\+34/.test(ahi)) exige(false, `${rel}:${i + 1} dice de qué país es un número suyo, o cómo lo llama: eso no se escribe`);
           }
         }
       }
@@ -7954,7 +7965,7 @@ const G='120@g.us', LID='919191919191@lid', TEL='34600111222@s.whatsapp.net', SU
         const F = path.join(R, 'data/numeroBot.json');
         const habiaN = fs.existsSync(F) ? fs.readFileSync(F) : null;
         try {
-          fs.writeFileSync(F, JSON.stringify({ numero: '570000000001', lid: '200000000000001' }));
+          fs.writeFileSync(F, JSON.stringify({ numero: '450000000001', lid: '200000000000001' }));
           const envL = process.env.GUARDIAN_DE; const envLid = process.env.GUARDIAN_LID;
           delete process.env.GUARDIAN_DE; delete process.env.GUARDIAN_LID;
           try {
@@ -14035,8 +14046,8 @@ const cfg = require(path.join(R, 'src/config'));
 const WA = require(path.join(R, 'src/utils/wa'));
 const { handleMessage } = require(path.join(R, 'src/handlers/messageHandler'));
 
-const FR = '33600000001';     // la primera linea: la canonica
-const CO = '573000000002';    // la segunda linea del mismo dueño
+const UNA = '39600000001';    // la primera linea: la canonica
+const DOS = '447900000002';   // la segunda linea del mismo dueño
 const TER = '34700000004';    // una tercera, y en el grupo llega como @lid
 const TER_LID = '99900000004@lid';
 const COO = '34700000003';    // un co-dueño de verdad
@@ -14045,7 +14056,7 @@ const j = (n) => n + '@s.whatsapp.net';
 const BOT = '549000009@s.whatsapp.net';
 const GJ = '000000071@g.us';
 const meta = { id: GJ, subject: 'G', participants: [
-  { id: BOT, admin: 'admin' }, { id: j(FR) }, { id: j(CO) },
+  { id: BOT, admin: 'admin' }, { id: j(UNA) }, { id: j(DOS) },
   { id: TER_LID, phoneNumber: j(TER) },
   { id: j(COO) }, { id: j(FUERA) },
 ] };
@@ -14053,15 +14064,15 @@ const meta = { id: GJ, subject: 'G', participants: [
 (async () => {
   try {
     // ── LO QUE SE LEE DEL ENTORNO ─────────────────────────────────────────
-    exige(cfg.ownerNumbers.join(',') === FR + ',' + CO + ',' + TER,
+    exige(cfg.ownerNumbers.join(',') === UNA + ',' + DOS + ',' + TER,
       'OWNER_NUMBER con dos numeros no se lee como dos lineas del dueño: se leyo [' + cfg.ownerNumbers.join(',') + ']');
-    exige(cfg.ownerNumber === FR,
+    exige(cfg.ownerNumber === UNA,
       'la linea canonica ya no es la primera de la lista (' + cfg.ownerNumber + '): es a donde el bot le escribe cuando le quitan el admin, y cambiarla manda el aviso al numero equivocado');
     exige(cfg.coOwners.join(',') === COO,
       'el numero que esta en OWNER_NUMBER y en CO_OWNERS a la vez sigue contando como co-dueño: [' + cfg.coOwners.join(',') + ']. !diag cuenta uno de mas y nadie sabe en que tier esta');
 
     // ── IDENTIDAD ─────────────────────────────────────────────────────────
-    for (const [n, como] of [[FR, 'la primera linea'], [CO, 'la segunda linea']]) {
+    for (const [n, como] of [[UNA, 'la primera linea'], [DOS, 'la segunda linea']]) {
       exige(WA.isMainOwner(j(n), false, meta) === true,
         como + ' del dueño no sale como dueño: cuenta en !count y las explicitas la pueden apuntar');
       exige(WA.isOwner(j(n), false, meta) === true, como + ' del dueño no sale ni en el tier');
@@ -14076,7 +14087,7 @@ const meta = { id: GJ, subject: 'G', participants: [
     // El contador corre antes de pedir la metadata, asi que la exclusion tiene
     // que valer tambien a secas. Es lo que hace el set de JID aprendidos, y su
     // condicion era «indice 0» de cuando el dueño era un numero y uno solo.
-    exige(WA.isMainOwner(j(CO), false, null) === true,
+    exige(WA.isMainOwner(j(DOS), false, null) === true,
       'la segunda linea del dueño solo se reconoce con la metadata delante: el contador de mensajes corre sin ella, asi que ahi volveria a contar');
 
     // EL CAMINO QUE SE ROMPIO DE VERDAD, y hay que recorrerlo en este orden.
@@ -14121,8 +14132,8 @@ const meta = { id: GJ, subject: 'G', participants: [
       messageTimestamp: Math.floor(Date.now() / 1000),
     });
     for (const [quien, debeContar, como] of [
-      [FR, false, 'la primera linea del dueño'],
-      [CO, false, 'la segunda linea del dueño'],
+      [UNA, false, 'la primera linea del dueño'],
+      [DOS, false, 'la segunda linea del dueño'],
       [COO, true, 'un co-dueño'],
       [FUERA, true, 'alguien del grupo'],
     ]) {
@@ -14141,8 +14152,8 @@ const meta = { id: GJ, subject: 'G', participants: [
     // las acciones no le cuestan aura. Quien no es del tier si paga.
     const { cobrar } = require(path.join(R, 'src/utils/auraCobro'));
     for (const [quien, pagaEsperado, como] of [
-      [FR, false, 'la primera linea del dueño'],
-      [CO, false, 'la segunda linea del dueño'],
+      [UNA, false, 'la primera linea del dueño'],
+      [DOS, false, 'la segunda linea del dueño'],
       [COO, false, 'un co-dueño'],
       [FUERA, true, 'alguien del grupo'],
     ]) {
@@ -14205,11 +14216,11 @@ const meta = { id: GJ, subject: 'G', participants: [
           encoding: 'utf8', timeout: 120000, cwd: R, stdio: ['ignore', 'pipe', 'pipe'],
           env: {
             ...process.env,
-            OWNER_NUMBER: '33600000001,573000000002,34700000004',
+            OWNER_NUMBER: '39600000001,447900000002,34700000004',
             // El duplicado va a proposito: al pasar una linea de co-dueña a
             // dueña se queda escrita en los dos sitios, y esa es la ventana en
             // la que !diag cuenta uno de mas y nadie sabe en que tier esta.
-            CO_OWNERS: '34700000003,573000000002',
+            CO_OWNERS: '34700000003,447900000002',
           },
         });
       } catch (e) { salida = `${e.stdout || ''}${e.stderr || ''}`; }
@@ -17319,7 +17330,7 @@ const MB = 1048576;
 require('dotenv').config({ quiet: true });
 const path = require('path');
 const R = __RAIZ__;
-process.env.OWNER_NUMBER = '330000000033,570000000057';
+process.env.OWNER_NUMBER = '390000000039,450000000045';
 process.env.CO_OWNERS = '340000000034';
 for (const k of Object.keys(require.cache)) if (/config\.js|wa\.js|messageHandler\.js/.test(k)) delete require.cache[k];
 const wa = require(path.join(R, 'src/utils/wa'));
@@ -17345,16 +17356,16 @@ const dm = async (key) => {
 };
 
 (async () => {
-  // ── 1. EL CASO DEL DUEÑO: +57 por LID, sin haber hablado en el grupo ─────
-  const r57 = await dm({ remoteJid: '111111111111111@lid', remoteJidAlt: '570000000057@s.whatsapp.net', addressingMode: 'lid' });
-  ok(!!r57, 'el +57 por LID recibe respuesta en el privado (' + (r57 || 'SILENCIO') + ')');
+  // ── 1. EL CASO DEL DUEÑO: por LID, sin haber hablado en el grupo ─────────
+  const rUna = await dm({ remoteJid: '111111111111111@lid', remoteJidAlt: '450000000045@s.whatsapp.net', addressingMode: 'lid' });
+  ok(!!rUna, 'una línea suya por LID recibe respuesta en el privado (' + (rUna || 'SILENCIO') + ')');
 
-  // ── 2. Y el +33, igual ───────────────────────────────────────────────────
-  const r33 = await dm({ remoteJid: '222222222222222@lid', remoteJidAlt: '330000000033@s.whatsapp.net', addressingMode: 'lid' });
-  ok(!!r33, 'el +33 por LID tambien (' + (r33 || 'SILENCIO') + ')');
+  // ── 2. Y la otra, igual ──────────────────────────────────────────────────
+  const rOtra = await dm({ remoteJid: '222222222222222@lid', remoteJidAlt: '390000000039@s.whatsapp.net', addressingMode: 'lid' });
+  ok(!!rOtra, 'la otra por LID tambien (' + (rOtra || 'SILENCIO') + ')');
 
   // ── 3. Por teléfono directo, como siempre ────────────────────────────────
-  ok(!!(await dm({ remoteJid: '570000000057@s.whatsapp.net' })), 'y por teléfono directo sigue funcionando');
+  ok(!!(await dm({ remoteJid: '450000000045@s.whatsapp.net' })), 'y por teléfono directo sigue funcionando');
 
   // ── 4. LA PUERTA NO SE ABRE PARA CUALQUIERA ──────────────────────────────
   const ajeno = await dm({ remoteJid: '333333333333333@lid', remoteJidAlt: '34699999999@s.whatsapp.net', addressingMode: 'lid' });
@@ -17378,8 +17389,8 @@ const dm = async (key) => {
 
   // ── 85. EL DUEÑO ES EL DUEÑO EN EL PRIVADO, VENGA COMO VENGA ───────────
   //
-  // El dueño tiene dos lineas en el tier y una de ellas no recibia respuesta en
-  // el privado: «no me responde al privado el bot como lo hace con el +33».
+  // Con dos lineas en el tier, una de ellas podia no recibir respuesta en el
+  // privado, y la otra si.
   //
   // Eran DOS agujeros que se sumaban, y los dos por lo mismo: el bot daba por
   // hecho que a una persona se la conoce por su telefono.
@@ -17441,7 +17452,7 @@ const dm = async (key) => {
 require('dotenv').config({ quiet: true });
 const path = require('path');
 const R = __RAIZ__;
-process.env.OWNER_NUMBER = '330000000033';
+process.env.OWNER_NUMBER = '390000000039';
 for (const k of Object.keys(require.cache)) if (/config\.js|wa\.js|group\.js|mediaSpam\.js|messageHandler\.js/.test(k)) delete require.cache[k];
 const G = require(path.join(R, 'src/commands/group'));
 const ms = require(path.join(R, 'src/utils/mediaSpam'));
@@ -18427,7 +18438,7 @@ console.log('CAPA87:' + JSON.stringify(quejas));
 require('dotenv').config({ quiet: true });
 const path = require('path');
 const R = __RAIZ__;
-process.env.OWNER_NUMBER = '330000000093';
+process.env.OWNER_NUMBER = '390000000093';
 for (const k of Object.keys(require.cache)) if (/config\.js|wa\.js|group\.js|mediaSpam\.js|messageHandler\.js/.test(k)) delete require.cache[k];
 const ms = require(path.join(R, 'src/utils/mediaSpam'));
 const G93 = require(path.join(R, 'src/commands/group'));
@@ -21141,7 +21152,7 @@ const manda = async (quien, tipo, opciones) => {
           "})().catch((e) => { console.log('R115' + JSON.stringify({ fallo: e.stack })); process.exit(0); });",
         ].join('\n');
         const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 60000,
-          env: { ...process.env, OWNER_NUMBER: '33600000115', CO_OWNERS: '', LOG_LEVEL: 'error' } });
+          env: { ...process.env, OWNER_NUMBER: '39600000115', CO_OWNERS: '', LOG_LEVEL: 'error' } });
         const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R115'));
         const r = linea ? JSON.parse(linea.slice(4)) : { fallo: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
         if (r.fallo) exige(false, `no pude probar el visto por handleMessage: ${String(r.fallo).split('\n').slice(0, 3).join(' ')}`);
@@ -21233,7 +21244,7 @@ const manda = async (quien, tipo, opciones) => {
         fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
         const guion = [
           "const A = require('./src/utils/auraStore'); const { cmdAura, cmdResetAura } = require('./src/commands/aura');",
-          "const BOT = '34600000116@s.whatsapp.net', OWN = '33600001160@s.whatsapp.net', G = '120363116000116@g.us';",
+          "const BOT = '34600000116@s.whatsapp.net', OWN = '39600001160@s.whatsapp.net', G = '120363116000116@g.us';",
           "const U1 = '34600001164@s.whatsapp.net', U2 = '34600001165@s.whatsapp.net';",
           "const meta = { id: G, participants: [{ id: BOT, admin: 'admin' }, { id: OWN, admin: 'superadmin' }, { id: U1 }, { id: U2 }] };",
           "const out = []; const sk = { user: { id: BOT }, sendMessage: async (j, c) => { out.push(c); return { key: { id: 'x' } }; } };",
@@ -21245,7 +21256,7 @@ const manda = async (quien, tipo, opciones) => {
           "  console.log('R116' + JSON.stringify(r)); process.exit(0); })();",
         ].join('\n');
         const sal = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 30000,
-          env: { ...process.env, OWNER_NUMBER: '33600001160' } });
+          env: { ...process.env, OWNER_NUMBER: '39600001160' } });
         const linea = (sal.stdout || '').split('\n').find((l) => l.startsWith('R116'));
         const r = linea ? JSON.parse(linea.slice(4)) : null;
         exige(!!r, `la prueba del reset no llegó al final: ${((sal.stderr || '') + (sal.stdout || '')).trim().split('\n').slice(-2).join(' | ').slice(0, 200)}`);
@@ -21588,7 +21599,7 @@ const manda = async (quien, tipo, opciones) => {
     if (/banAccount|lista negra/.test(sinComentarios)) { fallos++; console.log(rojo('   ✗ al que mete un admin a dedo se le vuelve a meter en la lista negra (o se anuncia asi)')); }
     if (!/'remove'/.test(sinComentarios)) { fallos++; console.log(rojo('   ✗ al que mete un admin a dedo ya no se le saca del grupo')); }
     if (!/'demote'/.test(sinComentarios)) { fallos++; console.log(rojo('   ✗ el admin que mete gente a dedo ya no pierde el admin')); }
-    // Y --codigo lleva el +57 puesto: el dueño escribe el numero del bot y ya.
+    // Y --codigo pone el prefijo si falta: el numero del bot se escribe y ya.
     const N = require(path.join(R, 'src/bot'))._numeroDeVinculacion;
     const casos = [
       [['3001234567'], '573001234567'],
@@ -21603,7 +21614,7 @@ const manda = async (quien, tipo, opciones) => {
       const r = N(entra);
       if (r !== sale) { fallos++; console.log(rojo(`   ✗ --codigo ${entra.join(' ')} da «${r}» y deberia dar «${sale}»`)); }
     }
-    if (fallos === antes119) console.log(verde('   ✓ el admin pierde el admin y el metido sale, sin lista negra; y --codigo pone el +57 solo'));
+    if (fallos === antes119) console.log(verde('   ✓ el admin pierde el admin y el metido sale, sin lista negra; y --codigo pone el prefijo solo'));
   }
 
   // ── 120. LOS TRAMOS DE % TIENEN EL TAMAÑO QUE FIJÓ EL DUEÑO, Y SALEN EN BARAJA
@@ -24035,7 +24046,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
       fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
       const guion = [
         "const D = require('./src/commands/dar'); const A = require('./src/utils/auraStore');",
-        "const G = '120000938@g.us', OWN = '33600000001@s.whatsapp.net', LID = '900000000138@lid', CO = '34600000123@s.whatsapp.net', M = '34600000555@s.whatsapp.net';",
+        "const G = '120000938@g.us', OWN = '39600000001@s.whatsapp.net', LID = '900000000138@lid', CO = '34600000123@s.whatsapp.net', M = '34600000555@s.whatsapp.net';",
         "const meta = { participants: [{ id: LID, phoneNumber: OWN, admin: 'superadmin' }, { id: CO }, { id: M }] };",
         "const msg = (quien, a, txt) => ({ key: { remoteJid: G, participant: quien, fromMe: false, id: 'N' + Math.random() }, message: { extendedTextMessage: { text: txt, contextInfo: { mentionedJid: [a] } } } });",
         "(async () => { const out = []; const sk = { user: { id: '549199@s.whatsapp.net' }, sendMessage: async (j, c) => { out.push(c.text || ''); return {}; } };",
@@ -24052,7 +24063,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "  process.exit(0); })();",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 30000,
-        env: { ...process.env, OWNER_NUMBER: '33600000001', CO_OWNERS: '34600000123' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000001', CO_OWNERS: '34600000123' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R138'));
       const r = linea ? JSON.parse(linea.slice(4)) : null;
       if (!r) { fallos++; console.log(rojo(`   ✗ no pude probarlo: ${(out.stderr || '').split('\n').slice(0, 3).join(' ')}`)); }
@@ -24073,8 +24084,8 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
   }
 
   // ── 139. EL GUARDIÁN PROTEGE TODOS LOS NÚMEROS DEL DUEÑO (25 oct) ─────────
-  // «Parece que el guardián solo protege el +57 y no mi +33.» Con dos números
-  // en OWNER_NUMBER se protegen los dos; un aviso que trae al dueño solo por
+  // Parecía que solo protegía uno (dueño, 25 oct). Con dos números en
+  // OWNER_NUMBER se protegen los dos; un aviso que trae al dueño solo por
   // su @lid vale si el bot ya lo apuntó en data/ownerJids.json, y un @lid
   // cualquiera no. El log de arranque los nombra todos, sin el número entero.
   {
@@ -24085,7 +24096,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
     const envAntes = { OWNER_NUMBER: process.env.OWNER_NUMBER, CO_OWNERS: process.env.CO_OWNERS, GUARDIAN_DE: process.env.GUARDIAN_DE };
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guard139-'));
     const GR = '120363000000000139@g.us';
-    const D1 = '34600095139', D2 = '33600095139', BOT = '34600095140', GUARD = '34600095141', ROGUE = '34600095142';
+    const D1 = '34600095139', D2 = '39600095139', BOT = '34600095140', GUARD = '34600095141', ROGUE = '34600095142';
     const LID2 = '900000095139', LIDX = '900000095199';
     const jid = (n) => `${n}@s.whatsapp.net`;
     let meta, hechos;
@@ -24134,7 +24145,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
       exige(hechos.join(' ') === `promote:${LIDX}9 demote:${ROGUE}`, `un número del dueño con su @lid en lidsDuenos.json no se repone (hizo: ${hechos.join(' ') || 'nada'})`);
 
       const linea = G.lineaDuenos();
-      exige(/\+34···5139/.test(linea) && /\+33···5139/.test(linea), `el log de arranque no nombra los dos números del dueño: ${linea}`);
+      exige(/\+34···5139/.test(linea) && /\+39···5139/.test(linea), `el log de arranque no nombra los dos números del dueño: ${linea}`);
       exige(!linea.includes(D1) && !linea.includes(D2), `el log de arranque escribe el número entero: ${linea}`);
     } catch (e) {
       exige(false, `no pude probar el guardián: ${String(e.message).split('\n')[0]}`);
@@ -24200,7 +24211,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         fs.writeFileSync(path.join(caja, 'echar.js'), `const VETADOS_POR_VUELTA = ${Number(tope141) || 99};\n${m[0]}\nmodule.exports = echarVetadosDentro;\n`);
         const guion = [
           "const { vetadosAlEntrar } = require('./src/commands/fk'); const banlist = require('./src/utils/banlist');",
-          "const OWN = '33600000141@s.whatsapp.net', BOT = '34600000141@s.whatsapp.net', MALO = '34644400141@s.whatsapp.net';",
+          "const OWN = '39600000141@s.whatsapp.net', BOT = '34600000141@s.whatsapp.net', MALO = '34644400141@s.whatsapp.net';",
           "const MALO_ADM = '34644400142@s.whatsapp.net', RASO = '34633300141@s.whatsapp.net', G = '120363000000141001@g.us';",
           "let quitados = [], invalidada = 0, botAdmin = true;",
           "const MUCHOS = ['34644400151', '34644400152', '34644400153', '34644400154', '34644400155'].map((n) => n + '@s.whatsapp.net'); let conMuchos = false;",
@@ -24220,7 +24231,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
           "  console.log('R141' + JSON.stringify(r)); process.exit(0); })().catch((e) => { console.log('R141' + JSON.stringify({ error: e.message })); process.exit(0); });",
         ].join('\n');
         const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 30000,
-          env: { ...process.env, OWNER_NUMBER: '33600000141', CO_OWNERS: '' } });
+          env: { ...process.env, OWNER_NUMBER: '39600000141', CO_OWNERS: '' } });
         const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R141'));
         const r = linea ? JSON.parse(linea.slice(4)) : { error: (out.stderr || '').split('\n').slice(0, 3).join(' ') };
         if (r.error) exige(false, `no pude probar el repaso: ${r.error}`);
@@ -24228,7 +24239,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
           const q = r.uno || [];
           exige(q.includes('34644400141@s.whatsapp.net'), 'un vetado que ya estaba dentro sigue en el grupo después del repaso');
           exige(!q.includes('34633300141@s.whatsapp.net'), 'el repaso echó a alguien que no está en la lista negra');
-          exige(!q.includes('33600000141@s.whatsapp.net'), 'el repaso echó al DUEÑO, aunque estuviera en la lista');
+          exige(!q.includes('39600000141@s.whatsapp.net'), 'el repaso echó al DUEÑO, aunque estuviera en la lista');
           exige(!q.includes('34644400142@s.whatsapp.net'), 'el repaso echó a un admin: con admins no se hace kick');
           exige(!q.includes('34600000141@s.whatsapp.net'), 'el repaso echó al bot');
           exige(r.invalidada > 0, 'tras echar, la ficha del grupo en caché no se invalida');
@@ -24347,7 +24358,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
       const guion = [
         "const A = require('./src/commands/a'); const T = require('./src/utils/spamTexto');",
         "const G1 = '120363000000143001@g.us', G2 = '120363000000143002@g.us';",
-        "const OWN = '33600000143@s.whatsapp.net', CO = '34600000143@s.whatsapp.net', M = '34600000144@s.whatsapp.net';",
+        "const OWN = '39600000143@s.whatsapp.net', CO = '34600000143@s.whatsapp.net', M = '34600000144@s.whatsapp.net';",
         "const P1 = '34600000145@s.whatsapp.net', P2 = '34600000146@s.whatsapp.net';",
         "const meta = { id: G1, subject: 'G', participants: [{ id: OWN, admin: 'superadmin' }, { id: CO }, { id: M }, { id: P1 }, { id: P2 }] };",
         "const env = []; const sk = { user: { id: '549199@s.whatsapp.net' }, sendMessage: async (j, c) => { env.push({ j, texto: c.text || null, borra: Boolean(c.delete) }); return {}; } };",
@@ -24365,7 +24376,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "  console.log('R143' + JSON.stringify(r)); process.exit(0); })().catch((e) => { console.log('R143' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 30000,
-        env: { ...process.env, OWNER_NUMBER: '33600000143', CO_OWNERS: '34600000143' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000143', CO_OWNERS: '34600000143' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R143'));
       const r = linea ? JSON.parse(linea.slice(4)) : { error: (out.stderr || '').split('\n').slice(0, 3).join(' ') };
       if (r.error) exige(false, `no pude probar !a: ${String(r.error).split('\n')[0]}`);
@@ -24378,7 +24389,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         for (const [que, envios] of [['!a @persona', r.uno], ['!a', r.todos]]) {
           exige(envios.some((e) => e.borra && e.j === '120363000000143001@g.us'), `${que} no borra la orden del grupo`);
           exige(!envios.some((e) => e.texto && e.j.endsWith('@g.us')), `${que} contesta en el grupo: la respuesta va al privado`);
-          exige(envios.some((e) => e.texto && e.j === '33600000143@s.whatsapp.net'), `${que} no le confirma nada al dueño por privado`);
+          exige(envios.some((e) => e.texto && e.j === '39600000143@s.whatsapp.net'), `${que} no le confirma nada al dueño por privado`);
         }
       }
     } finally { fs.rmSync(caja, { recursive: true, force: true }); }
@@ -24497,7 +24508,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "  let llamadas = 0; const tope = Object.assign(new Error('tope'), { code: 'TOPE_HORA' });",
         "  try { await wa.fetchPfpUrl({ profilePictureUrl: async () => { llamadas++; throw tope; } }, '34600014501@s.whatsapp.net', 'image', 2); } catch (e) { r.pfpError = e.code; }",
         "  r.pfpLlamadas = llamadas;",
-        "  const G = '120363000000145001@g.us', A = '34600014502@s.whatsapp.net', B = '34600014503@s.whatsapp.net', C = '34600014504@s.whatsapp.net', OWN = '33600000145@s.whatsapp.net';",
+        "  const G = '120363000000145001@g.us', A = '34600014502@s.whatsapp.net', B = '34600014503@s.whatsapp.net', C = '34600014504@s.whatsapp.net', OWN = '39600000145@s.whatsapp.net';",
         "  await N.recordFacts(A, { empresa: false });",
         "  const pedidos = []; const textos = [];",
         "  const sk = { user: { id: '549199@s.whatsapp.net' }, sendMessage: async (j, c) => { textos.push(c.text || ''); return {}; },",
@@ -24513,7 +24524,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "  console.log('R145' + JSON.stringify(r)); process.exit(0); })().catch((e) => { console.log('R145' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 60000,
-        env: { ...process.env, OWNER_NUMBER: '33600000145', CO_OWNERS: '' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000145', CO_OWNERS: '' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R145'));
       const r = linea ? JSON.parse(linea.slice(4)) : { error: (out.stderr || '').split('\n').slice(0, 3).join(' ') };
       if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n')[0]}`);
@@ -24561,7 +24572,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
   // ── 146. LOS OTROS NÚMEROS DEL DUEÑO, Y EL AVISO SOLO SI ES VERDAD (2 nov) ─
   // «Esa notificación no está bien hecha: sí me devolvió admin y sí que tenía
   // admin. El fallo ahora es que no le da el admin automáticamente a mis otros
-  // números +57.» Dos cosas, en sandbox:
+  // números.» Dos cosas, en sandbox:
   //   · al conectar, el bot pregunta a su sesión por el @lid de cada número del
   //     tier dueño, lo recuerda (isOwner lo reconoce por su @lid suelto), solo
   //     mete al dueño en el set de JID del dueño, se lo escribe al guardián y
@@ -24586,7 +24597,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
       fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
       const guion = [
         "const fs = require('fs'); const wa = require('./src/utils/wa'); const bot = require('./src/bot');",
-        "const D1 = '33600000146', D2 = '57300000146', CO = '57310000146', BOT = '34600000146', G = '120363000000146001@g.us';",
+        "const D1 = '39600000146', D2 = '44790000146', CO = '34610000146', BOT = '34600000146', G = '120363000000146001@g.us';",
         "const tel = (d) => d + '@s.whatsapp.net'; const LID = { [D1]: '91000000146', [D2]: '92000000146', [CO]: '93000000146' };",
         "(async () => { const r = {}; let preguntas = 0;",
         "  const lm = { getLIDsForPNs: async (pns) => { preguntas++; return pns.filter((p) => LID[p.split('@')[0]] && p.split('@')[0] !== CO).map((p) => ({ pn: p, lid: LID[p.split('@')[0]] + '@lid' })); } };",
@@ -24617,7 +24628,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "  console.log('R146' + JSON.stringify(r)); process.exit(0); })().catch((e) => { console.log('R146' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 60000,
-        env: { ...process.env, OWNER_NUMBER: '33600000146,57300000146', CO_OWNERS: '57310000146', GUARDIAN: '' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000146,44790000146', CO_OWNERS: '34610000146', GUARDIAN: '' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R146'));
       const r = linea ? JSON.parse(linea.slice(4)) : { error: (out.stderr || '').split('\n').slice(0, 4).join(' ') };
       if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
@@ -24833,13 +24844,13 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
     const exige = (cond, queja) => { if (!cond) { fallos++; console.log(rojo(`   ✗ ${queja}`)); } };
     const RT = require(path.join(R, 'src/utils/ritmo'));
     const gbp = RT.RITMOS.getBusinessProfile || {};
-    // Las cifras que aguantó el 321 en su rodaje son las de siempre desde el 9
+    // Las cifras que aguantó un número en su rodaje son las de siempre desde el 9
     // nov, y el rodaje es la mitad. No se suben para que algo quepa.
     const techo150 = { getBusinessProfile: [10, 60, 5, 30], profilePictureUrl: [15, 100, 8, 50], fetchStatus: [8, 40, 4, 20] };
     for (const [m, [h, d, rh, rd]] of Object.entries(techo150)) {
       const c = RT.RITMOS[m] || {};
       exige(c.porHora > 0 && c.porHora <= h && c.porDia > 0 && c.porDia <= d && c.rodaje?.porHora <= rh && c.rodaje?.porDia <= rd,
-        `${m} vuelve a mirar perfiles de más (${c.porHora}/h, ${c.porDia}/día; rodaje ${c.rodaje?.porHora}/${c.rodaje?.porDia}): el 321 cayó el día después de que se multiplicaran por cuatro`);
+        `${m} vuelve a mirar perfiles de más (${c.porHora}/h, ${c.porDia}/día; rodaje ${c.rodaje?.porHora}/${c.rodaje?.porDia}): un número cayó el día después de que se multiplicaran por cuatro`);
     }
     exige(require(path.join(R, 'src/utils/precisionEmpresa')).MUESTRA <= 10, 'la precisión vuelve a gastar más de 10 consultas al día');
     exige(gbp.cola === true && gbp.reservaUrgente >= 0.3 && gbp.reservaUrgente <= 0.6,
@@ -25006,7 +25017,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "  console.log('R152' + JSON.stringify(r)); process.exit(0); })().catch((e) => { console.log('R152' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 60000,
-        env: { ...process.env, OWNER_NUMBER: '33600000152', CO_OWNERS: '', LOG_LEVEL: 'error' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000152', CO_OWNERS: '', LOG_LEVEL: 'error' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R152'));
       const r = linea ? JSON.parse(linea.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
       if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
@@ -25058,7 +25069,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
       fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
       const guion = [
         "const mh = require('./src/handlers/messageHandler'); const BL = require('./src/utils/banlist');",
-        "const G = '120363000000153001@g.us', BOT = '34600000153@s.whatsapp.net', SPAM = '91530000111@lid', DUENO = '33600000153@s.whatsapp.net';",
+        "const G = '120363000000153001@g.us', BOT = '34600000153@s.whatsapp.net', SPAM = '91530000111@lid', DUENO = '39600000153@s.whatsapp.net';",
         "const partes = [{ id: BOT, admin: 'admin' }, { id: SPAM, phoneNumber: '34655000153@s.whatsapp.net' }, { id: DUENO }];",
         "const hechos = []; const sock = { user: { id: BOT }, sendPresenceUpdate: async () => {}, readMessages: async () => {},",
         "  sendMessage: async (j, c) => { hechos.push(c.delete ? 'borra:' + c.delete.id + ':' + c.delete.participant : 'texto'); return { key: { id: 'x' } }; },",
@@ -25075,7 +25086,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "  console.log('R153' + JSON.stringify(r)); process.exit(0); })().catch((e) => { console.log('R153' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 60000,
-        env: { ...process.env, OWNER_NUMBER: '33600000153', CO_OWNERS: '', LOG_LEVEL: 'error' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000153', CO_OWNERS: '', LOG_LEVEL: 'error' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R153'));
       const r = linea ? JSON.parse(linea.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
       if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
@@ -25175,7 +25186,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
     const envAntes = { OWNER_NUMBER: process.env.OWNER_NUMBER, CO_OWNERS: process.env.CO_OWNERS, GUARDIAN_DE: process.env.GUARDIAN_DE };
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guard155-'));
     const GR = '120363000000000155@g.us';
-    const D1 = '34600095155', D2 = '33600095155', BOT = '34600095156', GUARD = '34600095157', ROGUE = '34600095158';
+    const D1 = '34600095155', D2 = '39600095155', BOT = '34600095156', GUARD = '34600095157', ROGUE = '34600095158';
     const jid = (n) => `${n}@s.whatsapp.net`;
     let meta, hechos;
     const monta = () => {
@@ -25249,7 +25260,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
       fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
       const guion = [
         "const mh = require('./src/handlers/messageHandler'); const { getAura } = require('./src/utils/auraStore');",
-        "const BOT = '34600000156@s.whatsapp.net', DUENO = '33600000156@s.whatsapp.net', CO = '57300000156@s.whatsapp.net', OTRO = '34611000156@s.whatsapp.net';",
+        "const BOT = '34600000156@s.whatsapp.net', DUENO = '39600000156@s.whatsapp.net', CO = '57300000156@s.whatsapp.net', OTRO = '34611000156@s.whatsapp.net';",
         "let textos = []; const sock = { user: { id: BOT }, sendPresenceUpdate: async () => {}, readMessages: async () => {},",
         "  sendMessage: async (j, c) => { if (c && c.text) textos.push(c.text); return { key: { id: 'x' + Math.random() } }; },",
         "  groupMetadata: async () => { throw new Error('no es un grupo'); } };",
@@ -25264,7 +25275,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "  console.log('R156' + JSON.stringify(r)); process.exit(0); })().catch((e) => { console.log('R156' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 90000,
-        env: { ...process.env, OWNER_NUMBER: '33600000156', CO_OWNERS: '57300000156', LOG_LEVEL: 'error' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000156', CO_OWNERS: '57300000156', LOG_LEVEL: 'error' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R156'));
       const r = linea ? JSON.parse(linea.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
       if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
@@ -25300,7 +25311,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
       fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
       const guion = [
         "const mh = require('./src/handlers/messageHandler'); const A = require('./src/utils/auraStore'); const R = require('./src/utils/roboStore');",
-        "const G = '120363000000157001@g.us', BOT = '34600000157@s.whatsapp.net', DUENO = '33600000157@s.whatsapp.net', CO = '57300000157@s.whatsapp.net', M = '34611000157@s.whatsapp.net';",
+        "const G = '120363000000157001@g.us', BOT = '34600000157@s.whatsapp.net', DUENO = '39600000157@s.whatsapp.net', CO = '57300000157@s.whatsapp.net', M = '34611000157@s.whatsapp.net';",
         "const partes = [{ id: BOT, admin: 'admin' }, { id: DUENO, admin: 'superadmin' }, { id: CO, admin: 'admin' }, { id: M }];",
         "let textos = []; const sock = { user: { id: BOT }, sendPresenceUpdate: async () => {}, readMessages: async () => {},",
         "  sendMessage: async (j, c) => { if (c && c.text) textos.push(c.text); return { key: { id: 'x' + Math.random() } }; },",
@@ -25320,7 +25331,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "  console.log('R157' + JSON.stringify(r)); process.exit(0); })().catch((e) => { console.log('R157' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 90000,
-        env: { ...process.env, OWNER_NUMBER: '33600000157', CO_OWNERS: '57300000157', LOG_LEVEL: 'error' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000157', CO_OWNERS: '57300000157', LOG_LEVEL: 'error' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R157'));
       const r = linea ? JSON.parse(linea.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
       if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
@@ -25363,7 +25374,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
       fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
       const guion = [
         "const mh = require('./src/handlers/messageHandler'); const A = require('./src/utils/auraStore');",
-        "const G = '120363000000158001@g.us', BOT = '34600000158@s.whatsapp.net', DUENO = '33600000158@s.whatsapp.net', CO = '57300000158@s.whatsapp.net', M = '34611000158@s.whatsapp.net';",
+        "const G = '120363000000158001@g.us', BOT = '34600000158@s.whatsapp.net', DUENO = '39600000158@s.whatsapp.net', CO = '57300000158@s.whatsapp.net', M = '34611000158@s.whatsapp.net';",
         "const partes = [{ id: BOT, admin: 'admin' }, { id: DUENO, admin: 'superadmin' }, { id: CO, admin: 'admin' }, { id: M }];",
         "let textos = []; const sock = { user: { id: BOT }, sendPresenceUpdate: async () => {}, readMessages: async () => {},",
         "  sendMessage: async (j, c) => { if (c && c.text) textos.push(c.text); return { key: { id: 'x' + Math.random() } }; },",
@@ -25379,7 +25390,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "  console.log('R158' + JSON.stringify(r)); process.exit(0); })().catch((e) => { console.log('R158' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 120000,
-        env: { ...process.env, OWNER_NUMBER: '33600000158', CO_OWNERS: '57300000158', LOG_LEVEL: 'error' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000158', CO_OWNERS: '57300000158', LOG_LEVEL: 'error' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R158'));
       const r = linea ? JSON.parse(linea.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
       if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
@@ -25486,7 +25497,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "})().catch((e) => { console.log('R159' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 90000,
-        env: { ...process.env, OWNER_NUMBER: '33600000159', CO_OWNERS: '', LOG_LEVEL: 'error' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000159', CO_OWNERS: '', LOG_LEVEL: 'error' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R159'));
       const r = linea ? JSON.parse(linea.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
       if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
@@ -25594,7 +25605,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "})().catch((e) => { console.log('R160' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 90000,
-        env: { ...process.env, OWNER_NUMBER: '33600000160', CO_OWNERS: '', LOG_LEVEL: 'error' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000160', CO_OWNERS: '', LOG_LEVEL: 'error' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R160'));
       const r = linea ? JSON.parse(linea.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
       if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
@@ -25744,7 +25755,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
       };
       const pista = () => {
         const out = spawnSync('node', ['-e', "const g = require('./src/guardian'); console.log('R162' + JSON.stringify(g._pistaMuerteMuda())); process.exit(0);"],
-          { cwd: caja, encoding: 'utf8', timeout: 30000, env: { ...process.env, OWNER_NUMBER: '33600000162', LOG_LEVEL: 'error' } });
+          { cwd: caja, encoding: 'utf8', timeout: 30000, env: { ...process.env, OWNER_NUMBER: '39600000162', LOG_LEVEL: 'error' } });
         const l = (out.stdout || '').split('\n').find((x) => x.startsWith('R162'));
         return l ? JSON.parse(l.slice(4)) : `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 3).join(' ')}`;
       };
@@ -25790,7 +25801,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "const { cmdSticker } = require('./src/commands/sticker');",
         "const { cmdToImg } = require('./src/commands/toimg');",
         "const RT = require('./src/utils/ritmo');",
-        "const G = '120363000000163001@g.us', DUENO = '33600000163@s.whatsapp.net', BOT = '34600000163@s.whatsapp.net';",
+        "const G = '120363000000163001@g.us', DUENO = '39600000163@s.whatsapp.net', BOT = '34600000163@s.whatsapp.net';",
         "const meta = { id: G, participants: [{ id: BOT, admin: 'admin' }, { id: DUENO, admin: 'superadmin' }] };",
         "(async () => {",
         "  const r = {}; let ultimo = null;",
@@ -25815,7 +25826,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "})().catch((e) => { console.log('R163' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 170000,
-        env: { ...process.env, OWNER_NUMBER: '33600000163', CO_OWNERS: '', LOG_LEVEL: 'error' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000163', CO_OWNERS: '', LOG_LEVEL: 'error' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R163'));
       const r = linea ? JSON.parse(linea.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
       if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
@@ -25879,7 +25890,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "})().catch((e) => { console.log('R164' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 60000,
-        env: { ...process.env, OWNER_NUMBER: '33600000164', CO_OWNERS: '', SPAM_INMUNES: '50200000164,5493510000164', LOG_LEVEL: 'error' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000164', CO_OWNERS: '', SPAM_INMUNES: '50200000164,5493510000164', LOG_LEVEL: 'error' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R164'));
       const r = linea ? JSON.parse(linea.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
       if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
@@ -26070,7 +26081,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "const hist = require('./src/utils/historialGrupo');",
         "const config = require('./src/config');",
         "const BOT = '34600000168@s.whatsapp.net';",
-        "const DUENO = '33600000168@s.whatsapp.net';",
+        "const DUENO = '39600000168@s.whatsapp.net';",
         "const OTRO = '34611000168@s.whatsapp.net';",
         "const G = (i) => '1203630000' + String(680 + i).padStart(4, '0') + '@g.us';",
         "const yo = { id: BOT, admin: 'admin' };",
@@ -26107,7 +26118,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "})().catch((e) => { console.log('R168' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 60000,
-        env: { ...process.env, OWNER_NUMBER: '33600000168', CO_OWNERS: '', LOG_LEVEL: 'error' } });
+        env: { ...process.env, OWNER_NUMBER: '39600000168', CO_OWNERS: '', LOG_LEVEL: 'error' } });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R168'));
       const r = linea ? JSON.parse(linea.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
       if (r.error) exige(false, `no pude probarlo: ${String(r.error).split('\n').slice(0, 3).join(' ')}`);
@@ -26118,7 +26129,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         exige(JSON.stringify(r.nombre) === '["interlude","arbolclub"]', `el nombre del grupo no se limpia de adornos: ${JSON.stringify(r.nombre)}`);
         exige(r.dm.b.length === 3 && dondeG(r.dm).join() === g1 && ids(r.dm) === '0681M4,0681M5,0681M6',
           `!wipe interlude 3 por privado no borra los tres últimos de «𝐈 𝐍 𝐓 𝐄 𝐑 𝐋 𝐔 𝐃 𝐄»: ${JSON.stringify(r.dm.b)}`);
-        exige(r.dm.t.some((t) => t.startsWith('33600000168@') && /Borrados \*3\*/.test(t)), `el dueño no recibe por privado cuántos se borraron: ${JSON.stringify(r.dm.t)}`);
+        exige(r.dm.t.some((t) => t.startsWith('39600000168@') && /Borrados \*3\*/.test(t)), `el dueño no recibe por privado cuántos se borraron: ${JSON.stringify(r.dm.t)}`);
         exige(!r.ajeno.b.length, `por privado, alguien que no es el dueño borra mensajes de un grupo: ${JSON.stringify(r.ajeno.b)}`);
         exige(!r.varios.b.length && r.varios.t.some((t) => /2 grupos/.test(t)), `con un nombre que casa con dos grupos se borra algo o no se dice cuáles: ${JSON.stringify(r.varios)}`);
         exige(!r.ninguno.b.length && r.ninguno.t.some((t) => /No encuentro/.test(t)), `con un grupo que no existe no se dice: ${JSON.stringify(r.ninguno)}`);
@@ -26128,7 +26139,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         const enG1 = r.desdeOtro.b.filter((s) => s.startsWith(`${g1}|`)), enG2 = r.desdeOtro.b.filter((s) => s.startsWith(`${g2}|`));
         exige(enG1.length === 1 && enG2.length === 1 && r.desdeOtro.b.length === 2,
           `!wipe interlude 1 desde otro grupo no borra uno en «𝐈 𝐍 𝐓 𝐄 𝐑 𝐋 𝐔 𝐃 𝐄» y la orden donde se escribió: ${JSON.stringify(r.desdeOtro)}`);
-        exige(r.desdeOtro.t.length === 1 && r.desdeOtro.t[0].startsWith('33600000168@') && /Borrados \*1\*/.test(r.desdeOtro.t[0]),
+        exige(r.desdeOtro.t.length === 1 && r.desdeOtro.t[0].startsWith('39600000168@') && /Borrados \*1\*/.test(r.desdeOtro.t[0]),
           `!wipe interlude 1 desde otro grupo no contesta solo por privado: ${JSON.stringify(r.desdeOtro.t)}`);
         exige(!r.otroEnGrupo.b.length, `desde otro grupo, alguien que no es del tier dueño borra en un grupo ajeno: ${JSON.stringify(r.otroEnGrupo.b)}`);
         exige(r.local.b.length === 3 && dondeG(r.local).join() === '1203630000' + '0682@g.us', `el !limpiar 2 de siempre ya no borra la orden y dos más en su grupo: ${JSON.stringify(r.local.b)}`);
@@ -26501,14 +26512,14 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
       fs.mkdirSync(path.join(caja, 'data')); fs.mkdirSync(path.join(caja, 'temp'));
       fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
       // El .env roto tal cual quedó en la VPS: la línea pegada a la de antes.
-      fs.writeFileSync(path.join(caja, '.env'), 'OWNER_NUMBER=33600000173\nOTRA_CLAVE=abcSPAM_INMUNES=50200000173');
+      fs.writeFileSync(path.join(caja, '.env'), 'OWNER_NUMBER=39600000173\nOTRA_CLAVE=abcSPAM_INMUNES=50200000173');
       const guion = [
         "const { handleMessage } = require('./src/handlers/messageHandler');",
         "const ST = require('./src/utils/spamTexto');",
         "const { initState } = require('./src/utils/state');",
         "const { cmdInmune } = require('./src/commands/inmune');",
         "const BOT = '34600000173@s.whatsapp.net';",
-        "const DUENO = '33600000173@s.whatsapp.net';",
+        "const DUENO = '39600000173@s.whatsapp.net';",
         "let n = 0, gr = 0;",
         "const nuevoGrupo = () => '1203630001' + String(++gr + 730).padStart(4, '0') + '@g.us';",
         "const montaSock = (G, partes, ev) => ({ user: { id: BOT }, readMessages: async () => {}, sendPresenceUpdate: async () => {},",
@@ -26547,7 +26558,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "  console.log('R173' + JSON.stringify(r)); process.exit(0);",
         "})().catch((e) => { console.log('R173' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
-      const entorno = { ...process.env, OWNER_NUMBER: '33600000173', CO_OWNERS: '', LOG_LEVEL: 'error' };
+      const entorno = { ...process.env, OWNER_NUMBER: '39600000173', CO_OWNERS: '', LOG_LEVEL: 'error' };
       delete entorno.SPAM_INMUNES;
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 60000, env: entorno });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R173'));
@@ -26577,7 +26588,7 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
       fs.cpSync(path.join(R, 'src'), path.join(caja2, 'src'), { recursive: true });
       fs.mkdirSync(path.join(caja2, 'data')); fs.mkdirSync(path.join(caja2, 'temp'));
       fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja2, 'node_modules'), 'dir');
-      fs.writeFileSync(path.join(caja2, '.env'), 'OWNER_NUMBER=33600000174\nSPAM_INMUNES=50200000174\n');
+      fs.writeFileSync(path.join(caja2, '.env'), 'OWNER_NUMBER=39600000174\nSPAM_INMUNES=50200000174\n');
       const comun = [
         "const fs = require('fs');",
         "const { handleMessage } = require('./src/handlers/messageHandler');",
@@ -26618,13 +26629,13 @@ const escribe=(quien,extra={})=>handleMessage(sock,{key:{remoteJid:G,participant
         "  await new Promise((res) => setTimeout(res, 100));",
         "  r.antesQuitar = ST.esInmune(['91740000003@lid']); await EST.ponerInmuneSpam(['50200000175'], false); r.trasQuitar = ST.esInmune(['91740000003@lid']);",
         "  const dicho = []; await require('./src/commands/inmune').cmdInmune({ user: { id: BOT }, sendMessage: async (j, c) => { dicho.push(c.text || ''); return {}; } },",
-        "    { key: { remoteJid: '120363017400099@g.us', fromMe: false, id: 'L173Z', participant: '33600000174@s.whatsapp.net' }, message: { conversation: '!inmune' } }, [],",
-        "    { id: '120363017400099@g.us', participants: [{ id: '33600000174@s.whatsapp.net', admin: 'superadmin' }, { id: BOT, admin: 'admin' }] });",
+        "    { key: { remoteJid: '120363017400099@g.us', fromMe: false, id: 'L173Z', participant: '39600000174@s.whatsapp.net' }, message: { conversation: '!inmune' } }, [],",
+        "    { id: '120363017400099@g.us', participants: [{ id: '39600000174@s.whatsapp.net', admin: 'superadmin' }, { id: BOT, admin: 'admin' }] });",
         "  r.lista = dicho.join(' ');",
         "  r.usync = usync; console.log('R173B' + JSON.stringify(r)); process.exit(0);",
         "})().catch((e) => { console.log('R173B' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
-      const ent2 = { ...process.env, OWNER_NUMBER: '33600000174', CO_OWNERS: '', LOG_LEVEL: 'error' };
+      const ent2 = { ...process.env, OWNER_NUMBER: '39600000174', CO_OWNERS: '', LOG_LEVEL: 'error' };
       delete ent2.SPAM_INMUNES;
       const corre = (guion, marca) => {
         const o = spawnSync('node', ['-e', guion], { cwd: caja2, encoding: 'utf8', timeout: 60000, env: ent2 });
@@ -26757,7 +26768,7 @@ const r = {};
 })().catch((e) => { console.log('R174' + JSON.stringify({ error: e.stack })); process.exit(0); });
 `;
       fs.writeFileSync(path.join(caja, 't174.js'), guion);
-      const entorno = { ...process.env, OWNER_NUMBER: '33600000174', LOG_LEVEL: 'error' };
+      const entorno = { ...process.env, OWNER_NUMBER: '39600000174', LOG_LEVEL: 'error' };
       delete entorno.GUARDIAN_DISPOSITIVO; delete entorno.GUARDIAN_VER_UNA_VEZ;
       const out = spawnSync('node', ['t174.js'], { cwd: caja, encoding: 'utf8', timeout: 60000, env: entorno });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R174'));
@@ -26876,7 +26887,7 @@ const r = {};
       const guion = [
         "const { initState } = require('./src/utils/state');",
         "const { cmdVisto } = require('./src/commands/group');",
-        "const BOT = '34600000175@s.whatsapp.net', DUENO = '33600000175@s.whatsapp.net', CO = '33600000575@s.whatsapp.net';",
+        "const BOT = '34600000175@s.whatsapp.net', DUENO = '39600000175@s.whatsapp.net', CO = '39600000575@s.whatsapp.net';",
         "const G = '120363000000175@g.us';",
         "const orden = async (quien, donde, args) => { const ev = [];",
         "  const sock = { user: { id: BOT }, sendPresenceUpdate: async () => {},",
@@ -26896,7 +26907,7 @@ const r = {};
         "  console.log('R175' + JSON.stringify(r)); process.exit(0);",
         "})().catch((e) => { console.log('R175' + JSON.stringify({ error: e.stack })); process.exit(0); });",
       ].join('\n');
-      const entorno = { ...process.env, OWNER_NUMBER: '33600000175', CO_OWNERS: '33600000575', LOG_LEVEL: 'error' };
+      const entorno = { ...process.env, OWNER_NUMBER: '39600000175', CO_OWNERS: '39600000575', LOG_LEVEL: 'error' };
       const out = spawnSync('node', ['-e', guion], { cwd: caja, encoding: 'utf8', timeout: 60000, env: entorno });
       const linea = (out.stdout || '').split('\n').find((l) => l.startsWith('R175'));
       const r = linea ? JSON.parse(linea.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
@@ -26972,7 +26983,7 @@ const r = {};
       fs.writeFileSync(path.join(d178, 'numeroBot.json'), JSON.stringify({ numero: '573000001781' }));
       const e = [VB.elegir([]).numero, VB.elegir(['1780']).numero, VB.elegir(['3000001782']).numero, Boolean(VB.elegir(['99']).error)];
       exige(JSON.stringify(e) === JSON.stringify(['573000001780', '573000001780', '573000001782', true]),
-        `npm run vincular-bot no elige bien el número (el otro, por dígitos, uno nuevo con el 57, o dice que no lo tiene): ${JSON.stringify(e)}`);
+        `npm run vincular-bot no elige bien el número (el otro, por dígitos, uno nuevo con su prefijo, o dice que no lo tiene): ${JSON.stringify(e)}`);
       fs.mkdirSync(path.join(d178, 'auth'));
       fs.mkdirSync(path.join(d178, 'auth.antes-1'));
       fs.writeFileSync(path.join(d178, 'auth.antes-1', 'creds.json'), '{}');
@@ -27579,7 +27590,7 @@ const r = {};
           "let audioBaja = true; SS.bajarAudio = async () => { if (!audioBaja) throw new Error('sin clave'); return fs.readFileSync(path.join(D, 'son.ogg')); };",
           "const { cmdSticker, cmdStickerSonido } = require('./src/commands/sticker');",
           "const { proto } = require('@whiskeysockets/baileys');",
-          "const G = '120363000000183001@g.us', DUENO = '33600000183@s.whatsapp.net', BOT = '34600000183@s.whatsapp.net';",
+          "const G = '120363000000183001@g.us', DUENO = '39600000183@s.whatsapp.net', BOT = '34600000183@s.whatsapp.net';",
           "const meta = { id: G, participants: [{ id: BOT, admin: 'admin' }, { id: DUENO, admin: 'superadmin' }] };",
           "(async () => {",
           "  const r = {}; let envios = [];",
@@ -27619,7 +27630,7 @@ const r = {};
           "})().catch((e) => { console.log('R183B' + JSON.stringify({ error: e.stack })); process.exit(0); });",
         ].join('\n');
         const out2 = spawnSync('node', ['-e', guion2], { cwd: caja2, encoding: 'utf8', timeout: 170000,
-          env: { ...process.env, OWNER_NUMBER: '33600000183', CO_OWNERS: '', LOG_LEVEL: 'error' } });
+          env: { ...process.env, OWNER_NUMBER: '39600000183', CO_OWNERS: '', LOG_LEVEL: 'error' } });
         const l2 = (out2.stdout || '').split('\n').find((l) => l.startsWith('R183B'));
         const r2 = l2 ? JSON.parse(l2.slice(5)) : { error: `sin respuesta: ${(out2.stderr || '').split('\n').slice(0, 4).join(' ')}` };
         if (r2.error) exige(false, `no pude probar *!s* y *!s2*: ${String(r2.error).split('\n').slice(0, 3).join(' ')}`);
@@ -28660,7 +28671,7 @@ const st = require('./src/utils/state'), A = require('./src/utils/auraStore'), R
 const oD = require('./src/utils/objetivoDia'), wa = require('./src/utils/wa'), E = require('./src/utils/economia');
 const { handleMessage } = require('./src/handlers/messageHandler');
 const G = '120363000000192001@g.us', APAGADO = '120363000000192002@g.us', NUEVO = '120363000000192003@g.us';
-const BOT = '34600000192@s.whatsapp.net', DUENO = '33600000192@s.whatsapp.net';
+const BOT = '34600000192@s.whatsapp.net', DUENO = '39600000192@s.whatsapp.net';
 const g = (i) => '34600' + (192000 + i) + '@s.whatsapp.net';
 const [ANA, BEA, CARLOS, DANI, EVA, FITO, GINA] = [1, 2, 3, 4, 5, 6, 7].map(g);
 const partes = [{ id: BOT, admin: 'admin' }, { id: DUENO, admin: 'superadmin' }, ...[ANA, BEA, CARLOS, DANI, EVA, FITO, GINA].map((id) => ({ id }))];
@@ -28925,7 +28936,7 @@ pasos.mideLuego = async () => { await arranca(); C.arrancar(); return { hoy: C.h
       fs.copyFileSync(path.join(R, 'scripts/estado.js'), path.join(caja, 'scripts/estado.js'));
       fs.writeFileSync(path.join(caja, 'guion.js'), GUION_192);
       const DIA = 86400000, MIN = 60000, T = Date.parse('2026-12-22T18:00:00Z');
-      const entorno = { ...process.env, OWNER_NUMBER: '33600000192', CO_OWNERS: '', LOG_LEVEL: 'error' };
+      const entorno = { ...process.env, OWNER_NUMBER: '39600000192', CO_OWNERS: '', LOG_LEVEL: 'error' };
       const paso = (nombre, reloj) => {
         const out = spawnSync('node', ['guion.js'], { cwd: caja, encoding: 'utf8', timeout: 90000, env: { ...entorno, PASO: nombre, RELOJ: String(reloj) } });
         const l = (out.stdout || '').split('\n').find((x) => x.startsWith('R192'));
@@ -29134,7 +29145,7 @@ const st = require('./src/utils/state'), A = require('./src/utils/auraStore'), M
 const PA = require('./src/utils/pausaAura'), acc = require('./src/commands/acciones'), T = require('./src/commands/ttp'), NB = require('./src/utils/nombreStore');
 const { handleMessage } = require('./src/handlers/messageHandler');
 const G = '120363000000193001@g.us', SOLA = '120363000000193002@g.us';
-const BOT = '34600000193@s.whatsapp.net', DUENO = '33600000193@s.whatsapp.net';
+const BOT = '34600000193@s.whatsapp.net', DUENO = '39600000193@s.whatsapp.net';
 const [CALLADA, ANA, BEA, ...OTROS] = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => '34600' + (193000 + i) + '@s.whatsapp.net');
 const meta = (id) => ({ id, subject: 'G', participants: [{ id: BOT, admin: 'admin' }, { id: DUENO, admin: 'superadmin' }, ...[CALLADA, ANA, BEA, ...OTROS].map((x) => ({ id: x }))] });
 let enviados = [], sinVideo = false;
@@ -29198,7 +29209,7 @@ const salen = (f) => [...new Set(Array.from({ length: 400 }, f))].sort();
       fs.copyFileSync(path.join(R, 'package.json'), path.join(caja, 'package.json'));
       fs.copyFileSync(path.join(R, 'scripts/estado.js'), path.join(caja, 'scripts/estado.js'));
       fs.writeFileSync(path.join(caja, 'guion.js'), GUION_193);
-      const entorno = { ...process.env, OWNER_NUMBER: '33600000193', CO_OWNERS: '', LOG_LEVEL: 'error' };
+      const entorno = { ...process.env, OWNER_NUMBER: '39600000193', CO_OWNERS: '', LOG_LEVEL: 'error' };
       const out = spawnSync('node', ['guion.js'], { cwd: caja, encoding: 'utf8', timeout: 90000, env: entorno });
       const l = (out.stdout || '').split('\n').find((x) => x.startsWith('R193'));
       const r = l ? JSON.parse(l.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
@@ -29210,11 +29221,11 @@ const salen = (f) => [...new Set(Array.from({ length: 400 }, f))].sort();
         `la mención del tema de *!top5* no viaja y sale un número a pelo: ${j(tema)}`);
       // Y EL DUEÑO, COMO CUALQUIERA (27 dic). Aquí se exigía que su @ se quitara
       // del tema, y eso dejaba «…CON @ANA Y» solo con él. No sale en el sorteo.
-      exige(/ Y @33600000193\*/.test(tema.texto) && tema.menciones.includes('33600000193@s.whatsapp.net'),
+      exige(/ Y @39600000193\*/.test(tema.texto) && tema.menciones.includes('39600000193@s.whatsapp.net'),
         `el tema de *!top5* le borra el @ al dueño, y solo a él: ${j(tema)}`);
       const soloEl = r.soloDueno.sale[0] || { texto: '', menciones: [] };
-      exige(/^\*TOP 5 — @33600000193\*/.test(soloEl.texto), `*!top5 @dueño* no contesta como con cualquiera: ${j(r.soloDueno)}`);
-      exige(!/\n.*33600000193/.test(tema.texto) && !/\n.*33600000193/.test(soloEl.texto), `el dueño sale en el sorteo de *!top5*: ${j(soloEl)}`);
+      exige(/^\*TOP 5 — @39600000193\*/.test(soloEl.texto), `*!top5 @dueño* no contesta como con cualquiera: ${j(r.soloDueno)}`);
+      exige(!/\n.*39600000193/.test(tema.texto) && !/\n.*39600000193/.test(soloEl.texto), `el dueño sale en el sorteo de *!top5*: ${j(soloEl)}`);
       const empate = r.empate.sale.find((x) => /Lo mismo que le salió a/.test(x.texto)) || { menciones: [] };
       exige(empate.menciones.includes('193000000000001@lid'), `el empate de un porcentaje no menciona a quien solo tiene @lid: ${j(empate.menciones)}`);
       const { _frasesDeActividad } = require(path.join(R, 'src/commands/roast'));
@@ -29223,7 +29234,7 @@ const salen = (f) => [...new Set(Array.from({ length: 400 }, f))].sort();
         '*!roast* vuelve a decir «1 mensajes»');
 
       // Los vetos de un comando oculto, sin su nombre (27 dic): decía «listanegra».
-      exige(['_fkban en este grupo_', '_sin motivo_', '_cuenta business al entrar en otro grupo (email)_', '_historia con enlace subida en este grupo_'].every((x) => r.lista.includes(x)) && !/@g\.us|33600000193|listanegra/.test(r.lista),
+      exige(['_fkban en este grupo_', '_sin motivo_', '_cuenta business al entrar en otro grupo (email)_', '_historia con enlace subida en este grupo_'].every((x) => r.lista.includes(x)) && !/@g\.us|39600000193|listanegra/.test(r.lista),
         `*!fklist* enseña identificadores de dentro, quién vetó o un comando oculto: ${j(r.lista)}`);
 
       // LO QUE NO SE SIRVE, NO SE COBRA.
@@ -29425,7 +29436,7 @@ const pone = async (texto, yo = GENTE[turno++]) => {
       fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
       fs.copyFileSync(path.join(R, 'package.json'), path.join(caja, 'package.json'));
       fs.writeFileSync(path.join(caja, 'guion.js'), GUION_194);
-      const out = spawnSync('node', ['guion.js'], { cwd: caja, encoding: 'utf8', timeout: 90000, env: { ...process.env, OWNER_NUMBER: '33600000194', CO_OWNERS: '', LOG_LEVEL: 'error' } });
+      const out = spawnSync('node', ['guion.js'], { cwd: caja, encoding: 'utf8', timeout: 90000, env: { ...process.env, OWNER_NUMBER: '39600000194', CO_OWNERS: '', LOG_LEVEL: 'error' } });
       const l = (out.stdout || '').split('\n').find((x) => x.startsWith('R194'));
       const r = l ? JSON.parse(l.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
       if (r.error) throw new Error(String(r.error).split('\n').slice(0, 3).join(' '));
@@ -29787,7 +29798,7 @@ const pone = async (texto) => {
       fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
       fs.copyFileSync(path.join(R, 'package.json'), path.join(caja, 'package.json'));
       fs.writeFileSync(path.join(caja, 'guion.js'), GUION_197);
-      const out = spawnSync('node', ['guion.js'], { cwd: caja, encoding: 'utf8', timeout: 60000, env: { ...process.env, RAPIDAPI_KEY: 'falsa', RAPIDAPI_HOST: 'api.falsa', OWNER_NUMBER: '33600000197', CO_OWNERS: '', LOG_LEVEL: 'error' } });
+      const out = spawnSync('node', ['guion.js'], { cwd: caja, encoding: 'utf8', timeout: 60000, env: { ...process.env, RAPIDAPI_KEY: 'falsa', RAPIDAPI_HOST: 'api.falsa', OWNER_NUMBER: '39600000197', CO_OWNERS: '', LOG_LEVEL: 'error' } });
       const l = (out.stdout || '').split('\n').find((x) => x.startsWith('R197'));
       const r = l ? JSON.parse(l.slice(4)) : { error: `sin respuesta: ${(out.stderr || '').split('\n').slice(0, 4).join(' ')}` };
       if (r.error) throw new Error(String(r.error).split('\n').slice(0, 3).join(' '));
@@ -29830,10 +29841,10 @@ fs.writeFileSync('data/lidMap.json', JSON.stringify({ [APRENDIDO.sigue]: '447000
 // Y las fotos que tenía guardadas de antes de que a los de casa no se les guarden.
 const DESDE = Date.now() - 86400e3, HUELLA_VIEJA = 'ffffffff00000000';
 const anota = (account) => ({ hash: HUELLA_VIEJA, account, groups: [], firstSeen: DESDE, lastSeen: DESDE });
-fs.writeFileSync('data/pfphashes.json', JSON.stringify({ records: ['33600000198', '34622000198', '34644000198', '34699000188'].map((x) => anota(x + '@s.whatsapp.net')).concat(anota('90000001982@lid')) }));
+fs.writeFileSync('data/pfphashes.json', JSON.stringify({ records: ['39600000198', '34622000198', '34644000198', '34699000188'].map((x) => anota(x + '@s.whatsapp.net')).concat(anota('90000001982@lid')) }));
 fs.mkdirSync('data/pfpcache');
-fs.writeFileSync('data/pfpcache/index.json', JSON.stringify(Object.fromEntries(['33600000198', '34699000188'].map((x) => [x + '@s.whatsapp.net', { file: x + '.bin', bytes: 5, firstSeen: DESDE, lastSeen: DESDE }]))));
-for (const x of ['33600000198', '34699000188']) fs.writeFileSync('data/pfpcache/' + x + '.bin', 'vieja');
+fs.writeFileSync('data/pfpcache/index.json', JSON.stringify(Object.fromEntries(['39600000198', '34699000188'].map((x) => [x + '@s.whatsapp.net', { file: x + '.bin', bytes: 5, firstSeen: DESDE, lastSeen: DESDE }]))));
+for (const x of ['39600000198', '34699000188']) fs.writeFileSync('data/pfpcache/' + x + '.bin', 'vieja');
 // Una foto es su dirección: «foto:cara1» se baja sin red y su huella sale de ahí.
 const Module = require('module'), carga = Module._load, deVerdad = require('@whiskeysockets/baileys');
 const baileys = { ...deVerdad, downloadContentFromMessage: (m, ...x) => (/^foto:/.test(m && m.url) ? (async function* () { yield Buffer.from(m.url.padEnd(200)); })() : deVerdad.downloadContentFromMessage(m, ...x)) };
@@ -29862,7 +29873,7 @@ let salto = 0;
 Date.now = () => ahora() + salto;
 
 const P = {
-  BOT: ['34600000198', '90000001980', 'admin'], DUENO: ['33600000198', '90000001981', 'admin'], DUENO2: ['57300000198', '90000001982', null],
+  BOT: ['34600000198', '90000001980', 'admin'], DUENO: ['39600000198', '90000001981', 'admin'], DUENO2: ['44790000198', '90000001982', null],
   CO: ['34622000198', '90000001983', 'admin'], ADMIN: ['34611000198', '90000001984', 'admin'], ADMIN2: ['34612000198', '90000001985', 'admin'],
   RASO: ['34633000198', '90000001986', null], RASO2: ['34634000198', '90000001987', null], GUARD: ['34644000198', '90000001988', 'admin'],
 };
@@ -29912,7 +29923,7 @@ const legible = (t) => String(t).replace(/(\d{11,15})(:\d+)?(@s\.whatsapp\.net|@
 
 async function escribe(texto, o) {
   salto += 2 * 3600e3; semilla = 7; salen.length = 0;
-  const jid = o.jid || (FORMA === 'lid' ? lid(o.de) : tel(o.de));
+  const jid = o.jid || (FORMA === 'lid' ? lid : tel)(o.chat || o.de);   // (o.chat: el privado en el que escribe el bot)
   const key = { remoteJid: jid, fromMe: o.de === 'BOT', id: 'M' + (++n) };
   if (FORMA !== 'tel') key.addressingMode = 'lid';
   if (o.jid) { key.participant = suyo(o.de); if (FORMA === 'lidmas') key.participantAlt = tel(o.de); }
@@ -29937,19 +29948,19 @@ const DEL_TIER = ['DUENO', 'DUENO2', 'CO', 'GUARD'];
 function sinDelatar(r, que, escrito = '') {
   for (const x of r) {
     if (x[0] !== 'manda' || x[2].delete) continue;
-    if (DEL_TIER.some((q) => [tel(q), lid(q)].includes(x[1]))) {
+    if ([...DEL_TIER, 'BOT'].some((q) => [tel(q), lid(q)].includes(x[1]))) {
       // (en su privado, a un co-dueño tampoco se le da el teléfono de otro de casa)
       const lee = [tel('CO'), lid('CO')].includes(x[1]) && FORMA !== 'tel' ? JSON.stringify([x[2].text, x[2].caption, x[2].mentions]) : '';
       const da = ['DUENO', 'DUENO2', 'GUARD'].filter((q) => lee.includes(P[q][0]) && !escrito.includes(P[q][0]));
       if (lee) exige(!da.length, que + ' le da a un co-dueño el teléfono de ' + da.join() + ': ' + lee.slice(0, 260));
       continue;
     }
-    const t = JSON.stringify([x[2].text, x[2].caption, x[2].mentions, x[2].contextInfo]);
-    if (/^\["Así no se escribe\. Es \*!/.test(t)) continue;
+    // (el corrector repite lo que ha escrito la persona: «no *!…*». Eso no lo dice el bot)
+    const t = JSON.stringify([x[2].text, x[2].caption, x[2].mentions, x[2].contextInfo]).replace(/(Así no se escribe\. Es [^\n]{0,60}?), no \*[^*]*\*/, '$1');
     const dichos = nombra(t, [...OCULTO.keys()]).concat([...OCULTO.keys()].filter((c) => c.length > 3 && !SON_PALABRAS.includes(c) && new RegExp('(?<![a-z0-9])' + c + '(?![a-z0-9])', 'i').test(t)));
     exige(!dichos.length, que + ' nombra un comando oculto: ' + dichos.join() + ' ← ' + t.slice(0, 200));
     if (FORMA !== 'tel') {
-      const nums = Object.keys(P).filter((q) => q !== 'BOT' && t.includes(P[q][0]) && !escrito.includes(P[q][0]));
+      const nums = Object.keys(P).filter((q) => q !== 'BOT' && t.includes(P[q][0]) && !escrito.includes(P[q][0]) && ![tel(q), lid(q)].includes(x[1]));
       exige(!nums.length, que + ' enseña el teléfono de ' + nums.join() + ' ← ' + t.slice(0, 260));
       const sueltos = /^!fklist/.test(escrito) ? [] : [...(texto(x)).matchAll(/@(9\d{10}|8\d{10})(?!\d)/g)].map((m) => m[1]).filter((d) => !(x[2].mentions || []).includes(d + '@lid'));
       exige(!sueltos.length, que + ' escribe a alguien sin mencionarle, y se lee un número: ' + t.slice(0, 260));
@@ -30050,7 +30061,7 @@ async function ocultos() {
 async function erratas() {
   const edita = (t, sobre) => { const p = { protocolMessage: { type: 14, key: { id: 'VIEJO', fromMe: false }, editedMessage: { conversation: t } } }; return sobre ? { editedMessage: { message: p } } : p; };
   const quitado = (r, id) => r.some((x) => x[0] === 'manda' && x[2].delete && x[2].delete.id === (id || r.orden));
-  for (const [mal, bien] of [['vist', 'visto'], ['visot', 'visto'], ['purg', 'purge'], ['despremia', 'despremiar'], ['listanegar', 'listanegra']]) {
+  for (const [mal, bien] of [['vist', 'visto'], ['visot', 'visto'], ['purg', 'purge'], ['despremia', 'despremiar'], ['listanegar', 'listanegra'], ['k.', 'k'], ['!z', 'z'], ['a!', 'a']]) {
     for (const de of ['DUENO', 'DUENO2', 'CO']) {
       const r = await escribe('!' + mal + ' 34699000111', { de, jid: grupo() });
       if (de === 'CO' && OCULTO.get(bien) === 'dueño') { exige(!quitado(r) && !aSuPrivado(r, de), 'a un co-dueño se le cuenta que existe *!' + bien + '*: ' + corto(r)); continue; }
@@ -30059,6 +30070,23 @@ async function erratas() {
     }
     for (const de of ['RASO', 'ADMIN']) { const r = await escribe('!' + mal + ' 34699000111', { de, jid: grupo() }); exige(!quitado(r), '*!' + mal + '* de ' + de + ' se borra: ' + corto(r)); }
   }
+  // Bien escrito, llegue como llegue: con mayúsculas, con la barra, de pie de foto, en un
+  // grupo de mensajes temporales, en una de ver una vez o en un documento.
+  const medio = { url: 'foto:cara1', mediaKey: Buffer.from('x'), mimetype: 'image/jpeg' };
+  const llega = [(t) => ({ conversation: t.toUpperCase() }), (t) => ({ conversation: '/ ' + t.slice(1) }), (t) => ({ imageMessage: { ...medio, caption: t } }), (t) => ({ ephemeralMessage: { message: { extendedTextMessage: { text: t, contextInfo: { expiration: 86400 } } } } }), (t) => ({ viewOnceMessageV2: { message: { imageMessage: { ...medio, caption: t } } } }), (t) => ({ documentWithCaptionMessage: { message: { documentMessage: { ...medio, caption: t } } } })];
+  for (const c of ['!visto', '!z', '!listanegra']) for (const como of llega) for (const de of ['DUENO', 'ADMIN']) {
+    const r = await escribe('x', { de, jid: grupo(), ms: 10, message: como(c) }), habla = enElGrupo(r).filter((x) => texto(x) && !/Objetivo del día/.test(texto(x)));
+    exige(de === 'DUENO' ? borraLaOrden(r) && aSuPrivado(r, de) && !habla.length : !quitado(r) && !aSuPrivado(r, de) && !habla.length, 'un oculto de ' + de + ' que llega como ' + JSON.stringify(como(c)).slice(0, 90) + ' no se trata como tal: ' + corto(r));
+  }
+  // Pegado en negrita, como se copia de un mensaje del bot, o con un carácter invisible
+  // delante, no es una orden: se quita igual, y lo que no es un oculto no se toca.
+  const quita = [['*!visto*', 'visto'], ['*!visto on*', 'visto'], ['_*!listanegra*_ 34699000111', 'listanegra'], ['\u200e!k', 'k'], ['\u0060!purge\u0060', 'purge'], ['* !z*', 'z']];
+  for (const [t, bien] of quita) for (const de of ['DUENO', 'DUENO2', 'BOT', 'ADMIN', 'RASO']) {
+    const r = await escribe(t, { de, jid: grupo() });
+    if (['ADMIN', 'RASO'].includes(de)) { exige(!quitado(r) && !r.map(texto).filter((x) => !/Objetivo del día/.test(x)).join(''), '«' + t + '» de ' + de + ' hace algo: ' + corto(r)); continue; }
+    exige((quitado(r)) && aSuPrivado(r, de) && r.map(texto).some((x) => x.endsWith('!' + bien)), '«' + t + '» de ' + de + ' se queda en el grupo o no se le dice: ' + corto(r));
+  }
+  for (const t of ['*!aura*', '*hola*', '*¡a ver!*', '_!saldo_', '¡limpia eso!', '*!menu* es el menú']) for (const de of ['DUENO', 'BOT']) { const r = await escribe(t, { de, jid: grupo() }); exige(!quitado(r) && !aSuPrivado(r, de), '«' + t + '» de ' + de + ' se quita: ' + corto(r)); }
   // Una errata de un comando de todos sigue siendo una errata, también la suya.
   for (const mal of ['sald', 'mneu', 'kik', 'lista', 'premia']) for (const de of ['DUENO', 'ADMIN']) { const r = await escribe('!' + mal, { de, jid: grupo() }); exige(!quitado(r) && enElGrupo(r).length === 1, '*!' + mal + '* de ' + de + ' no se corrige en el grupo como siempre: ' + corto(r)); }
   for (const sobre of [false, true]) {
@@ -30380,7 +30408,7 @@ async function deUnCoDueno(parte, partes) {
   if (parte) return;
   const j = grupo();
   const suyo2 = dicho((await escribe('!listanegra ' + P.DUENO2[0] + ' 34699000209', { de: 'CO', jid: j, ms: 20 })).filter((x) => /LISTA/.test(texto(x))));
-  exige(/Con \+57300000198 no he podido/.test(suyo2) && /A la basura: \+34699000209/.test(suyo2), '*!listanegra* de un co-dueño con una línea del dueño entre otras no dice que esa ha fallado: ' + suyo2.slice(0, 300));
+  exige(/Con \+44790000198 no he podido/.test(suyo2) && /A la basura: \+34699000209/.test(suyo2), '*!listanegra* de un co-dueño con una línea del dueño entre otras no dice que esa ha fallado: ' + suyo2.slice(0, 300));
   for (const [de, si] of [['CO', false], ['DUENO', true]]) {
     const t = dicho((await escribe('!diag', { de, jid: j, ms: 20 })).filter((x) => /DIAGN/.test(texto(x))));
     exige(t && /Tier dueño|tuyo 2/.test(t) === si && /Te reconozco/.test(t) === !si, '*!diag* de ' + de + (si ? ' ya no le dice cómo están sus líneas: ' : ' le habla de las líneas del dueño: ') + t.slice(0, 400));
@@ -30408,6 +30436,52 @@ async function autores(parte, partes) {
     for (const de of ['DUENO', 'CO']) exige(sale[de] === sale.ADMIN2, '*!' + c + '* (' + modo + ') escrito por ' + de + ' no contesta lo mismo que a otro admin: ' + sale[de].slice(0, 200) + ' ← ' + sale.ADMIN2.slice(0, 200));
   }
 }
+// 3 bis. DESDE EL NÚMERO DEL BOT. En un grupo y en el chat del bot consigo mismo, como
+// quien más puede. En el chat de otra persona lo lee ella: la orden se quita y lo que se
+// conteste va al chat del bot.
+async function desdeElBot() {
+  for (const q in P) if (q !== 'BOT') await escribe('hola', { de: q, jid: grupo() });
+  const cuando = Math.floor(Date.now() / 1000);
+  R('utils/registroMedios').apuntar({ key: { remoteJid: grupo(), id: 'FOTO', participant: suyo('RASO2'), participantAlt: tel('RASO2'), fromMe: false }, message: { imageMessage: { url: 'https://mmg.whatsapp.net/x', mediaKey: Buffer.alloc(32), directPath: '/v/x', mimetype: 'image/jpeg' } }, messageTimestamp: cuando });
+  const dichoA = (r, q) => r.filter((x) => texto(x) && !/Objetivo del día/.test(texto(x)) && (q ? [tel(q), lid(q)].includes(x[1]) : String(x[1]).endsWith('@g.us')));
+  const quitada = (r) => r.some((x) => x[0] === 'manda' && x[2].delete && x[2].delete.id === r.orden);
+  const avisa = (r) => dichoA(r, 'BOT').map((x) => /en el chat de otra persona/.test(texto(x))).join() === dichoA(r, 'BOT').map((x, i) => i === 0).join();
+  const mas = { k: ' ' + P.RASO2[0], z: ' ' + P.RASO2[0], listanegra: ' ver', premiaryo: ' 5', wipe: ' no existe 5' };
+  for (const c of [...OCULTO.keys(), 'vist', 'k.']) for (const resto of mas[c] ? ['', mas[c]] : ['']) {
+    const o = '!' + c + resto, anuncia = ['reborn', 'adm'].includes(c);
+    const g = await escribe(o, { de: 'BOT', jid: grupo() });
+    exige(quitada(g) && (anuncia || (!dichoA(g).length && dichoA(g, 'BOT').length)), '*' + o + '* del número del bot, en un grupo, se ve o no le contesta: ' + corto(g));
+    if (c === 'reborn') continue;
+    for (const q of ['RASO', 'CO']) {
+      const r = await escribe(o, { de: 'BOT', chat: q });
+      exige(quitada(r) && !dichoA(r, q).length && dichoA(r, 'BOT').length, '*' + o + '* del número del bot en el chat de ' + q + ' se queda, se contesta delante, o no le contesta: ' + corto(r));
+      exige(avisa(r), '*' + o + '* del número del bot en el chat de ' + q + ' no le avisa una vez de que lo ha podido leer: ' + corto(r));
+    }
+    if (['vist', 'k.'].includes(c)) continue;
+    for (const q of ['BOT', 'DUENO', 'DUENO2']) {
+      const r = await escribe(o, { de: 'BOT', chat: q });
+      exige(!quitada(r) && dichoA(r, q).length && r.every((x) => !texto(x) || ([tel(q), lid(q)].includes(x[1]) && !/en el chat de otra persona/.test(texto(x)))), '*' + o + '* del número del bot en el chat de ' + q + ' no contesta ahí: ' + corto(r));
+    }
+  }
+  for (const o of ['*!visto*', '\u200e!k', '_*!listanegra ver*_']) for (const q of ['RASO', 'CO', 'BOT', 'DUENO']) {
+    const r = await escribe(o, { de: 'BOT', chat: q }), ajeno = ['RASO', 'CO'].includes(q);
+    exige(quitada(r) === ajeno && !dichoA(r, q === 'BOT' ? 'RASO' : q).length && Boolean(dichoA(r, 'BOT').length) === ajeno, '«' + o + '» del número del bot en el chat de ' + q + (ajeno ? ' se queda o no se le dice: ' : ' hace algo: ') + corto(r));
+  }
+  for (const o of ['*hola*', '*!aura*', 'hola']) { const r = await escribe(o, { de: 'BOT', chat: 'RASO' }); exige(!r.some((x) => x[0] === 'manda'), '«' + o + '» del número del bot en el chat de otra persona hace algo: ' + corto(r)); }
+  // (el aviso, una vez: con la primera respuesta de cada orden)
+  salen.length = 0;
+  const di = R('utils/oculto').respuestaOculta(sock, { key: { remoteJid: (FORMA === 'lid' ? lid : tel)('RASO'), fromMe: true, id: 'DOS' }, message: { conversation: '!visto' } });
+  await di('uno'); await di('dos');
+  exige(salen.filter((x) => /en el chat de otra persona/.test(texto(x))).map((x) => texto(x).split('\n')[0]).join() === 'uno' && salen.some((x) => texto(x) === 'dos'), 'el aviso del chat de otra persona no sale una sola vez: ' + corto(salen));
+  const tarde = await escribe('!visto', { de: 'BOT', chat: 'RASO', opciones: { diferido: true } });
+  exige(quitada(tarde) && !dichoA(tarde, 'RASO').length && dichoA(tarde, 'BOT').length, 'un oculto que llega tarde se queda en el chat de otra persona: ' + corto(tarde));
+  for (const pide of ['!menu', '!help todo']) {
+    const suyo = dicho(await escribe(pide, { de: 'RASO', jid: grupo() })), r = await escribe(pide, { de: 'BOT', chat: 'RASO' });
+    exige(dichoA(r, 'RASO').length === 1 && dicho(r) === suyo, pide + ' del número del bot en el chat de otra persona no es el de cualquiera: ' + corto(r));
+    exige(nombra(dichoA(r, 'BOT').map(texto).join(), ['listanegra']).length, pide + ' del número del bot en el chat de otra persona no le manda lo suyo al del bot: ' + corto(r));
+  }
+  for (const c of ['ranking', 'aura top', 'fklist', 'cachelist', 'info', 'whoami', 'banco', 'saldo']) await escribe('!' + c, { de: 'BOT', chat: 'RASO' });   // (sinDelatar mira lo que enseñan)
+}
 // 4. EL RANGO. Ni un co-dueño ni un admin pueden con el dueño, con ninguna de sus
 // líneas, ni con el guardián.
 async function rangos() {
@@ -30415,6 +30489,9 @@ async function rangos() {
     const s = await contra(c, de, a, modo);
     exige(!s.tocado, '*!' + c + '* de ' + de + ' (' + modo + ') le hace algo a ' + a + ': ' + corto(s.r));
   }
+  // (lo del bot es del bot, esté su número en la lista que esté)
+  const r = await escribe('!del', { de: 'ADMIN', jid: grupo(), cita: 'BOT' });
+  exige(r.some((x) => x[0] === 'manda' && x[2].delete && x[2].delete.id === 'CITADO'), '*!del* de un admin no borra un mensaje del bot: ' + corto(r));
 }
 // 5. LAS GUARDAS AUTOMÁTICAS NO TOCAN AL GUARDIÁN NI AL TIER, tampoco sin admin.
 async function guardas() {
@@ -30506,7 +30583,7 @@ async function eventos() {
 (async () => {
   await st.initState();
   const t0 = ahora();
-  for (const f of [aprendido, vetos, ocultos, erratas, numeros, guardado, numeros, menciones, fotos, sinEllos, objetivos, deUnCoDueno, autores, rangos, guardas, eventos]) { const t = ahora(); await f(PARTE, PARTES); if (process.env.TIEMPOS) console.log(f.name, ahora() - t, 'ms', hechas); }
+  for (const f of [aprendido, vetos, ocultos, erratas, numeros, guardado, numeros, menciones, fotos, sinEllos, objetivos, deUnCoDueno, autores, desdeElBot, rangos, guardas, eventos]) { const t = ahora(); await f(PARTE, PARTES); if (process.env.TIEMPOS) console.log(f.name, ahora() - t, 'ms', hechas); }
   console.log('R198' + JSON.stringify({ quejas, hechas, ms: ahora() - t0 })); process.exit(0);
 })().catch((e) => { console.log('R198' + JSON.stringify({ quejas: ['[' + FORMA + '] ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' ')], hechas })); process.exit(0); });
 `;
@@ -30525,7 +30602,8 @@ async function eventos() {
         let sale = '', error = '';
         const hijo = spawn(process.execPath, ['guion.js', forma, String(i), String(formas.length), String(calma)], {
           cwd: caja, timeout: 120000 * (calma > 1 ? 2 : 1),
-          env: { PATH: process.env.PATH, HOME: caja, LOG_LEVEL: 'error', OWNER_NUMBER: '33600000198,57300000198,44700000198', CO_OWNERS: '34622000198', GUARDIAN: '34644000198' },
+          // (y en una de las tres, con el número del bot en la lista: nada tiene que cambiar)
+          env: { PATH: process.env.PATH, HOME: caja, LOG_LEVEL: 'error', OWNER_NUMBER: `39600000198,44790000198,44700000198${forma === 'lidmas' ? ',34600000198' : ''}`, CO_OWNERS: '34622000198', GUARDIAN: '34644000198' },
         });
         hijo.stdout.on('data', (d) => { sale += d; });
         hijo.stderr.on('data', (d) => { error += d; });

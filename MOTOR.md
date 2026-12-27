@@ -389,7 +389,7 @@ dos segundos entre consultas caben mil ochocientas en una hora. Ahora:
   qué función nueva se escriba mañana: el socket no deja pasar más, y quien
   llama trata el tope como «no se sabe» (nunca echa a nadie por eso).
 - **Bajaron el 9 nov.** Eran 40/250, 60/400 y 30/150, y esas cifras eran
-  las de rodaje. El 321 aguantó sus siete días de rodaje con ellas; el 8
+  las de rodaje. Un número aguantó sus siete días de rodaje con ellas; el 8
   acabó el rodaje, todo se multiplicó por cuatro (y a la vez empezaron la
   precisión y el barrido de fotos) y el 9 estaba en revisión, con el cupo
   gastado entero cada día (8.790 intentos frenados en 24 h). Lo que aguantó
@@ -495,7 +495,7 @@ En los grupos de ahora la gente llega por su @lid, y el bot solo sabía el de un
 número del dueño si alguna vez lo había visto con el teléfono al lado. Los que
 el dueño casi no usa eran un @lid cualquiera: ni el repaso de admin ni el
 revert los reconocían (dueño, 2 nov: «no le da el admin automáticamente a mis
-otros números +57»). Al conectar, antes del primer repaso, el bot le pregunta a
+otros números»). Al conectar, antes del primer repaso, el bot le pregunta a
 su sesión por el @lid de cada número de `OWNER_NUMBER` y `CO_OWNERS`
 (`aprenderLidsDeDueños` en `utils/wa.js`). Baileys contesta con lo que ya tiene
 guardado y solo consulta a WhatsApp los que no sabe: un puñado, una vez, y un
@@ -584,7 +584,7 @@ todos los números de `OWNER_NUMBER` (separados por comas) y de `CO_OWNERS`. Si
 un aviso de WhatsApp trae al dueño solo por su @lid, vale el que el bot ya
 apuntó en `data/ownerJids.json`. Al conectar, el log los nombra todos, con el
 prefijo y las cuatro últimas cifras: `guardián en línea. Repongo el admin del
-bot (…) y al tier dueño: +57···1234, +33···5678`. Si falta uno, falta en el
+bot (…) y al tier dueño: +34···1234, +34···5678`. Si falta uno, falta en el
 `.env`. Capa 139.
 
 Y reiniciar **no arregla una sesión cerrada**. Cuando la del guardián se cierra
@@ -1083,6 +1083,14 @@ uno que no lo es. Cualquier diferencia era un hueco o una decisión del dueño.
   mencionándole con *!z* o respondiendo a una foto suya con *!k*, en un grupo que va
   por @lid le daban su teléfono. Se le quita el de todos, no solo el de los de casa:
   con «esa persona» para uno y el número para los demás se sabría igual quién es.
+- **Desde el número del bot.** Lo que escribe la cuenta del bot (`fromMe`) manda como
+  el dueño en cualquier chat, y lo oculto se contestaba ahí: en el privado de otra
+  persona, delante de ella, y *!k <número>* le mandaba las fotos de otro. `loLeeOtro`
+  dice si el chat lo lee alguien más; si es así, se borra y se contesta en el chat del
+  bot consigo mismo. Ahí el borrado es el de un mensaje propio (edit 7), sin otra vía,
+  y no hay forma de saber si a la otra persona se le ha quitado: se le dice una vez
+  (`EN_CHAT_AJENO`). En la puerta, una de las tres formas va además con el número
+  del bot en la lista, y todo tiene que salir igual.
 
 La capa 198 repite todo eso en tres procesos a la vez, uno por forma de llegar
 (`tel`, `lidmas` y `lid`, donde solo la sesión sabe de quién es cada @lid): unas

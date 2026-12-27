@@ -8,7 +8,7 @@ const logger = require('../utils/logger');
 const config = require('../config');
 // El privado de quien lo pide y el borrado de la orden, iguales en todos los
 // comandos ocultos.
-const { privadoDelOwner, respuestaOculta, cuentaQueLee } = require('../utils/oculto');
+const { privadoDelOwner, respuestaOculta, borrarOrden, loLeeOtro, cuentaQueLee, EN_CHAT_AJENO } = require('../utils/oculto');
 // Lo que usan /toimg y /s para lo de ver una vez: la copia en memoria o en
 // disco (también la que guarda el guardián), esperando si se está bajando.
 const verUnaVez = require('../utils/verUnaVez');
@@ -301,8 +301,8 @@ async function cmdK(sock, msg, groupMeta, borrar = true, args = []) {
 // después: «/k y el número, que mande todo lo que ha estado registrado». En el
 // privado del bot:
 //
-//   !k 573001234567             todo lo que esa persona ha subido a los grupos
-//   !k interlude 573001234567   solo lo de ese grupo
+//   !k 34600000000             todo lo que esa persona ha subido a los grupos
+//   !k interlude 34600000000   solo lo de ese grupo
 //
 // En el grupo no pasa nada: ni un mensaje, ni una respuesta, ni nada borrado.
 // Sale lo que el bot apuntó desde que existe el registro
@@ -362,8 +362,14 @@ async function formasDelNumero(sock, numero, censo) {
 }
 
 async function kDeNumero(sock, msg, args) {
-  const aqui = msg.key.remoteJid;
   if (!dueñoEnPrivado(msg)) return null;
+  // Escrito desde el número del bot en el chat de otra persona, todo va al chat del bot
+  // consigo mismo: lo que uno ha subido no se le enseña a otro.
+  const ajeno = loLeeOtro(sock, msg);
+  if (ajeno) borrarOrden(sock, msg);
+  const aqui = ajeno ? bareJid(sock.user?.id) : msg.key.remoteJid;
+  const cita = ajeno ? {} : { quoted: msg };
+  const primero = (text, con = cita) => sock.sendMessage(aqui, { text: ajeno ? `${text}\n\n${EN_CHAT_AJENO}` : text }, con);
   // El número puede venir con espacios, guiones o el +: los trozos que son
   // cifras van juntos; lo demás es el nombre del grupo.
   const trozos = (args || []).map((a) => String(a).trim()).filter(Boolean);
@@ -371,18 +377,16 @@ async function kDeNumero(sock, msg, args) {
   const numero = trozos.filter(esCifra).join('').replace(/\D/g, '');
   const nombre = trozos.filter((t) => !esCifra(t) && !t.startsWith('@')).join(' ');
   if (numero.length < 8) {
-    return sock.sendMessage(aqui, { text: `Dime el número: *${config.prefix}k 573001234567*, o con el grupo: *${config.prefix}k interlude 573001234567*.` }, { quoted: msg });
+    return primero(`Dime el número: *${config.prefix}k 34600000000*, o con el grupo: *${config.prefix}k interlude 34600000000*.`);
   }
   let grupo = null;
   let asunto = '';
   if (nombre) {
     const { buscarGrupo } = require('./limpiar');
     const hallados = await buscarGrupo(sock, nombre);
-    if (!hallados.length) return sock.sendMessage(aqui, { text: `No encuentro ningún grupo del bot que se llame «${nombre}».` }, { quoted: msg });
+    if (!hallados.length) return primero(`No encuentro ningún grupo del bot que se llame «${nombre}».`);
     if (hallados.length > 1) {
-      return sock.sendMessage(aqui, {
-        text: `Hay ${hallados.length} grupos con ese nombre: ${hallados.slice(0, 6).map((g) => `*${g.subject}*`).join(', ')}. Escríbelo más entero.`,
-      }, { quoted: msg });
+      return primero(`Hay ${hallados.length} grupos con ese nombre: ${hallados.slice(0, 6).map((g) => `*${g.subject}*`).join(', ')}. Escríbelo más entero.`);
     }
     grupo = hallados[0].jid;
     asunto = hallados[0].subject;
@@ -408,12 +412,12 @@ async function kDeNumero(sock, msg, args) {
       : '';
     await apuntarFichaK({ t: Date.now(), numero: numCorto, tipos: {},
       acabo: `nada apuntado (${listaBruta.length} en el registro, ninguno que se mande; ${formas.length - 1} forma(s) más probadas${quitados.length ? `; ${quitados.length} quitados del chat` : ''})` });
-    return sock.sendMessage(aqui, { text: `No tengo nada apuntado de +${numero}${asunto ? ` en *${asunto}*` : ''}.${porque}` }, { quoted: msg });
+    return primero(`No tengo nada apuntado de +${numero}${asunto ? ` en *${asunto}*` : ''}.${porque}`);
   }
   const antes = enCursoK.get(aqui);
   if (antes && Date.now() - antes < K_COLGADO_MS) {
     await apuntarFichaK({ t: Date.now(), numero: numCorto, tipos: {}, acabo: `no empezó: seguía mandando lo de hace ${Math.round((Date.now() - antes) / 1000)} s` });
-    return sock.sendMessage(aqui, { text: 'Todavía estoy mandando lo de antes.' }, { quoted: msg });
+    return primero('Todavía estoy mandando lo de antes.');
   }
   enCursoK.set(aqui, Date.now());
   const nombres = {};
@@ -430,7 +434,7 @@ async function kDeNumero(sock, msg, args) {
   };
   for (const x of lista) marca(hallarMedio(x.message)?.tipo || '?', 'hay');
   try {
-    await sock.sendMessage(aqui, { text: `De +${numero}${asunto ? ` en *${asunto}*` : ''}: ${lista.length} archivo${lista.length === 1 ? '' : 's'}. Van.` });
+    await primero(`De +${numero}${asunto ? ` en *${asunto}*` : ''}: ${lista.length} archivo${lista.length === 1 ? '' : 's'}. Van.`, {});
     for (const x of lista) {
       const medio = hallarMedio(x.message);
       if (!medio) { perdidos++; continue; }

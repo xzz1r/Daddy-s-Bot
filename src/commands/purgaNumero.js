@@ -180,7 +180,7 @@ function extractNumbers(raw) {
         continue;
       }
       // Más de 15 dígitos: varios números pelados en el mismo renglón
-      // ("57300… 57300…"). Solo entonces se parte por espacios, y solo
+      // ("34600… 34600…"). Solo entonces se parte por espacios, y solo
       // si el token ENTERO es un número, no un fragmento de uno formateado.
       const digits = seg.replace(/\D/g, '');
       if (digits.length > 15) {

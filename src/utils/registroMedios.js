@@ -5,8 +5,8 @@
 // El dueño: «a veces decir !k, welcome o diría algo es muy cantoso. ¿Se puede
 // hacer más anónimo, sin que tenga que interactuar con el mensaje?». Y luego:
 // «/k y el número, que mande todo lo que ha estado registrado». Desde el
-// privado del bot, *!k 573001234567* le manda todo lo que esa persona ha
-// subido a los grupos desde que el bot lo apuntó; *!k interlude 5730…*, solo lo
+// privado del bot, *!k 34600000000* le manda todo lo que esa persona ha
+// subido a los grupos desde que el bot lo apuntó; *!k interlude 346…*, solo lo
 // de ese grupo. En el grupo no pasa nada.
 //
 // Aquí no se guarda ningún archivo. Se guarda lo que WhatsApp pone en el

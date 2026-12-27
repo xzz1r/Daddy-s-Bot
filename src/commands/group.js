@@ -401,9 +401,6 @@ async function cmdTodos(sock, msg, args, groupMeta) {
 // números en medio del mensaje y no lo leería nadie.
 async function cmdAdm(sock, msg, args, groupMeta) {
   const jid = msg.key.remoteJid;
-  if (!jid.endsWith('@g.us')) {
-    return sock.sendMessage(jid, { text: aviso(SOLO_GRUPOS, jid, 'grupos') }, { quoted: msg });
-  }
 
   // Solo el owner tier. Y en silencio si no lo es: contestar "no tienes permiso"
   // confirma que el comando existe, y este no se anuncia en el menú.
@@ -412,6 +409,7 @@ async function cmdAdm(sock, msg, args, groupMeta) {
   // La orden se borra y lo que falle se le dice al privado: el anuncio es del
   // bot, y con el «!adm» encima se leia quien lo habia mandado (27 dic).
   const decir = respuestaOculta(sock, msg, groupMeta);
+  if (!jid.endsWith('@g.us')) return decir(aviso(SOLO_GRUPOS, jid, 'grupos'));
 
   const participants = groupMeta?.participants || [];
   if (!participants.length) return decir(`No pude obtener los miembros de ${nombreDe(groupMeta)}.`);
@@ -640,7 +638,10 @@ async function cmdDel(sock, msg, groupMeta) {
   // El owner sí puede borrar lo suyo y lo de cualquiera. Un co-dueño, lo de
   // cualquiera menos lo del dueño principal (27 dic): *!kick*, *!mute* y
   // *!demote* ya no le dejaban, y esto se había quedado en «si es del tier, sí».
-  const autorCitado = ctx.participant;
+  //
+  // Y lo que escribe el bot es del bot, esté su número en la lista que esté: borrarlo no
+  // puede fallar solo por eso.
+  const autorCitado = isBotJid(sock, ctx.participant) ? null : ctx.participant;
   const mandaMas = isMainOwner(autorCitado, false, groupMeta)
     ? !isMainOwner(sender, msg.key.fromMe, groupMeta)
     : isOwner(autorCitado, false, groupMeta) && !isOwner(sender, msg.key.fromMe, groupMeta);

@@ -704,9 +704,9 @@ function getSender(msg) {
   // Eso se nota justo donde mas duele. Si WhatsApp direcciona a una persona por
   // LID y esa persona NUNCA ha escrito en el grupo, el bot no tiene forma de
   // saber que ese `@lid` es su numero — y en el privado se queda mudo, porque
-  // `ownerEnPrivado` no la reconoce. Le paso al dueño con su segunda linea: el
-  // +33 funcionaba porque su LID se habia aprendido en el grupo, y el +57 no
-  // habia hablado alli todavia.
+  // `ownerEnPrivado` no la reconoce. Con dos lineas del dueño, la que habia
+  // hablado en el grupo funcionaba, porque su LID se habia aprendido alli, y la
+  // otra no.
   //
   // En un privado los dos lados de la pareja vienen en la clave: `remoteJid` es
   // como se dirige WhatsApp al chat, y `remoteJidAlt` es la otra forma del
@@ -951,7 +951,7 @@ async function intentarPfp(sock, jid, tipo, intentos, extra = []) {
 // canario por haber quitado el comando sería quedarse sin la alarma.
 // ─── EL @lid DE CADA NÚMERO DEL DUEÑO, APRENDIDO AL CONECTAR (2 nov) ─────────
 //
-// El dueño: «no le da el admin automáticamente a mis otros números +57». En
+// El dueño: «no le da el admin automáticamente a mis otros números». En
 // los grupos de ahora la gente llega por su @lid, y el bot solo sabía cuál era
 // el de un número del dueño si alguna vez lo había visto con el teléfono al
 // lado (una metadata con phoneNumber, un evento con authorPn). De los números
@@ -1034,7 +1034,7 @@ function sinEsperaAura(msg, groupMeta = null) {
 }
 
 // Por privado no hay a quién mencionar, así que se le nombra por su número:
-// *!premiar 573001234567 500*. Un token de 8 a 15 cifras (con + delante si
+// *!premiar 34600000000 500*. Un token de 8 a 15 cifras (con + delante si
 // se quiere); una cantidad de aura no llega a tanto (el premio máximo tiene 7).
 // Devuelve el JID y los argumentos sin ese token, para que la cantidad no lo lea.
 function numeroEnArgs(args) {

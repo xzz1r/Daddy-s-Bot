@@ -22,7 +22,7 @@ const aDuenoAjeno = (sender, fromMe, target, groupMeta) =>
   isMainOwner(target, false, groupMeta) && !isMainOwner(sender, fromMe, groupMeta);
 
 // A quién va, y lo que queda para leer la cantidad. Por privado (solo el
-// dueño) no hay menciones, así que vale su número: *!dar 573001234567 500*.
+// dueño) no hay menciones, así que vale su número: *!dar 34600000000 500*.
 function objetivoYArgs(msg, args) {
   const t = getTarget(msg);
   if (t || !dueñoEnPrivado(msg)) return { target: t, args };

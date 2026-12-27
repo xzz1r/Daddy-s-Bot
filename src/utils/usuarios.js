@@ -38,7 +38,7 @@ function esUsuario(raw) {
   if (s.length < LARGO_MIN || s.length > LARGO_MAX) return false;
   if (!FORMA.test(s)) return false;
   // Sin una letra es un numero, y un numero es un telefono. Esta linea es la
-  // que impide que "@573001234567" deje de purgarse como lo que es.
+  // que impide que "@34600000000" deje de purgarse como lo que es.
   if (!/[a-z]/.test(s)) return false;
   if (s.startsWith('www.')) return false;
   if (/\.(com|net|org)$/.test(s)) return false;

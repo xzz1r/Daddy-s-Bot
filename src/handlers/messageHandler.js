@@ -26,7 +26,7 @@ const { checkCasinoMilestone } = require('../utils/casino');
 // caliente de cada mensaje: isMuted (group.js), allForms (fk.js) y lo del
 // privado del owner y los medios citados (k.js).
 const { hallarMedio } = require('../commands/k');
-const { puedeOculto, respuestaOculta, nombreDe } = require('../utils/oculto');
+const { puedeOculto, respuestaOculta, nombreDe, loLeeOtro } = require('../utils/oculto');
 const { isMuted } = require('../commands/group');
 const { maybeIndex } = require('../utils/pfpIndexer');
 const acciones = require('../commands/acciones');
@@ -1587,8 +1587,11 @@ async function corregirEscrito(sock, jid, msg, sender, prefUsado, command) {
 // EL OCULTO QUE SE HA ESCRITO, o el que se ha querido escribir: *!vist* no es ningún
 // comando y se quedaba en el grupo, con la pista puesta. Se mira como el corrector,
 // y si a la misma distancia hay uno de los de todos gana ese: es una errata normal.
+// Con un signo de más (*!k.*, *!!z*) no hay duda, por corto que sea.
 function ocultoEscrito(command) {
   if (OCULTO.has(command)) return command;
+  const aSecas = command.replace(/[^a-z0-9]/g, '');
+  if (aSecas !== command && OCULTO.has(aSecas)) return aSecas;
   if (command.length < 3 || LISTAS.FAMILIA.has(command)) return null;
   const max = command.length <= 4 ? 1 : 2;
   const lejos = (c) => (c.startsWith(command) ? 0 : distancia(command, c, max));
@@ -1605,13 +1608,19 @@ function ocultoEscrito(command) {
 // con su lista de números, sin que nadie lo hiciera ni lo quitara. Se borra igual, y
 // a quien la escribió se le dice por privado que no ha pasado nada. A quien no puede
 // usarlo, lo de siempre, como a una palabra inventada: aquí no se hace nada con él.
-async function quitarOcultoSinHacer(sock, msg, jid, text, porQue) {
-  if (!jid.endsWith('@g.us') || config.prefijoDe(text) === null) return false;
+//
+// Y con adornos delante (*«*!visto*»*, como se copia de un mensaje del bot, o un carácter
+// que no se ve) no es una orden, y también se quedaba.
+const ADORNOS = /^[\s*_~`\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/u;
+const CON_ADORNOS = (grupo, cual) => `Lo que has puesto en ${grupo} lleva algo delante del ${config.prefix} y así no lo leo. Escríbelo a secas: ${config.prefix}${cual}`;
+async function quitarOcultoSinHacer(sock, msg, jid, entero, porQue) {
+  const text = String(entero || '').replace(ADORNOS, '');
+  if (!loLeeOtro(sock, msg) || config.prefijoDe(text) === null) return false;
   const cual = ocultoEscrito(normalizarComando(config.sinPrefijo(text).trim().split(/\s+/, 1)[0]));
   if (!cual) return false;
-  const meta = await getGroupMeta(sock, jid);
+  const meta = jid.endsWith('@g.us') ? await getGroupMeta(sock, jid) : null;
   if (!puedeOculto(OCULTO.get(cual), msg, meta)) return false;
-  await respuestaOculta(sock, msg, meta)(porQue(nombreDe(meta), cual));
+  await respuestaOculta(sock, msg, meta)(porQue(jid.endsWith('@g.us') ? nombreDe(meta) : 'ese chat', cual));
   return true;
 }
 
@@ -2394,7 +2403,10 @@ async function handleMessage(sock, msg, opciones = {}) {
   // fromMe = true when the owner sends from their linked phone — still allow commands
   // El #bal o #d all del otro bot cuenta como comando (ver rival.js): el dueño
   // lo prueba desde el número del bot. Lo que contesta nunca empieza por #.
-  if (msg.key.fromMe && config.prefijoDe(text) === null && !rival.esComandoRival(text)) return;
+  if (msg.key.fromMe && config.prefijoDe(text) === null && !rival.esComandoRival(text)) {
+    await quitarOcultoSinHacer(sock, msg, jid, text, CON_ADORNOS);
+    return;
+  }
 
   // La puerta del privado, y va aqui arriba a proposito: por delante de los
   // comandos, del visto, de la moderacion y de los contadores. Todo lo que
@@ -3077,7 +3089,10 @@ async function handleMessage(sock, msg, opciones = {}) {
   // conteste a esta persona lleva el suyo: quien escribe */aura* y lee "era
   // *!aurra*" piensa que el bot no entiende la barra, y deja de usarla.
   const prefUsado = config.prefijoDe(text);
-  if (prefUsado === null) return;
+  if (prefUsado === null) {
+    await quitarOcultoSinHacer(sock, msg, jid, text, CON_ADORNOS);
+    return;
+  }
 
   const args = text.slice(prefUsado.length).trim().split(/\s+/);
   const command = normalizarComando(args.shift());

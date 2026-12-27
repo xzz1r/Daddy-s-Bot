@@ -9,9 +9,9 @@
 // VPS y nunca en el repositorio. Con eso:
 //
 //   npm run vincular-bot               cambia al OTRO número guardado
-//   npm run vincular-bot -- 333        el guardado que lleve esos dígitos
-//   npm run vincular-bot -- +57 3…     uno nuevo: se guarda y se vincula
-//   npm run vincular-bot -- guardar +57 3…   solo lo guarda
+//   npm run vincular-bot -- 123        el guardado que lleve esos dígitos
+//   npm run vincular-bot -- +<número>  uno nuevo, con su prefijo: se guarda y se vincula
+//   npm run vincular-bot -- guardar +<número>   solo lo guarda
 //   npm run vincular-bot -- lista      enseña los guardados
 //
 // Hace lo de siempre, solo: para el bot, aparta la sesión (se mueve, no se
@@ -30,8 +30,8 @@ const dormir = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const marca = () => new Date().toISOString().replace(/\D/g, '').slice(0, 14);
 const bonito = (d) => `+${d}`;
 
-// Un móvil colombiano sin prefijo (diez dígitos empezando por 3) lleva el 57,
-// como en `node index.js --codigo` (numeroDeVinculacion en bot.js).
+// Diez dígitos que empiezan por 3 llevan el prefijo delante, como en
+// `node index.js --codigo` (numeroDeVinculacion en bot.js).
 const normalizar = (d) => (/^3\d{9}$/.test(d) ? `57${d}` : d);
 
 function guardados() {

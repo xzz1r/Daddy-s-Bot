@@ -67,8 +67,13 @@ señala**: si contesta con todos menos con uno, ese uno es.
   `src/utils/oculto.js`). También si falla, con el bot apagado, con el aura en
   pausa o si el mensaje llegó tarde: no se hace, se quita y se le dice. En el
   grupo solo sale lo que es para el grupo: el aviso de `!p` y los anuncios de
-  `!adm` y `!reborn`, sueltos y sin citar. Mal escrito (*!vist*) o puesto al
-  editar otro mensaje, tampoco se queda: se quita y se le dice cuál era.
+  `!adm` y `!reborn`, sueltos y sin citar. Mal escrito (*!vist*, *!k.*), pegado en
+  negrita (`*!visto*`) o puesto al editar otro mensaje, tampoco se queda: se quita
+  y se le dice cuál era. Lo que no lleva `!` ni `/` no es una orden, y ahí se queda.
+- **Desde el número del bot, en el chat de otra persona, tampoco.** Lo lee ella: la
+  orden se borra y todo va al chat del bot consigo mismo (`loLeeOtro`, en
+  `src/utils/oculto.js`), también las fotos de `!k <número>` y lo suyo del menú. Ahí
+  `!ranking` no sale, que enseña los teléfonos. En un chat del dueño contesta ahí.
 - **A quien no se toca** (el tier dueño y el guardián), el bot contesta con un
   fallo que le sale a cualquiera («No pude expulsar. Inténtalo de nuevo.»), ni
   callado ni con un «a ese no» (`src/utils/intocable.js`). Si es admin y lo pide
@@ -449,7 +454,7 @@ DM». `!aura` (tirada, consulta, top, apuesta), `!premiar`, `!dar` y `!banco`
 le funcionan por privado al dueño principal (`dueñoEnPrivado` en
 `src/utils/wa.js`, que mira todas las formas del chat, también el @lid); a
 cualquier otro, co-dueños incluidos, se le sigue diciendo que es de grupo.
-Por privado se nombra a alguien por su número (`!premiar 573001234567 500`),
+Por privado se nombra a alguien por su número (`!premiar 34600000000 500`),
 y `!premiar yo 500` es `!premiaryo`, que por privado también es solo suyo (27
 dic: a un co-dueño le dejaba). Capa 156.
 
@@ -528,8 +533,8 @@ El guardián nunca sale en línea ni marca nada como visto o abierto. Capa
 Lo pidió el dueño (19 nov): «me toca los huevos pasarte los números
 manualmente para vincular nuevamente». El bot apunta cada número con el que
 conecta en `data/numerosVinculacion.json` (en la VPS, nunca en el
-repositorio). `npm run vincular-bot` cambia al otro número guardado (`-- 333`
-elige por dígitos, `-- +57…` uno nuevo, `-- lista` los enseña): para el bot,
+repositorio). `npm run vincular-bot` cambia al otro número guardado (`-- 123`
+elige por dígitos, `-- +…` uno nuevo, `-- lista` los enseña): para el bot,
 aparta la sesión (se mueve, no se borra), pide el código, espera a que se
 vincule y lo arranca; si no se completa, vuelve la sesión de antes. Capa 178.
 
@@ -537,8 +542,8 @@ vincule y lo arranca; si no se completa, vuelve la sesión de antes. Capa 178.
 
 Lo pidió el dueño (23 nov): «decir !k, welcome o diría algo es muy cantoso»,
 y «/k y el número, que mande todo lo que ha estado registrado». En el privado
-del bot, `!k 573001234567` le manda todo lo que esa persona ha subido a los
-grupos, del más viejo al más nuevo, y `!k interlude 5730…` solo lo de ese
+del bot, `!k 34600000000` le manda todo lo que esa persona ha subido a los
+grupos, del más viejo al más nuevo, y `!k interlude 346…` solo lo de ese
 grupo. En el grupo no pasa nada. El bot apunta cada medio que llega
 (`src/utils/registroMedios.js`): no baja ni guarda archivos, solo lo que hace
 falta para bajarlo luego, sin miniatura ni cita; 300 por persona y 5.000 en
@@ -793,7 +798,7 @@ con el resumen sin mencionar a nadie. `!p` sigue con su aviso. Dentro del tope, 
 lo de fondo lleva la marca `FONDO`. Quien escribió sin poder comprobarse se
 repesca después, y al echar a una cuenta Business se borra su spam reciente
 (dueño, 8 nov). Desde el 9 nov los topes de mirar perfiles son los que eran
-de rodaje (empresa 10/h y 60/día) y el rodaje la mitad: el 321 cayó el día
+de rodaje (empresa 10/h y 60/día) y el rodaje la mitad: un número cayó el día
 después de que se multiplicaran por cuatro. Capa 150. Con las fotos de
 perfil igual (15 nov): el índice de huellas, `!scan` y la limpieza van con
 `FONDO` y gastan la mitad como mucho; la otra mitad es para quien pide

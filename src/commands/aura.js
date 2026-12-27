@@ -21,6 +21,7 @@ const { ownerGana } = require('../utils/rigOwner');
 const { SOLO_GRUPOS } = require('../data/avisos');
 const { aviso, avisoPermiso } = require('../utils/helpers');
 const { clavesMapa, juntarEnMapa } = require('../utils/persona');
+const { loLeeOtro } = require('../utils/oculto');
 
 // SUBIDO desde minuto y medio por decision del owner. La cifra esta abajo, en
 // la constante, y NO se repite aqui: este comentario decia "QUINCE MINUTOS"
@@ -458,7 +459,9 @@ function pintarTopGris(filas) {
 
 async function showRanking(sock, msg, groupMeta) {
   const jid = msg.key.remoteJid;
-  if (!enGrupoODueño(msg)) {   // por privado, solo el dueño principal
+  // Por privado, solo el dueño principal, y no en el chat de otra persona (desde el
+  // número del bot): ahí salen los teléfonos de todos.
+  if (!enGrupoODueño(msg) || (!jid.endsWith('@g.us') && loLeeOtro(sock, msg))) {
     return sock.sendMessage(jid, { text: aviso(SOLO_GRUPOS, jid, 'grupos') }, { quoted: msg });
   }
 
@@ -1039,7 +1042,7 @@ async function cmdAura(sock, msg, args, groupMeta) {
   // El aura es como una moneda: solo el dueño la juega. !aura @alguien es solo
   // una CONSULTA del aura de esa persona — no tira, no gasta cooldown y no
   // modifica nada. Tirar (subir/bajar) siempre es sobre uno mismo.
-  // Por privado no hay menciones: el dueño nombra por número (*!aura 573001234567*).
+  // Por privado no hay menciones: el dueño nombra por número (*!aura 34600000000*).
   const mentioned = getTarget(msg) || (dueñoEnPrivado(msg) ? numeroEnArgs(args).jid : null);
   if (mentioned && !sameUser(mentioned, sender)) {
     const [aura, guardado] = await Promise.all([getAura(jid, mentioned), verCaja(jid, mentioned)]);

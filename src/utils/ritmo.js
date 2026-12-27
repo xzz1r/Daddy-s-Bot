@@ -48,7 +48,7 @@ const RITMOS = {
   // Mirar perfiles ajenos: foto, «info» y si es cuenta de empresa. Una a una
   // está bien; en serie es exactamente lo que hace un raspador.
   //
-  // LOS DE RODAJE SON YA LOS DE SIEMPRE (9 nov). El 321 aguantó sus siete días
+  // LOS DE RODAJE SON YA LOS DE SIEMPRE (9 nov). Un número aguantó sus siete días
   // de rodaje con 10 consultas de empresa a la hora y 60 al día, 15 y 100 de
   // fotos, 8 y 40 de info. El 8 acabó el rodaje, todo se multiplicó por cuatro
   // —y a la vez empezaron la precisión y el barrido de fotos— y el 9 estaba en

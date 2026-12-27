@@ -4,7 +4,7 @@
 //
 // El dueño: «no mola el simple hecho de que ya no banee antes de que escriban
 // un mensaje». Desde que el cupo de mirar perfiles de empresa bajó (60 al día,
-// ver utils/ritmo.js: el 321 cayó el día después de que se multiplicara), a la
+// ver utils/ritmo.js: un número cayó el día después de que se multiplicara), a la
 // mayoría de los que entraban ya no se les podía mirar al entrar: el cupo no
 // llegaba, y se les comprobaba al escribir, con el spam ya puesto.
 //
