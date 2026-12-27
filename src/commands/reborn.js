@@ -1,6 +1,7 @@
 'use strict';
 
 const { pickFresh } = require('../utils/helpers');
+const { borrarOrden } = require('../utils/oculto');
 
 // !reborn — el bot anuncia que ha vuelto.
 //
@@ -9,7 +10,8 @@ const { pickFresh } = require('../utils/helpers');
 // puedes», que ya diría que el comando existe.
 //
 // El «!reborn» se borra y el anuncio sale suelto, sin citar a nadie: es una
-// entrada, no una respuesta.
+// entrada, no una respuesta. Se borra como admin (borrarOrden): borrarlo como
+// «mi mensaje» solo lo quitaba del teléfono del bot y el grupo lo seguía viendo.
 const ANUNCIOS = [
   '*PAPI HA RESUCITADO.*\n\nComo el otro, pero con más mala hostia y sin perdonar a nadie. Se acabó el recreo.',
   '*HE VUELTO.*\n\nMe fui a arreglar cosas más grandes que este chat, que son casi todas. Cada cual a su sitio.',
@@ -21,12 +23,10 @@ const ANUNCIOS = [
   '*DE VUELTA AL TRONO.*\n\nAlguien se ha sentado en él, que está caliente. Cuando sepa de quién es el culo, hablamos.',
 ];
 
-async function cmdReborn(sock, msg) {
+async function cmdReborn(sock, msg, groupMeta = null) {
   if (!msg.key.fromMe) return;
   const jid = msg.key.remoteJid;
-  if (jid.endsWith('@g.us')) {
-    sock.sendMessage(jid, { delete: msg.key }).catch(() => {});
-  }
+  borrarOrden(sock, msg, groupMeta);
   return sock.sendMessage(jid, { text: pickFresh(ANUNCIOS, `${jid}|reborn`) });
 }
 

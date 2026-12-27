@@ -230,6 +230,14 @@ if (!fs.existsSync(envPath)) {
       bien(`SHIP_ALTO: ${shipAlto.length} número(s) con ship amañado al alza`);
     }
   }
+
+  // El menú y !adm se lo enseñan a todo el grupo: con uno de casa, el bot no lo saca.
+  const contacto = (env.CONTACTO || '').replace(/\D/g, '');
+  const deCasa = [...propias, ...codueños, (env.GUARDIAN || '').replace(/\D/g, '')].filter(Boolean);
+  if (contacto && deCasa.some(n => n.slice(-8) === contacto.slice(-8))) {
+    aviso(`CONTACTO es uno de tus números (…${contacto.slice(-2)}): el menú no lo enseña, para no decir quién lleva el bot`,
+      'deja CONTACTO vacío en el .env, o pon uno que no sea tuyo');
+  }
 }
 
 // ─── EL CONTADOR DE REINICIOS NO ES UNA MEDIDA, ES UNA CICATRIZ ──────────────

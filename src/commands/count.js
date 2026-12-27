@@ -390,6 +390,14 @@ async function cmdCount(sock, msg, groupMeta, args) {
   //
   // El orden correcto es permiso -> cobro -> ejecucion, y el unico sitio donde
   // se puede hacer es dentro del comando, que es quien conoce su propio gate.
+  // Del owner principal no se contesta nada. Decir "no tiene mensajes
+  // registrados" era señalarlo igual: es la única persona del grupo de la que
+  // el bot da esa respuesta, así que preguntarlo dos veces bastaba para
+  // deducirlo. El silencio no distingue al owner de un comando que no salió. Y
+  // va antes de cobrar (27 dic): se cobraba y no se contestaba nada.
+  const apuntado = getTarget(msg);
+  if (apuntado && isMainOwner(apuntado, false, groupMeta)) return;
+
   const pago = await cobrar(jid, quien, 'count', { fromMe: msg.key.fromMe, groupMeta });
   if (!pago.ok) {
     return sock.sendMessage(jid, { text: textoSinSaldo('count', pago, jid) }, { quoted: msg });
@@ -409,11 +417,6 @@ async function cmdCount(sock, msg, groupMeta, args) {
   const mentioned = getTarget(msg);
 
   if (mentioned) {
-    // Del owner principal no se contesta nada. Decir "no tiene mensajes
-    // registrados" era señalarlo igual: es la única persona del grupo de la que
-    // el bot da esa respuesta, así que preguntarlo dos veces bastaba para
-    // deducirlo. El silencio no distingue al owner de un comando que no salió.
-    if (isMainOwner(mentioned, false, groupMeta)) return;
     // Se calcula el puesto sobre EXACTAMENTE el mismo ranking que muestra el
     // board (!count): miembros actuales y sin el owner. Si no, el número de
     // puesto de "!count @user" no cuadraría con la tabla (contaría ex-miembros

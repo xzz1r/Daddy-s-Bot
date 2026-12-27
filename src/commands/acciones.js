@@ -1273,7 +1273,10 @@ function hazAccion(nombre) {
     // una API va regular, que es cierto. Cuesta lo mismo (nada: no se cobra) y
     // no delata a nadie.
     //
-    // Se comprueba ANTES de cobrar, o el rechazo saldria pagado.
+    // Se cobra y se devuelve, como cuando la web falla de verdad. Se comprobaba
+    // antes de cobrar, y a quien no le llegaba el aura el bot le decia «no te
+    // llega» con cualquiera menos con el dueño, que daba el fallo de la web (27
+    // dic).
     //
     // Y SI NO SE PUEDE SABER QUIEN ES, TAMPOCO. Medido: con la metadata del
     // grupo caida y el mapa de @lid frio —o sea, en los primeros segundos
@@ -1343,13 +1346,11 @@ function hazAccion(nombre) {
       sinResolver = String(canonicalJid(objetivo) || objetivo).endsWith('@lid');
     }
 
-    if (nsfw && (sinResolver || isMainOwner(objetivo, false, groupMeta))) {
+    const negar = nsfw && (sinResolver || isMainOwner(objetivo, false, groupMeta));
+    if (negar) {
       // En el log SI se dice por que, para poder distinguir este caso de la web
       // caida sin adivinar: desde el grupo los dos se leen igual.
       if (sinResolver) logger.warn(`accion ${nombre}: niego, la mencion es un @lid que no puedo traducir a telefono`);
-      return sock.sendMessage(jid, {
-        text: `No he podido traer el gif.${notaSinCobro()}`,
-      }, { quoted: msg });
     }
 
     const concepto = nsfw ? 'accionNsfw' : 'accion';
@@ -1361,6 +1362,7 @@ function hazAccion(nombre) {
     let traido;
     const t0 = Date.now();
     try {
+      if (negar) throw new Error('no va contra ese objetivo');
       traido = await traerAccion(cat, nsfw, catNsfw);
     } catch (e) {
       logger.warn(`accion ${nombre}: ${e.message}`);

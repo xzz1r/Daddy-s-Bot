@@ -593,7 +593,13 @@ const PURGE_VARIOS = [
   'se os echa. Aquí las reglas se cumplen o se sale, y vosotros salís.',
 ];
 
+// UN COMANDO QUE SE ROMPE. Lo dice el manejador cuando algo revienta, y es lo
+// que contestan los que no tienen un fallo suyo cuando apuntan a quien no se
+// toca (utils/intocable.js): por eso es la misma frase, y no dos parecidas.
+const HA_PETADO = 'Eso ha petado. No es cosa tuya.';
+
 module.exports = {
+  HA_PETADO,
   OBJETIVO_DIA_CARTEL,
   VER_UNA_VEZ, PURGE_UNO, PURGE_VARIOS,
   cabeceraDe,

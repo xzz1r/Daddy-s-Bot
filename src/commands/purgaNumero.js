@@ -19,7 +19,14 @@
 // deja uno frío: no cumplen las reglas, uno más que se va. En los dos el
 // aviso se manda ANTES del ban: la idea es que lo vean. Si el kick falla, el
 // grupo vio el aviso igual — mejor eso que echar a alguien en silencio.
-const { getSender, isMainOwner, isOwner, isBotJid, isBotAdmin, bareJid, canonicalJid, extractText, extractQuotedText } = require('../utils/wa');
+//
+// LO DEMÁS, AL PRIVADO (27 dic). El listado, el «Purgando…», los errores y el
+// resumen salían en el grupo citando la orden: quién la había escrito, que el
+// comando existe y, con los *Omitidos*, qué números no se tocan. La orden se
+// borra y todo eso lo lee solo quien la escribió (utils/oculto.js). En el grupo
+// queda lo que tiene que verse: el aviso de *!p*.
+const { getSender, isMainOwner, isOwner, isBotJid, isBotAdmin, esGuardian, dueñoEnPrivado, bareJid, canonicalJid, extractText, extractQuotedText } = require('../utils/wa');
+const { respuestaOculta, nombreDe } = require('../utils/oculto');
 // Tope a onWhatsApp: sin el, el comando mas destructivo del bot podia quedarse
 // colgado sin decir si hizo algo o no.
 const { withTimeout, pickBaraja } = require('../utils/helpers');
@@ -41,7 +48,6 @@ const { RITMOS } = require('../utils/ritmo');
 const { findPhoneNumbersInText } = require('libphonenumber-js');
 const logger = require('../utils/logger');
 const { aplicarParticipantes } = require('../utils/participantes');
-const { phoneMatch } = require('../utils/wa');
 const { extraerUsuarios, sinUsuarios, buscarEnGrupos, jidDeUsuario } = require('../utils/usuarios');
 const config = require('../config');
 
@@ -239,9 +245,31 @@ function telefonoDeParticipante(p) {
 //     entre ellos, y eso no es dar acceso, es montar una guerra civil.
 //
 // Sin predicado se protege solo al owner principal, que es como estaba.
+//
+// Y EL GUARDIÁN, NUNCA, lo pida quien lo pida (27 dic): es quien le devuelve el
+// admin al bot. *!purgeall* ya lo respetaba; *!p* y *!purge* lo echaban de todos
+// los grupos y lo dejaban vetado con solo escribir su número.
 function esIntocable(objetivo, groupMeta, protegido) {
+  if (esGuardian(objetivo, groupMeta)) return true;
   if (protegido) return protegido(objetivo, groupMeta);
   return isMainOwner(objetivo, false, groupMeta);
+}
+
+// Y SE VUELVE A MIRAR CON LA FICHA DE CADA GRUPO. La comprobación de antes solo
+// tiene la del grupo donde se escribió la orden, o ninguna si fue por privado:
+// a quien ahí no se reconociera —su @lid, sin el teléfono— se le barría de todos
+// los demás y se quedaba en la lista negra aunque en otro grupo se vea quién es.
+function apartarIntocables(sock, grupos, cuentas, protegido) {
+  const buenas = [];
+  const apartadas = [];
+  for (const c of cuentas) {
+    const deCasa = Object.values(grupos || {}).some((meta) => {
+      const hit = formasEnGrupo(meta, c.formas);
+      return hit && hit.suyas.some((f) => isBotJid(sock, f) || esIntocable(f, meta, protegido));
+    });
+    (deCasa ? apartadas : buenas).push(c);
+  }
+  return { buenas, apartadas };
 }
 
 // JID que ya trajo WhatsApp (mención o cita). NO se pasa por onWhatsApp:
@@ -373,11 +401,11 @@ async function resolverCuenta(sock, digitos, groupMeta, protegido = null) {
 }
 
 async function cmdPurgaNumero(sock, msg, args, groupMeta) {
-  const jid = msg.key.remoteJid;
   const sender = getSender(msg);
 
   // Silencio si no es el owner: una respuesta distinta delataría que existe.
-  if (!isMainOwner(sender, msg.key.fromMe, groupMeta)) return;
+  if (!isMainOwner(sender, msg.key.fromMe, groupMeta) && !dueñoEnPrivado(msg)) return;
+  const decir = respuestaOculta(sock, msg, groupMeta);
 
   const ctx = msg.message?.extendedTextMessage?.contextInfo;
   const mencionado = ctx?.mentionedJid?.[0] || ctx?.participant || null;
@@ -387,10 +415,8 @@ async function cmdPurgaNumero(sock, msg, args, groupMeta) {
 
   if (mencionado) {
     const res = cuentaDesdeJid(sock, mencionado, groupMeta);
-    if (res.skip) return;
-    if (res.error) {
-      return sock.sendMessage(jid, { text: res.error }, { quoted: msg });
-    }
+    if (res.skip) return decir('A esa cuenta no.');
+    if (res.error) return decir(res.error);
     objetivo = res.objetivo;
     digitos = res.digitos;
     formas = res.formas;
@@ -401,38 +427,33 @@ async function cmdPurgaNumero(sock, msg, args, groupMeta) {
     if (!digitos) {
       const u = extraerUsuarios((args || []).join(' '))[0];
       if (u) {
-        return sock.sendMessage(jid, {
-          text: `*!p* va por número, no por @usuario. Para @${u} usa *!purge*, que sí sabe buscarlo.`,
-        }, { quoted: msg });
+        return decir(`*!p* va por número, no por @usuario. Para @${u} usa *!purge*, que sí sabe buscarlo.`);
       }
-      return sock.sendMessage(jid, {
-        text: 'Uso: *!p <número>* — o menciona/responde a la cuenta.\n\n' +
-          '_Lo saca de todos los grupos del bot y lo deja en la lista negra como número virtual._',
-      }, { quoted: msg });
+      return decir('Uso: *!p <número>* — o menciona/responde a la cuenta.\n\n' +
+        '_Lo saca de todos los grupos del bot y lo deja en la lista negra como número virtual._');
     }
     const res = await resolverCuenta(sock, digitos, groupMeta);
-    if (res.skip) return;
-    if (res.error) {
-      return sock.sendMessage(jid, { text: res.error }, { quoted: msg });
-    }
+    if (res.skip) return decir('A esa cuenta no.');
+    if (res.error) return decir(res.error);
     objetivo = res.objetivo;
     digitos = res.digitos;
     formas = res.formas;
   }
 
-  await sock.sendMessage(jid, { text: `Purgando +${digitos} de todos los grupos…` }, { quoted: msg });
+  await decir(`Purgando +${digitos} de todos los grupos…`);
 
   let grupos;
   try {
     grupos = await withTimeout(sock.groupFetchAllParticipating(), 15000);
   } catch (e) {
-    return sock.sendMessage(jid, { text: 'No pude listar los grupos. Inténtalo de nuevo.' }, { quoted: msg });
+    return decir('No pude listar los grupos. Inténtalo de nuevo.');
   }
 
   for (const meta of Object.values(grupos || {})) {
     const hit = formasEnGrupo(meta, formas);
     if (hit) hit.suyas.forEach((f) => formas.add(f));
   }
+  if (apartarIntocables(sock, grupos, [{ formas }]).apartadas.length) return decir('A esa cuenta no.');
 
   const { fuera, sinPermiso, fallos, visto, pendientes: aSalir } = await barrerGrupos(
     sock,
@@ -447,7 +468,7 @@ async function cmdPurgaNumero(sock, msg, args, groupMeta) {
   // Con su @, como todos los avisos de expulsion: el que lo pidio ve a quien
   // se ha llevado por delante, no un numero suelto.
   const quien = `${digitos}@s.whatsapp.net`;
-  return sock.sendMessage(jid, {
+  return decir({
     mentions: [quien],
     text:
       `*PURGA DE @${digitos}*\n\n` +
@@ -457,11 +478,10 @@ async function cmdPurgaNumero(sock, msg, args, groupMeta) {
       linea('Falló', fallos) +
       linea('Sale en los próximos repasos', aSalir.map((x) => x.replace(/: \d+$/, ''))) +
       `\n\n_En lista negra como número virtual (${anotadas} forma(s) anotadas). Si vuelve a entrar, se le echa solo._`,
-  }, { quoted: msg });
+  });
 }
 
 async function cmdPurge(sock, msg, args, groupMeta) {
-  const jid = msg.key.remoteJid;
   const sender = getSender(msg);
 
   // *!purge* es de TODO EL TIER OWNER, por decisión del dueño. *!p* sigue
@@ -469,11 +489,12 @@ async function cmdPurge(sock, msg, args, groupMeta) {
   //
   // Silencio si no lo es: una respuesta distinta delataría que el comando
   // existe, y este no se anuncia en ningún sitio.
-  if (!isOwner(sender, msg.key.fromMe, groupMeta)) return;
+  if (!isOwner(sender, msg.key.fromMe, groupMeta) && !dueñoEnPrivado(msg)) return;
+  const decir = respuestaOculta(sock, msg, groupMeta);
 
   // Y quien no es el owner principal NO puede tocar al tier owner. El que lo es
   // sí: si hay que sacar a un co-owner, alguien tiene que poder hacerlo.
-  const esElPrincipal = isMainOwner(sender, msg.key.fromMe, groupMeta);
+  const esElPrincipal = isMainOwner(sender, msg.key.fromMe, groupMeta) || dueñoEnPrivado(msg);
   const protegido = esElPrincipal
     ? (o, meta) => isMainOwner(o, false, meta)
     : (o, meta) => isOwner(o, false, meta);
@@ -607,16 +628,11 @@ async function cmdPurge(sock, msg, args, groupMeta) {
     // Un @usuario que no se encuentra se DICE. Callarlo dejaria al dueño
     // creyendo que lo purgo, que es peor que no purgar nada.
     if (sinResolver.length) {
-      return sock.sendMessage(jid, {
-        text: `No encuentro a ${sinResolver.map((u) => `@${u}`).join(', ')} en ningún grupo del bot.\n\n` +
-          '_Un @usuario solo se puede purgar si el bot lo ve en algún grupo. Si no, pásame el número._',
-      }, { quoted: msg });
+      return decir(`No encuentro a ${sinResolver.map((u) => `@${u}`).join(', ')} en ningún grupo del bot.\n\n` +
+        '_Un @usuario solo se puede purgar si el bot lo ve en algún grupo. Si no, pásame el número._');
     }
-    return sock.sendMessage(jid, {
-      text:
-        'Uso: *!purge* seguido de un listado de números o @usuarios (uno por línea, separados, enlaces wa.me o menciones).\n\n' +
-        '_Los saca de todos los grupos del bot y los deja en la lista negra._',
-    }, { quoted: msg });
+    return decir('Uso: *!purge* seguido de un listado de números o @usuarios (uno por línea, separados, enlaces wa.me o menciones).\n\n' +
+      '_Los saca de todos los grupos del bot y los deja en la lista negra._');
   }
 
   // Listado ANTES de tocar nada: el owner ve a quién va a sacar.
@@ -633,12 +649,9 @@ async function cmdPurge(sock, msg, args, groupMeta) {
   const noHallados = sinResolver.length
     ? `\n\n_Sin encontrar: ${sinResolver.map((u) => `@${u}`).join(', ')}. No están en ningún grupo del bot._`
     : '';
-  await sock.sendMessage(jid, {
-    text:
-      `*PURGE — listado*\n\n` +
-      `Voy a purgar *${total}* cuenta(s):\n${listado}${tope}${noHallados}\n\n` +
-      `_Comprobando cuentas…_`,
-  }, { quoted: msg });
+  await decir(`*PURGE — listado*\n\n` +
+    `Voy a purgar *${total}* cuenta(s):\n${listado}${tope}${noHallados}\n\n` +
+    `_Comprobando cuentas…_`);
 
   for (const d of unicos) {
     const res = await resolverCuenta(sock, d, groupMeta, protegido);
@@ -655,24 +668,23 @@ async function cmdPurge(sock, msg, args, groupMeta) {
     await espera(PAUSA_ONWA_MS);
   }
 
-  if (!cuentas.length) {
+  // Lo mismo si no queda ninguna aquí que si se caen todas al mirar los grupos.
+  const nadaQuePurgar = () => {
     const extra = [];
     if (sinComprobar) extra.push(lineaDelTope(sinComprobar));
     if (errores.length) extra.push(errores.join('\n'));
-    // "Omitidos" a secas: poner el motivo era señalar cuál de esos números es
-      // el del dueño, y este mensaje lo lee el grupo entero cuando !purge se
-      // escribe ahí. Un número sin motivo no dice nada; con el motivo, dice todo.
-      if (saltados.length) extra.push(`Omitidos: ${saltados.map((d) => `+${d}`).join(', ')}`);
-    return sock.sendMessage(jid, {
-      text: `Nada que purgar.\n\n${extra.join('\n\n') || 'Ninguna cuenta válida.'}`,
-    }, { quoted: msg });
-  }
+    // "Omitidos" a secas, sin el motivo: con él se señalaba cuál de esos números
+    // es de los que no se tocan.
+    if (saltados.length) extra.push(`Omitidos: ${saltados.map((d) => `+${d}`).join(', ')}`);
+    return decir(`Nada que purgar.\n\n${extra.join('\n\n') || 'Ninguna cuenta válida.'}`);
+  };
+  if (!cuentas.length) return nadaQuePurgar();
 
   let grupos;
   try {
     grupos = await traerGrupos();
   } catch (e) {
-    return sock.sendMessage(jid, { text: 'No pude listar los grupos. Inténtalo de nuevo.' }, { quoted: msg });
+    return decir('No pude listar los grupos. Inténtalo de nuevo.');
   }
 
   // Ampliar formas con lo que haya en los grupos (LID ↔ teléfono).
@@ -685,6 +697,9 @@ async function cmdPurge(sock, msg, args, groupMeta) {
       if (tel) c.digitos = tel;
     }
   }
+  const { buenas, apartadas } = apartarIntocables(sock, grupos, cuentas, protegido);
+  for (const c of apartadas) saltados.push(c.digitos);
+  if (!buenas.length) return nadaQuePurgar();
 
   // SIN ALERTA NI DESPEDIDA (dueño, 18 nov: «haz que con !purge no haya
   // alerta ni despedida para esa peña»). Se les echa sin el aviso en el grupo,
@@ -692,20 +707,19 @@ async function cmdPurge(sock, msg, args, groupMeta) {
   const { fuera, sinPermiso, fallos, visto, pendientes: aSalir } = await barrerGrupos(
     sock,
     grupos,
-    cuentas,
+    buenas,
     null,
   );
 
   // Lista negra al final y siempre, aunque no estuvieran en ningún grupo.
   let anotadas = 0;
-  for (const c of cuentas) {
+  for (const c of buenas) {
     anotadas += await _banAccount([...c.formas], 'purge (!purge)', bareJid(sender));
   }
 
   const linea = (t, l) => (l.length ? `\n\n*${t}* (${l.length})\n${l.map((x) => `· ${x}`).join('\n')}` : '');
-  const numsTxt = cuentas.map((c) => (c.usuario ? `${c.usuario} (+${c.digitos})` : `+${c.digitos}`)).join(', ');
-  return sock.sendMessage(jid, {
-    text:
+  const numsTxt = buenas.map((c) => (c.usuario ? `${c.usuario} (+${c.digitos})` : `+${c.digitos}`)).join(', ');
+  return decir(
       `*PURGE*\n\n` +
       `Cuentas: ${numsTxt}\n` +
       (visto ? `Vistos en *${visto}* presencia(s) de grupo.` : 'No estaban en ningún grupo del bot.') +
@@ -717,8 +731,7 @@ async function cmdPurge(sock, msg, args, groupMeta) {
       (errores.length ? `\n\n*No válidos*\n${errores.map((e) => `· ${e}`).join('\n')}` : '') +
       (sinComprobar ? `\n\n${lineaDelTope(sinComprobar)}` : '') +
       (saltados.length ? `\n\n*Omitidos*\n${saltados.map((d) => `· +${d}`).join('\n')}` : '') +
-      `\n\n_En lista negra (${anotadas} forma(s) anotadas). Si vuelven a entrar, se les echa solo._`,
-  }, { quoted: msg });
+      `\n\n_En lista negra (${anotadas} forma(s) anotadas). Si vuelven a entrar, se les echa solo._`);
 }
 
 // ─── !purgeall — VACIAR EL GRUPO ────────────────────────────────────────────
@@ -764,33 +777,28 @@ async function cmdPurgeAll(sock, msg, args, groupMeta) {
 
   // Silencio, no negativa. Este comando no puede saber nadie que existe.
   if (!isMainOwner(sender, msg.key.fromMe, groupMeta)) return;
-  if (!jid.endsWith('@g.us')) return;
+  const decir = respuestaOculta(sock, msg, groupMeta);
+  if (!jid.endsWith('@g.us')) return decir('Eso se escribe en el grupo que quieras vaciar: *!purgeall*.');
 
   const meta = groupMeta;
   if (!meta?.participants?.length) {
-    return sock.sendMessage(jid, { text: 'No he podido leer la lista de miembros. Repítelo.' }, { quoted: msg });
+    return decir(`No he podido leer la lista de miembros de ${nombreDe(meta)}. Repítelo.`);
   }
   if (!isBotAdmin(sock, meta)) {
-    return sock.sendMessage(jid, { text: 'No soy admin aquí. Así no puedo sacar a nadie.' }, { quoted: msg });
+    return decir(`En ${nombreDe(meta)} no soy admin. Así no puedo sacar a nadie.`);
   }
 
-  // A QUIÉN NO SE TOCA. El guardián se compara con phoneMatch y no con ===: el
-  // 9 de móvil argentino está en medio del número, así que una comparación de
-  // cadenas lo deja fuera de la lista de intocables sin avisar — y barrer al
-  // guardián es quedarse sin la defensa del admin en mitad de un vaciado.
-  const guardia = String(config.guardian || '').replace(/\D/g, '');
+  // A QUIÉN NO SE TOCA: el bot, el tier dueño y el guardián (`esGuardian` cruza
+  // el 9 de móvil argentino; comparando cadenas se colaba, y barrer al guardián
+  // es quedarse sin la defensa del admin en mitad de un vaciado).
   const digitos = (x) => String(x || '').split('@')[0].split(':')[0].replace(/\D/g, '');
-  const esGuardian = (p) => guardia && [p?.id, p?.lid, p?.phoneNumber].filter(Boolean)
-    .some((f) => phoneMatch(digitos(f), guardia));
-  const intocable = (p) => isBotJid(sock, p.id) || isOwner(p.id, false, meta)
-    || (p.lid && isOwner(p.lid, false, meta))
-    || (p.phoneNumber && isOwner(p.phoneNumber, false, meta))
-    || esGuardian(p);
+  const intocable = (p) => [p.id, p.lid, p.phoneNumber].filter(Boolean)
+    .some((f) => isBotJid(sock, f) || isOwner(f, false, meta) || esGuardian(f, meta));
 
   const objetivos = meta.participants.filter((p) => p?.id && !intocable(p));
 
   if (!objetivos.length) {
-    return sock.sendMessage(jid, { text: 'No queda nadie a quien sacar.' }, { quoted: msg });
+    return decir(`En ${nombreDe(meta)} no queda nadie a quien sacar.`);
   }
 
   // ─── Segundo paso: el código ───
@@ -803,23 +811,18 @@ async function cmdPurgeAll(sock, msg, args, groupMeta) {
     purgeallPendiente.set(jid, { codigo: nuevo, ts: Date.now(), quien: bareJid(sender) });
     const caducado = codigo && pendiente && !vigente ? '\n_El código anterior había caducado._' : '';
     const fallado = codigo && vigente && codigo !== pendiente.codigo ? '\n_Ese código no es._' : '';
-    return sock.sendMessage(jid, {
-      text:
-        `*VACIAR EL GRUPO*\n\n` +
-        `Voy a sacar y vetar a *${objetivos.length}* persona(s). Se quedan fuera ` +
-        `el bot${guardia ? ', el guardián' : ''} y el tier dueño.\n\n` +
-        `El veto es *global y permanente*: para revertirlo hay que desbanear a ` +
-        `cada uno a mano.\n\n` +
-        `Si es lo que quieres, escribe:\n*!purgeall ${nuevo}*\n\n` +
-        `_Caduca en un minuto._${caducado}${fallado}`,
-    }, { quoted: msg });
+    return decir(`*VACIAR EL GRUPO*\n\n` +
+      `Voy a sacar y vetar a *${objetivos.length}* persona(s) de ${nombreDe(meta)}. Se salvan ` +
+      `el bot${config.guardian ? ', el guardián' : ''} y los admins premium.\n\n` +
+      `El veto es *global y permanente*: para revertirlo hay que desbanear a ` +
+      `cada uno a mano.\n\n` +
+      `Si es lo que quieres, escribe en ese grupo:\n*!purgeall ${nuevo}*\n\n` +
+      `_Caduca en un minuto._${caducado}${fallado}`);
   }
 
   purgeallPendiente.delete(jid);
 
-  await sock.sendMessage(jid, {
-    text: `*VACIANDO EL GRUPO*\n\n${objetivos.length} persona(s). Esto tarda un poco.`,
-  }, { quoted: msg });
+  await decir(`*VACIANDO EL GRUPO*\n\n${objetivos.length} persona(s) de ${nombreDe(meta)}. Esto tarda un poco.`);
 
   // El veto ANTES de expulsar. Si la ráfaga de expulsiones la corta WhatsApp a
   // mitad, quien ya está vetado no puede volver a entrar con el enlace; al
@@ -843,7 +846,7 @@ async function cmdPurgeAll(sock, msg, args, groupMeta) {
 
   logger.warn(`purgeall en ${jid}: ${fuera}/${objetivos.length} fuera, ${vetados} formas vetadas`);
 
-  return sock.sendMessage(jid, {
+  return decir({
     text:
       `*GRUPO VACIADO*\n\n` +
       `Fuera: *${fuera}* de ${objetivos.length}\n` +
@@ -852,7 +855,7 @@ async function cmdPurgeAll(sock, msg, args, groupMeta) {
       (fallidos.length ? `\nNo pude sacar a ${fallidos.length}: ${fallidos.slice(0, 10).map((j) => `@${digitos(j)}`).join(', ')}${fallidos.length > 10 ? '…' : ''}\n_Suele ser quien creó el grupo: a ese no lo puede echar nadie._\n` : '') +
       `\n_El veto es global. Para readmitir a alguien: *!unban* su número._`,
     mentions: fallidos.slice(0, 10),
-  }, { quoted: msg });
+  });
 }
 
 module.exports = { cmdPurgaNumero, cmdPurge, cmdPurgeAll, extractNumbers, avisoDePurge, avisoDeVeto, _conBanlist, _purgeallPendiente: purgeallPendiente, _barrerGrupos: barrerGrupos };

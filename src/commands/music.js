@@ -3,7 +3,7 @@ const { cleanTemp } = require('../utils/helpers');
 const { incrementStat } = require('../utils/state');
 const { getCached, setCached, listCached, clearCache } = require('../utils/musicCache');
 const { enlaceDeMusica, cancionDeEnlace, yaSabida } = require('../utils/enlaceMusica');
-const { getSender, canonicalJid, isMainOwner } = require('../utils/wa');
+const { getSender, canonicalJid } = require('../utils/wa');
 const { cobrar, devolver, textoSinSaldo, notaSinCobro, SIN_SERVICIO } = require('../utils/auraCobro');
 const { fraseCooldown, PLAY } = require('../data/cooldownPhrases');
 const { bloqueCooldown } = require('../utils/formatoJuego');
@@ -228,8 +228,7 @@ async function cmdPlay(sock, msg, args, groupMeta) {
     // el que bajo no suelte, el fichero sigue ahi para copiarlo. Los que se
     // colgaron de su descarga ni lo guardan ni lo borran.
     if (!fromCache && !result.compartido) {
-      const requester = isMainOwner(getSender(msg), msg.key.fromMe, groupMeta) ? '' : (msg.pushName || '').trim();
-      try { await setCached(query, result.filePath, result.title, result.mimetype, result.ext, audioBuffer, requester, result.segundos); } catch {}
+      try { await setCached(query, result.filePath, result.title, result.mimetype, result.ext, audioBuffer, '', result.segundos); } catch {}
     }
     // Y el ultimo en soltar borra. `soltar` viene de `downloadAudio`; de la
     // cache no viene ninguno, y ese fichero no se toca porque es el de la cache.
@@ -257,11 +256,12 @@ async function cmdCacheList(sock, msg) {
     await sock.sendMessage(jid, { text: 'No hay canciones guardadas todavía.' }, { quoted: msg });
     return SIN_SERVICIO;
   }
-  // Título recortado para que la lista quede legible aunque haya muchos, y el
-  // solicitante al lado (vacío si lo pidió el owner o no se registró el nombre).
+  // Título recortado para que la lista quede legible aunque haya muchos. Sin
+  // quién la pidió (27 dic): salía el nombre de todos menos el del dueño, y una
+  // canción sin nombre en un grupo que la vio pedir decía quién es.
   const lines = list.map((s, i) => {
     const t = s.title.length > 55 ? s.title.slice(0, 52) + '...' : s.title;
-    return s.requester ? `${i + 1}. ${t} — ${s.requester}` : `${i + 1}. ${t}`;
+    return `${i + 1}. ${t}`;
   });
   const text = `*CANCIONES EN CACHE* (${list.length})\n\n` + lines.join('\n');
   await sock.sendMessage(jid, { text }, { quoted: msg });

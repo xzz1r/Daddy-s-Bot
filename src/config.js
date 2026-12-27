@@ -151,30 +151,19 @@ const config = {
   rapidApiKey: process.env.RAPIDAPI_KEY || '',
   rapidApiHost: process.env.RAPIDAPI_HOST || 'youtube-mp36.p.rapidapi.com',
 
-  // Numero de contacto del menu. VACIO POR DEFECTO, Y A PROPOSITO.
-  //
-  // Aqui habia un numero de telefono real escrito a mano, y el menu lo sacaba
-  // con la frase "Contactar al creador del bot". O sea que cualquiera que
-  // escribiera !help se llevaba un numero y a quien pertenece el bot — que es
-  // justo lo que no puede pasar. Y estando escrito en el codigo, ademas
-  // quedaba en el repositorio y en su historial, donde no lo borra ponerlo
-  // privado despues.
-  //
-  // Es la misma politica que ya seguian CO_OWNERS y SHIP_ALTO doce lineas mas
-  // arriba: ningun numero real en el codigo. Aquella se aplico a los dos datos
-  // internos y se salto justo en el unico que salia por pantalla.
-  //
-  // Si esta vacio, el menu no enseña ninguna linea de contacto. Quien quiera
-  // una la pone en .env como CONTACTO=..., solo digitos y sin el +.
+  // Numero de contacto del menu y de !adm. VACIO POR DEFECTO, Y A PROPOSITO: el
+  // bot no dice de quien es. Quien quiera la linea la pone en .env como
+  // CONTACTO=..., solo digitos y sin el +. Si es uno del tier dueño o el del
+  // guardian, no sale (`contactoPublico`, en utils/wa.js).
   contacto: (process.env.CONTACTO || '').replace(/\D/g, ''),
 
   // EL AUTOR DEL STICKER LO VE TODO EL QUE LO RECIBE.
   //
-  // Aqui ponia 'xz1s', que es una cuenta del dueño. Y no es un dato interno:
+  // Aqui ponia el nombre de una cuenta del dueño. Y no es un dato interno:
   // WhatsApp lo escribe en los metadatos del sticker y lo enseña en la ficha del
   // pack, asi que cada sticker que ha hecho el bot lleva ese nombre encima y
   // sale del grupo con el —reenviado a cualquier otro chat, a cualquier otra
-  // persona—. Lo mismo con el id del pack, que era 'com.xz1s.daddysbot'.
+  // persona—. Lo mismo con el id del pack, que lo llevaba en medio.
   //
   // El bot firma como el bot. Ninguna cuenta de nadie.
   sticker: {

@@ -25,12 +25,13 @@ const { checkCasinoMilestone } = require('../utils/casino');
 // event loop antes de poder contestar. Aqui solo se queda lo que usa el camino
 // caliente de cada mensaje: isMuted (group.js), allForms (fk.js) y lo del
 // privado del owner y los medios citados (k.js).
-const { privadoDelOwner, hallarMedio } = require('../commands/k');
+const { hallarMedio } = require('../commands/k');
+const { puedeOculto, respuestaOculta, nombreDe } = require('../utils/oculto');
 const { isMuted } = require('../commands/group');
 const { maybeIndex } = require('../utils/pfpIndexer');
 const acciones = require('../commands/acciones');
 const { construirListas, cargarComando } = require('./comandos');
-const { dueñoEnPrivado, isOwner, isMainOwner, isGroupAdmin, isAdmin, isBotAdmin, isBotJid, esBotCreador, extractText, getSender, getTarget, canonicalJid, sameUser, indexGroupMeta, resolverLid } = require('../utils/wa');
+const { dueñoEnPrivado, isOwner, isMainOwner, isGroupAdmin, isAdmin, isBotAdmin, isBotJid, esBotCreador, extractText, getSender, getTarget, contextoDe, canonicalJid, sameUser, indexGroupMeta, resolverLid, conocerLid, faltaConocer, esGuardian, rememberMapping } = require('../utils/wa');
 const { sinApelativo } = require('../utils/vocativo');
 const logger = require('../utils/logger');
 const rival = require('../utils/rival');
@@ -38,7 +39,7 @@ const bitacoraEstados = require('../utils/bitacoraEstados');
 const { archivarVerUnaVez, esperaArchivo } = require('../utils/verUnaVez');
 
 const { clasificarMensaje, classifyLinks, textoParaEnlaces, esInvitacionNativa, PERMISO_ENLACE, puedeAnunciar, anotarTropiezo, perfilMirado, PERFIL_NORMAL_VALE_MS } = require('../utils/antilink');
-const { MAL_ESCRITO, OBJETIVO_DIA_CARTEL, AL_BOT, AL_BOT_MENCION, VER_UNA_VEZ } = require('../data/avisos');
+const { MAL_ESCRITO, OBJETIVO_DIA_CARTEL, AL_BOT, AL_BOT_MENCION, VER_UNA_VEZ, HA_PETADO } = require('../data/avisos');
 const { cartelDelDia } = require('../utils/objetivoDia');
 const { aviso, pickBaraja } = require('../utils/helpers');
 
@@ -66,6 +67,9 @@ const LISTAS = construirListas({
 });
 const CMDS_PORCENTAJE = LISTAS.CMDS_PORCENTAJE;
 const EJECUTA = LISTAS.EJECUTA;
+// Los comandos ocultos y quien puede usarlos (`oculto` en su fila). Ver la
+// puerta en handleMessage y utils/oculto.js.
+const OCULTO = LISTAS.OCULTO;
 
 // Lo que el registro pide con `de(...)`: su modulo de src/commands, o este
 // mismo fichero para lo poco que vive aqui dentro (*!diag* lee sus guardas).
@@ -207,6 +211,9 @@ const NEEDS_META = LISTAS.NEEDS_META;
 // devuelve el aura si salta una excepcion, y un return no lo es. Se cobran
 // dentro, despues del permiso.
 const COBRO_CENTRAL = LISTAS.COBRO_CENTRAL;
+// Los que le hablan a quien nombran (por su precio, que es uno por familia): para
+// el apelativo, ver el reparto.
+const LE_HABLAN = new Set(['percent', 'rizz', 'piropo', 'wingman', 'roast', 'relevancia']);
 
 
 // Estos YA cobran por dentro, y ahí tiene que seguir: son los que gastan un
@@ -608,7 +615,8 @@ function expulsarBusinessDetectado(sock, jid, sender, msg, motivo = 'cuenta de n
 async function echarBusinessDetectado(sock, jid, sender, msg, motivo, clave) {
   const meta = await getGroupMeta(sock, jid);
   if (!meta) return false;
-  if (isGroupAdmin(sender, msg.key.fromMe, meta)) return false; // admins y owner tier
+  // Admins, owner tier y el guardián, sea admin o no (27 dic).
+  if (isGroupAdmin(sender, msg.key.fromMe, meta) || esGuardian(sender, meta)) return false;
   if (!isBotAdmin(sock, meta)) return false;
 
   const ultimo = avisoBizReciente.get(clave);
@@ -783,6 +791,12 @@ async function castigarHistoriaCruda(sock, r) {
   const grupo = r && (cab.destino(r) || (String(r.grupo || '').endsWith('@g.us') ? r.grupo : ''));
   if (!r || !grupo || !r.autor || !r.id) return 'sin datos';
   if (historiaYaAtendida(r.id)) return 'ya atendida';
+  // Quién es, con las dos formas que traiga la cabecera y, si solo viene un
+  // @lid, con lo que sepa la sesión (27 dic): por el canal de los estados se
+  // miraba nada más que `r.autor`, y una historia del dueño llegada así le
+  // costaba la lista negra. rememberMapping descarta el par si está al revés.
+  if (r.autorAlt) { rememberMapping(r.autor, r.autorAlt); rememberMapping(r.autorAlt, r.autor); }
+  if (faltaConocer(sock, r.autor)) await conocerLid(sock, r.autor);
   // Solo en grupos del bot: una historia que nombra un grupo ajeno no es cosa
   // suya, y sin metadata castigarHistoria lo apuntaría como «protegido».
   const meta = await getGroupMeta(sock, grupo).catch(() => null);
@@ -1023,7 +1037,7 @@ async function historiaPorBroadcast(sock, msg, deteccion, { yaAtendida = false }
     const meta = await getGroupMeta(sock, g).catch(() => null);
     if (!meta) continue;
     // Al owner y a los admins no les toca, igual que en la puerta del grupo.
-    if (isGroupAdmin(autor, false, meta) || isOwner(autor, false, meta)) continue;
+    if (isGroupAdmin(autor, false, meta) || isOwner(autor, false, meta) || esGuardian(autor, meta)) continue;
     if (!isBotAdmin(sock, meta)) {
       logger.warn(`historia en ${g}: no soy admin, no puedo expulsar a ${autor}`);
       continue;
@@ -1163,23 +1177,15 @@ function apuntaAlBot(sock, msg, command) {
 async function cmdDiag(sock, msg, groupMeta) {
   const jid = msg.key.remoteJid;
   const sender = getSender(msg);
-  if (!isOwner(sender, msg.key.fromMe, groupMeta)) return;
+  if (!isOwner(sender, msg.key.fromMe, groupMeta) && !dueñoEnPrivado(msg)) return;
 
-  const destino = privadoDelOwner(sender, groupMeta) || (jid.endsWith('@g.us') ? null : jid);
-  if (!destino) {
-    logger.warn('!diag: no pude resolver el privado del owner');
-    return;
-  }
-  if (jid.endsWith('@g.us')) {
-    sock.sendMessage(jid, {
-      delete: { remoteJid: jid, fromMe: Boolean(msg.key.fromMe), id: idABorrar(msg), participant: sender },
-    }).catch(() => {});
-  }
-
-  const meta = groupMeta || await getGroupMeta(sock, jid).catch(() => null);
+  const meta = groupMeta || (jid.endsWith('@g.us') ? await getGroupMeta(sock, jid).catch(() => null) : null);
+  const decir = respuestaOculta(sock, msg, meta);
   const si = (b) => (b ? 'SI' : 'NO');
 
-  let text = '*DIAGNÓSTICO DE GUARDAS*\n\n';
+  let text = '*DIAGNÓSTICO DE GUARDAS*\n';
+  // Se lee en el privado: sin el nombre, «aquí» no se sabe dónde es.
+  text += meta?.subject ? `_En *${meta.subject}*_\n\n` : '\n';
   // NO BASTA CON DECIR SI ES ADMIN. Lo que decide si el bot se puede desarmar es
   // COMO lo es: al creador del grupo no le puede quitar el admin nadie —lo
   // impide WhatsApp, no el codigo— y a un admin corriente se lo quita cualquier
@@ -1290,7 +1296,7 @@ async function cmdDiag(sock, msg, groupMeta) {
     text += '\n_Si alguno de estos coincide con una historia subida al grupo, pásamelo y lo añado a la lista vigilada._';
   }
 
-  await sock.sendMessage(destino, { text });
+  await decir(text);
 }
 
 // LOS COMANDOS SE ESCRIBEN CON Y SIN TILDE, Y LOS DOS TIENEN QUE VALER.
@@ -1406,8 +1412,13 @@ const COMANDOS_OCULTOS = new Set(['p', 'purge', 'purgeall', 'visto', 'limpiar', 
 //
 // Las acciones apagadas no entran solas: el registro solo tiene las que tienen
 // frases. Escribir "!hig" no puede ofrecer *!hug* si *!hug* no hace nada.
+//
+// Y LO OCULTO SE MIRA EN LOS DOS SITIOS: en la lista de arriba y en `oculto` de
+// su fila (27 dic). *!listanegra* y *!diag* callan con quien no puede usarlos,
+// pero en la lista no estaban, y a *!listanegr* el bot contestaba «Es
+// *!listanegra*» a cualquiera.
 const COMANDOS_CONOCIDOS = [...LISTAS.FAMILIA.keys()]
-  .filter((c) => c.length >= 2 && !COMANDOS_OCULTOS.has(c));
+  .filter((c) => c.length >= 2 && !COMANDOS_OCULTOS.has(c) && !OCULTO.has(c));
 
 // Distancia de edicion, cortada en cuanto se pasa del maximo que nos interesa.
 // CUENTA LAS LETRAS CAMBIADAS DE ORDEN COMO UN SOLO FALLO, y por eso hay dos
@@ -1526,6 +1537,77 @@ function apuntarSugerencia(quien) {
   if (ultimaSugerencia.size >= MAX_AVISOS_GRUPO) ultimaSugerencia.delete(ultimaSugerencia.keys().next().value);
   ultimaSugerencia.set(k, Date.now());
 }
+
+// LO QUE SE LE CONTESTA A UNA PALABRA QUE NO ES UN COMANDO. En una función
+// porque la usan dos: la errata de siempre y el comando oculto escrito por
+// quien no puede usarlo, que tiene que llevarse exactamente lo mismo.
+async function corregirEscrito(sock, jid, msg, sender, prefUsado, command) {
+  // ¿QUERIAS DECIR...? Antes un comando mal escrito no hacia NADA.
+  //
+  // Ese silencio es el peor de los desenlaces: el que escribe *!apuestas* o
+  // *!musica* no sabe si se equivoco, si el bot esta caido o si el comando
+  // no existe, asi que o pregunta o lo deja. La mayoria lo deja.
+  //
+  // Ahora se busca el comando conocido mas parecido y se ofrece. Solo si se
+  // parece de verdad (distancia 1 o 2 segun lo largo que sea), porque
+  // sugerir cualquier cosa es peor que no sugerir nada: *!x* no "queria
+  // decir" nada.
+  // El freno primero: si esta persona ya se llevo una correccion hace menos
+  // de treinta segundos, ni se busca.
+  const sugs = frenoLibre(sender) ? sugerenciasComando(command) : [];
+  if (sugs.length) {
+    apuntarSugerencia(sender);
+    // LA CORRECCION VA PRIMERO Y VA SIEMPRE. Lo pidio el dueño con esas
+    // palabras: «debes aclarar primero que asi no se escribe el comando.
+    // Siempre».
+    //
+    // Por eso va pegada al insulto en el MISMO mensaje y no en uno
+    // aparte: si fueran dos envios, el freno de treinta segundos o una
+    // caida de red podrian dejar salir el remate a secas, y entonces al
+    // que escribio mal se le estaria llamando corto sin decirle siquiera
+    // que estaba mal escrito. Informar y picar no compiten, pero el orden
+    // no es negociable.
+    const opciones = sugs.map((s) => `*${prefUsado}${s}*`);
+    const es = opciones.length === 1 ? opciones[0]
+      : `${opciones.slice(0, -1).join(', ')} o ${opciones[opciones.length - 1]}`;
+    await sock.sendMessage(jid, {
+      text: `Así no se escribe. Es ${es}, no *${prefUsado}${command}*.\n` +
+            aviso(MAL_ESCRITO, jid, 'malescrito'),
+    }, { quoted: msg }).catch(() => {});
+  }
+}
+
+// EL OCULTO QUE SE HA ESCRITO, o el que se ha querido escribir: *!vist* no es ningún
+// comando y se quedaba en el grupo, con la pista puesta. Se mira como el corrector,
+// y si a la misma distancia hay uno de los de todos gana ese: es una errata normal.
+function ocultoEscrito(command) {
+  if (OCULTO.has(command)) return command;
+  if (command.length < 3 || LISTAS.FAMILIA.has(command)) return null;
+  const max = command.length <= 4 ? 1 : 2;
+  const lejos = (c) => (c.startsWith(command) ? 0 : distancia(command, c, max));
+  let d = max + 1;
+  for (const c of COMANDOS_CONOCIDOS) d = Math.min(d, lejos(c));
+  let cual = null;
+  for (const c of OCULTO.keys()) if (lejos(c) < d) { d = lejos(c); cual = c; }
+  return cual;
+}
+
+// UN COMANDO OCULTO QUE NO SE VA A HACER TAMPOCO SE QUEDA ESCRITO EN EL GRUPO (27
+// dic). Con el bot apagado o recién reconectado, mal escrito, o puesto al editar un
+// mensaje, la orden no se ejecuta, pero se quedaba a la vista de todos: un *!purge*
+// con su lista de números, sin que nadie lo hiciera ni lo quitara. Se borra igual, y
+// a quien la escribió se le dice por privado que no ha pasado nada. A quien no puede
+// usarlo, lo de siempre, como a una palabra inventada: aquí no se hace nada con él.
+async function quitarOcultoSinHacer(sock, msg, jid, text, porQue) {
+  if (!jid.endsWith('@g.us') || config.prefijoDe(text) === null) return false;
+  const cual = ocultoEscrito(normalizarComando(config.sinPrefijo(text).trim().split(/\s+/, 1)[0]));
+  if (!cual) return false;
+  const meta = await getGroupMeta(sock, jid);
+  if (!puedeOculto(OCULTO.get(cual), msg, meta)) return false;
+  await respuestaOculta(sock, msg, meta)(porQue(nombreDe(meta), cual));
+  return true;
+}
+
 const antilinkNoAdminWarn = new Map(); // 'groupJid' -> timestamp (bot-not-admin notice)
 
 // Ids ya atendidos, para que un mensaje no se procese dos veces. Es un anillo:
@@ -2070,9 +2152,15 @@ function isViewOnce(message) {
 // partir del @lid, y si ese LID aún no estaba mapeado el owner o un co-owner
 // pasaba por miembro raso y se comía la guarda. El teléfono viene en el propio
 // mensaje (participantAlt), así que aquí siempre hay una segunda oportunidad.
+//
+// Y EL GUARDIÁN CUENTA COMO DE CASA (27 dic). Es otra cuenta del dueño y casi
+// siempre es admin, que ya lo libraba; sin el admin —recién metido en el grupo,
+// o justo cuando se lo acaban de quitar— un enlace o un sticker mandados desde
+// ese teléfono lo echaban y lo vetaban, y con él la única cuenta que devuelve el
+// admin cuando el bot se cae.
 function esOwnerDelMensaje(msg, sender, senderPn, meta) {
-  if (isOwner(sender, msg.key.fromMe, meta)) return true;
-  return Boolean(senderPn && isOwner(senderPn, msg.key.fromMe, meta));
+  if (isOwner(sender, msg.key.fromMe, meta) || esGuardian(sender, meta)) return true;
+  return Boolean(senderPn && (isOwner(senderPn, msg.key.fromMe, meta) || esGuardian(senderPn, meta)));
 }
 
 // EL PRIVADO DEL BOT ES SOLO DEL OWNER TIER.
@@ -2177,6 +2265,18 @@ async function handleMessage(sock, msg, opciones = {}) {
   // deja que *!purge @alguien* encuentre a alguien cuya metadata esta vieja.
   aprenderDeMensaje(msg);
 
+  // ─── QUIÉN ESCRIBE, ANTES DE DECIDIR NADA SOBRE ÉL (27 dic) ──────────────
+  //
+  // Si llega solo con un @lid que el bot no conoce, se le pregunta a la sesión
+  // (una lectura local, nunca a WhatsApp) antes de la primera guarda. Todas las
+  // de abajo —Business, historias, enlaces, spam, silencio, comandos— preguntan
+  // «¿es del tier dueño?» con lo que haya en el mapa: sin el par, al dueño se le
+  // moderaba como a cualquiera y sus comandos no le contestaban.
+  if (msg.message || msg.verifiedBizName) {
+    const quien = getSender(msg);
+    if (faltaConocer(sock, quien)) await conocerLid(sock, quien);
+  }
+
   // ─── UNA CUENTA BUSINESS SE DELATA AUNQUE NO SE PUEDA ABRIR (13 nov) ─────
   //
   // El dueño: «te dije que lo quiero fuera antes de que siquiera puedan
@@ -2272,6 +2372,15 @@ async function handleMessage(sock, msg, opciones = {}) {
     // El @lid de un inmune al spam se apunta en cuanto llega con su teléfono:
     // otro día puede llegar solo con el @lid (ver aprenderLid en spamTexto).
     if (jid.endsWith('@g.us')) spamTexto.aprenderLid(altEsLid ? alt : msg.key.participant, senderPn);
+  }
+
+  // UN OCULTO PUESTO AL EDITAR (27 dic). Un mensaje editado no se lee como orden,
+  // pero el grupo sí lo lee: se quita el original, que es el que está en pantalla.
+  if (idABorrar(msg) !== msg.key.id) {
+    const editado = msg.message.protocolMessage || msg.message.editedMessage?.message?.protocolMessage;
+    await quitarOcultoSinHacer(sock, { ...msg, key: { ...msg.key, id: idABorrar(msg) } }, jid,
+      extractText({ message: editado?.editedMessage }).trim(),
+      (grupo) => `Lo que has editado en ${grupo} no lo he hecho: editado no lo leo. Escríbelo de nuevo.`);
   }
 
   // Skip own messages that aren't commands (avoids bot responding to itself)
@@ -2561,8 +2670,11 @@ async function handleMessage(sock, msg, opciones = {}) {
   // Sync in-memory check — no async overhead.
   // Exact-command match so things like "!once" don't bypass disabled state.
   if (!isBotEnabled(jid)) {
-    const firstWord = normalizarComando(config.sinPrefijo(text).split(/\s+/, 1)[0]);
-    if (firstWord !== 'on') return;
+    const firstWord = normalizarComando(config.sinPrefijo(text).trim().split(/\s+/, 1)[0]);
+    if (firstWord !== 'on') {
+      await quitarOcultoSinHacer(sock, msg, jid, text, (grupo) => `En ${grupo} estoy apagado y no he hecho nada. Enciéndeme con *!on* y repítelo.`);
+      return;
+    }
   }
 
   // Anti-link: YouTube e Instagram se llevan un aviso de "mándalo una vez";
@@ -2930,8 +3042,11 @@ async function handleMessage(sock, msg, opciones = {}) {
 
   // Aqui acaba la moderacion y empiezan los comandos. Un mensaje diferido no
   // pasa de esta linea: ya se le han aplicado los guardias, que es para lo
-  // unico que se reprocesa.
-  if (diferido) return;
+  // unico que se reprocesa. Un comando oculto se quita de la vista y ya.
+  if (diferido) {
+    await quitarOcultoSinHacer(sock, msg, jid, text, (grupo) => `Lo que has escrito en ${grupo} me ha llegado tarde, mientras me reconectaba, y no lo he hecho. Repítelo.`);
+    return;
+  }
 
   // LA ECONOMÍA DEL OTRO BOT (dueño, 9 dic: «haz como hacía Rockstar Games:
   // tirarle mierda a otras marcas»). `#bal` y `#d all` son de otro bot del
@@ -3034,6 +3149,29 @@ async function handleMessage(sock, msg, opciones = {}) {
     }
   }
 
+  // ─── UN COMANDO OCULTO NO EXISTE PARA QUIEN NO PUEDE USARLO (27 dic) ─────
+  //
+  // El dueño: «verifica a fondo que todo mi anonimato, rangos y comandos ocultos
+  // funcionen como deben. No dejes huecos si los hay». Cada uno callaba por
+  // dentro, y lo de aqui abajo hablaba antes: *!purge*, *!p* y *!limpiar* ponian
+  // «escribiendo…» los escribiera quien los escribiera, y una palabra inventada
+  // no lo hace. Con probar unas cuantas se sabia cuales existen.
+  //
+  // Asi que a quien no puede se le da LO MISMO QUE CON UNA PALABRA INVENTADA, ni
+  // mas ni menos, y va delante de todo lo que se nota desde fuera: la presencia,
+  // el cobro, el aviso de espera y el error. Una por una se vuelve a escapar la
+  // siguiente. Quien puede cada uno lo dice su fila (`oculto` en comandos.js).
+  const oculto = OCULTO.get(command) || null;
+  if (oculto && !puedeOculto(oculto, msg, groupMeta)) {
+    await corregirEscrito(sock, jid, msg, sender, prefUsado, command);
+    return;
+  }
+  // Y a quien si puede, en un grupo tampoco se le enseña el «escribiendo…»: la
+  // orden se borra y la respuesta va a su privado, asi que el grupo veria al bot
+  // ponerse a escribir y no decir nada.
+  const calladoAqui = Boolean(oculto) && jid.endsWith('@g.us');
+  const lento = LENTOS.has(command) && !calladoAqui;
+
   // Si escribe el tier dueño, nada de lo que conteste el bot desde aqui lleva
   // apelativo: comando mal escrito, cooldowns, cobros. Lo de dentro de cada
   // comando lo cubre tambien el reparto, que mira ademas a quien se apunta.
@@ -3041,7 +3179,8 @@ async function handleMessage(sock, msg, opciones = {}) {
   // comandos.js). Lo miran la medida y el silencio de la pausa, aqui debajo.
   let deAura = LISTAS.DE_AURA.get(command) || null;
   if (typeof deAura === 'function') deAura = deAura({ command, args, apuntado: getTarget(msg) });
-  if (isOwner(sender, msg.key.fromMe, groupMeta)) sock = sinApelativo(sock);
+  const sockEntero = sock;
+  if (isOwner(sender, msg.key.fromMe, groupMeta)) sock = sinApelativo(sock, { dicho: text });
   // CUANTAS VECES SE PIDE CADA COSA DEL AURA, antes y durante la pausa (dueño,
   // 22 dic). Solo el numero: ni quien ni donde (utils/consumo.js). Va antes de
   // la puerta de abajo para contar tambien a quien se encuentra el juego
@@ -3056,7 +3195,17 @@ async function handleMessage(sock, msg, opciones = {}) {
   // ni las consultas ni las ordenes, lo escriba quien lo escriba, y sin el
   // «escribiendo…». La pausa se pone y se quita con *!pausaaura*, que no es de
   // esta familia; y por privado al dueño se le sigue contestando.
-  if (deAura && jid.endsWith('@g.us') && pausaDeAura()) return;
+  //
+  // MENOS LA ORDEN DE UN COMANDO OCULTO, QUE SE BORRA (27 dic). *!premiaryo* y
+  // *!despremiar* se quedaban escritos en el grupo mientras durara la pausa, y a
+  // quien los escribía no le llegaba nada. En el grupo sigue sin salir una palabra.
+  if (deAura && jid.endsWith('@g.us') && pausaDeAura()) {
+    if (oculto) {
+      const porAqui = isMainOwner(sender, msg.key.fromMe, groupMeta) ? ' Repítelo por aquí y te lo hago.' : '';
+      await respuestaOculta(sock, msg, groupMeta)(`El aura está en pausa en todos los grupos y no he hecho nada.${porAqui}`);
+    }
+    return;
+  }
 
   // Dinamica de aura en pausa (*!aura off*): los comandos que MUEVEN aura no se
   // ejecutan. La comprobacion vive aqui, en un solo sitio y sobre una lista, en
@@ -3092,7 +3241,7 @@ async function handleMessage(sock, msg, opciones = {}) {
   //
   // Paso en el grupo: alguien respondio con *!puta* a un mensaje del bot, y
   // como el objetivo de un comando es la mencion o, si no la hay, el autor del
-  // mensaje citado, el bot se lo aplico a si mismo: «@Jean Claude es 85 %
+  // mensaje citado, el bot se lo aplico a si mismo: «@elbot es 85 %
   // puta» y un parrafo insultandose. Lo mismo con *!robar* respondiendo a su
   // aviso de un robo.
   //
@@ -3128,7 +3277,7 @@ async function handleMessage(sock, msg, opciones = {}) {
   // anunciar presencia, y con *!visto off* el bot esta deliberadamente
   // invisible: sin esta condicion, el comando que apaga el rastro lo volveria a
   // encender cada vez que alguien pide una foto.
-  if (LENTOS.has(command) && vistoActivo(config.autoRead)) {
+  if (lento && vistoActivo(config.autoRead)) {
     sock.sendPresenceUpdate('composing', jid).catch(() => {});
   }
 
@@ -3190,7 +3339,7 @@ async function handleMessage(sock, msg, opciones = {}) {
   // Va AQUI, pegado al `try`, y no junto al «escribiendo…»: entre medias hay
   // dos salidas —el privado y el que no tiene saldo— que no pasan por el
   // `finally`, y un aviso empezado ahi no lo borraria nadie.
-  if (LENTOS.has(command)) {
+  if (lento) {
     progreso.empezar(sock, msg, { texto: ESPERA[command] || null, presencia: vistoActivo(config.autoRead) });
   }
 
@@ -3203,46 +3352,36 @@ async function handleMessage(sock, msg, opciones = {}) {
     if (hace) {
       // EL APELATIVO NO LE LLEGA AL TIER DUEÑO. Ni cuando escribe ni cuando le
       // apuntan: se quita del texto por el camino (ver utils/vocativo.js).
+      //
+      // CUANDO SOLO LE APUNTAN, SOLO EN LO QUE LE NOMBRA (27 dic). Se quitaba
+      // de todo lo que contestara el comando, también de lo que se le dice a
+      // quien lo escribe: «No te llega, pequeña» se quedaba en «No te llega» si
+      // el @ era el del dueño, y en ninguna otra ocasión.
+      //
+      // Y A QUIEN APUNTA SE LE RECONOCE ANTES. La mención o la cita traen un
+      // @lid, y si el bot no ha visto nunca su teléfono no sabe que es del tier
+      // dueño: el comando le trataba como a cualquiera. Se le pregunta a la
+      // sesión, en local, como con quien escribe (conocerLid).
+      const ctxApunta = contextoDe(msg);
+      for (const j of [...(ctxApunta?.mentionedJid || []).slice(0, 20), ctxApunta?.participant]) {
+        if (j && faltaConocer(sock, j)) await conocerLid(sock, j);
+      }
       const apuntado = getTarget(msg);
-      const tocaDueño = isOwner(sender, msg.key.fromMe, groupMeta)
-        || Boolean(apuntado && isOwner(apuntado, false, groupMeta));
+      const delTier = isOwner(sender, msg.key.fromMe, groupMeta);
+      const tierApuntado = Boolean(apuntado) && isOwner(apuntado, false, groupMeta);
+      // CUANDO LO ESCRIBE ÉL SOBRE OTRO, LO QUE SE LE DICE AL OTRO VA ENTERO (27
+      // dic): *!simp @ana* le habla a Ana, y sin su apelativo solo salía si lo
+      // escribía uno del tier. Vale para los que le hablan a quien nombran.
+      const aEseOtro = delTier && !tierApuntado && LE_HABLAN.has(COBRO_CENTRAL[command]) ? apuntado : null;
+      const conQue = delTier ? sinApelativo(sockEntero, { menosA: aEseOtro, de: sender, dicho: text })
+        : tierApuntado ? sinApelativo(sock, { soloSi: apuntado, dicho: text }) : sock;
       resultado = await hace({
-        de: cargarDe, sock: tocaDueño ? sinApelativo(sock) : sock, msg, args, meta: groupMeta, command, jid, sender, viaTriggerK,
+        de: cargarDe, sock: conQue, msg, args, meta: groupMeta, command, jid, sender, viaTriggerK,
       });
     } else if (!RESERVADOS.has(command)) {
-      // ¿QUERIAS DECIR...? Antes un comando mal escrito no hacia NADA.
-      //
-      // Ese silencio es el peor de los desenlaces: el que escribe *!apuestas* o
-      // *!musica* no sabe si se equivoco, si el bot esta caido o si el comando
-      // no existe, asi que o pregunta o lo deja. La mayoria lo deja.
-      //
-      // Ahora se busca el comando conocido mas parecido y se ofrece. Solo si se
-      // parece de verdad (distancia 1 o 2 segun lo largo que sea), porque
-      // sugerir cualquier cosa es peor que no sugerir nada: *!x* no "queria
-      // decir" nada.
-      // El freno primero: si esta persona ya se llevo una correccion hace menos
-      // de treinta segundos, ni se busca.
-      const sugs = frenoLibre(sender) ? sugerenciasComando(command) : [];
-      if (sugs.length) {
-        apuntarSugerencia(sender);
-        // LA CORRECCION VA PRIMERO Y VA SIEMPRE. Lo pidio el dueño con esas
-        // palabras: «debes aclarar primero que asi no se escribe el comando.
-        // Siempre».
-        //
-        // Por eso va pegada al insulto en el MISMO mensaje y no en uno
-        // aparte: si fueran dos envios, el freno de treinta segundos o una
-        // caida de red podrian dejar salir el remate a secas, y entonces al
-        // que escribio mal se le estaria llamando corto sin decirle siquiera
-        // que estaba mal escrito. Informar y picar no compiten, pero el orden
-        // no es negociable.
-        const opciones = sugs.map((s) => `*${prefUsado}${s}*`);
-        const es = opciones.length === 1 ? opciones[0]
-          : `${opciones.slice(0, -1).join(', ')} o ${opciones[opciones.length - 1]}`;
-        await sock.sendMessage(jid, {
-          text: `Así no se escribe. Es ${es}, no *${prefUsado}${command}*.\n` +
-                aviso(MAL_ESCRITO, jid, 'malescrito'),
-        }, { quoted: msg }).catch(() => {});
-      }
+      const eraOculto = await quitarOcultoSinHacer(sock, msg, jid, text, (grupo, cual) => (
+        `Así no se escribe. Es *${prefUsado}${cual}*, no *${prefUsado}${command}*. En ${grupo} no he hecho nada.`));
+      if (!eraOculto) await corregirEscrito(sock, jid, msg, sender, prefUsado, command);
     }
     // Un return no es una excepción: el catch de abajo no reembolsa. Los
     // comandos que no prestaron el servicio (roast sin objetivo, ttp vacío,
@@ -3278,14 +3417,21 @@ async function handleMessage(sock, msg, opciones = {}) {
     // El detalle ya esta en el log, con el comando delante. Aqui va lo unico
     // que le importa a quien escribio: que ha fallado y que no ha pagado.
     logger.error(`Command ${command} de ${String(sender).split('@')[0]} en ${jid}: ${err?.stack || err?.message || err}`);
-    sock.sendMessage(jid, {
-      text: 'Eso ha petado. No es cosa tuya.'
-        + (cobradoAqui > 0 ? `\n_Te devuelvo los ${cobradoAqui} de aura._` : ''),
-    }, { quoted: msg }).catch(() => {});
+    // Y SI EL QUE HA PETADO ES UN COMANDO OCULTO, AL PRIVADO. En el grupo la
+    // orden ya no esta, asi que esto salia citandola: el texto del comando que
+    // nadie tenia que ver, con el nombre de quien lo escribio encima.
+    if (oculto) {
+      await respuestaOculta(sock, msg, groupMeta, { borrar: false })(`*${prefUsado}${command}* ha petado. No es cosa tuya.`);
+    } else {
+      sock.sendMessage(jid, {
+        text: HA_PETADO
+          + (cobradoAqui > 0 ? `\n_Te devuelvo los ${cobradoAqui} de aura._` : ''),
+      }, { quoted: msg }).catch(() => {});
+    }
   } finally {
     // El aviso de espera, si salio, se borra; y deja de renovarse el
     // «escribiendo…» antes de apagarlo, no despues.
-    if (LENTOS.has(command)) await progreso.terminar(msg);
+    if (lento) await progreso.terminar(msg);
     // ─── Y SE APAGA EL «ESCRIBIENDO…» ────────────────────────────────────
     //
     // Se encendia al empezar un comando lento y no se apagaba nunca: la unica
@@ -3297,7 +3443,7 @@ async function handleMessage(sock, msg, opciones = {}) {
     // Mismo criterio que al encenderlo, y por lo mismo: va atado a *!visto*
     // —apagar el rastro no puede encenderlo por detras— se manda una vez, sin
     // esperar, y si falla no rompe nada. El comando ya ha contestado.
-    if (LENTOS.has(command) && vistoActivo(config.autoRead)) {
+    if (lento && vistoActivo(config.autoRead)) {
       sock.sendPresenceUpdate('paused', jid).catch(() => {});
     }
 
@@ -3318,7 +3464,9 @@ module.exports = { handleMessage, normalizarComando, invalidateGroupMeta, getGro
   _mencionaAlBot: mencionaAlBot,
   // Las listas por comando, VIVAS. La puerta las lee de aqui en vez de
   // parsear el texto del fichero con regex.
-  _listas: { NEEDS_META, COBRO_CENTRAL, LENTOS, COBRAN_SOLOS, CMDS_AURA, SOLO_CONSULTA, MEDIA_CMDS, CMDS_PORCENTAJE },
+  _listas: { NEEDS_META, COBRO_CENTRAL, LENTOS, COBRAN_SOLOS, CMDS_AURA, SOLO_CONSULTA, MEDIA_CMDS, CMDS_PORCENTAJE, OCULTO, LE_HABLAN },
+  // Los ocultos de la lista a mano, para que la capa 198 la compare con las filas.
+  _ocultos: COMANDOS_OCULTOS,
   // El reparto vivo: nombre -> lo que hace, y los nombres reservados que callan.
   // La puerta los ejecuta con los comandos sustituidos para ver adonde lleva
   // cada uno, en vez de leer un switch como texto.

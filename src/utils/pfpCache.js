@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { atomicWriteJson, ffmpegToBuffer, readJsonOrEnoent } = require('./helpers');
 const { isBanned } = require('./banlist');
 const { getUserCount } = require('./messageCounter');
+const { esDeCasa } = require('./wa');
 const logger = require('./logger');
 
 // A partir de cuántos mensajes en el grupo consideramos a alguien "contador
@@ -63,7 +64,7 @@ async function shouldKeep({ group, rawJid, account, matches }) {
 
 // Cachea la foto SOLO si la cuenta pasa el filtro shouldKeep, y siempre reducida.
 async function maybeStore(ctx, buf) {
-  if (!buf || !ctx?.account) return;
+  if (!buf || !ctx?.account || esDeCasa(ctx.account)) return;
   if (!(await shouldKeep(ctx))) return;
   const small = await downscale(buf);
   // Si ffmpeg no pudo reescalar (ocupado, timeout, formato raro), NO se guarda
@@ -113,7 +114,17 @@ async function load() {
   if (index) return;
   if (!loadPromise) {
     loadPromise = readJsonOrEnoent(INDEX, {})
-      .then((d) => { index = (d && typeof d === 'object') ? d : {}; reconcileOrphans(); medirEntradasSinTamano(); })
+      .then((d) => {
+        index = (d && typeof d === 'object') ? d : {};
+        // La última foto del tier dueño y del guardián no se guarda (27 dic): si uno
+        // de ellos la quita o la esconde, *!pfp* se la seguía enseñando a cualquier
+        // admin. Las que hubiera se van aquí, y su fichero detrás.
+        const suyas = Object.keys(index).filter((cuenta) => esDeCasa(cuenta));
+        for (const cuenta of suyas) delete index[cuenta];
+        if (suyas.length) scheduleSave();
+        reconcileOrphans();
+        medirEntradasSinTamano();
+      })
       .catch((e) => {
         loadPromise = null;
         logger.warn(`pfpCache: lectura falló (${e.message}); no se toca el archivo`);
@@ -208,7 +219,7 @@ async function put(account, buf, now = Date.now()) {
 
 // Devuelve { buf, firstSeen, lastSeen } de la última foto conocida, o null.
 async function get(account) {
-  if (!account) return null;
+  if (!account || esDeCasa(account)) return null;
   await load();
   const e = index[account];
   if (!e) return null;

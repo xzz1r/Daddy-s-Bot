@@ -51,6 +51,65 @@ suma, una caducidad se queda con la más lejana). La capa 111 pasa cada almacén
 por «apunta con el @lid, aprende el teléfono, lee» y falla si alguien se hace
 su propia copia.
 
+## Al dueño no se le nota, y un oculto no existe
+
+Lo pidió el dueño (27 dic): «Verifica a fondo que todo mi anónimato, rangos y
+comandos ocultos funcionen como deben. No dejes huecos si los hay». Nada de lo
+que haga el bot sirve para averiguar quién manda en él. **Callar también
+señala**: si contesta con todos menos con uno, ese uno es.
+
+- **Un comando oculto lleva `oculto` en su fila** de `comandos.js`: `'dueño'`
+  (él, con cualquiera de sus líneas), `'tier'` (también los co-dueños) o `'bot'`.
+  Para quien no puede usarlo es una palabra inventada: ni «escribiendo…», ni un
+  error, ni el corrector lo nombra. Es una sola puerta, en `messageHandler.js`.
+- **Usado en un grupo, no se ve.** La orden se borra y lo que se conteste va al
+  privado de quien la escribió, con el nombre del grupo (`respuestaOculta`, en
+  `src/utils/oculto.js`). También si falla, con el bot apagado, con el aura en
+  pausa o si el mensaje llegó tarde: no se hace, se quita y se le dice. En el
+  grupo solo sale lo que es para el grupo: el aviso de `!p` y los anuncios de
+  `!adm` y `!reborn`, sueltos y sin citar. Mal escrito (*!vist*) o puesto al
+  editar otro mensaje, tampoco se queda: se quita y se le dice cuál era.
+- **A quien no se toca** (el tier dueño y el guardián), el bot contesta con un
+  fallo que le sale a cualquiera («No pude expulsar. Inténtalo de nuevo.»), ni
+  callado ni con un «a ese no» (`src/utils/intocable.js`). Si es admin y lo pide
+  un admin, lo mismo que con cualquier admin. Al dueño principal, además, se le
+  dice la verdad en su privado.
+- **A cada uno se le nombra como va en su grupo.** Donde WhatsApp esconde los
+  teléfonos, ningún mensaje del bot los enseña. Los almacenes van por teléfono, y
+  `!count`, `!ranking`, el objetivo del día o el pie de un vídeo lo escribían. Se
+  cambia al salir, en el socket (`src/utils/mencionDelGrupo.js`), y no comando a
+  comando. Quien escriba «+número» usa `comoVaAhi`.
+- **De quién es un número no lo dice el bot.** Con un número escrito, `!whoami`,
+  `!pfp`, `!fk`, `!fkban` y `!fkunban` lo repiten y no mencionan a nadie: en esos
+  grupos sería decir qué miembro lo tiene.
+- **La foto del tier y del guardián ni se guarda ni se compara**: ni huella, ni
+  copia, ni consulta por su cuenta (`esDeCasa`, en `src/utils/wa.js`). El aviso
+  anti-fake daba sus números, y `!pfp` enseñaba la última aunque la hubiera
+  quitado. A cambio, si alguien entra con su foto el bot no avisa. Y `!fk` de uno
+  del tier es el de cualquiera, por el mismo camino, sin mandar su foto a ningún
+  buscador: los enlaces salen igual y no la abren (`sinFoto`).
+- **El contacto del menú y de `!adm`** (`CONTACTO`) no sale si es uno de casa
+  (`contactoPublico`), y `npm run estado` lo dice.
+- **`!fklist` no nombra lo que no se puede escribir**: del veto de un comando
+  oculto dice «sin motivo», y los números de casa no salen.
+- **El guardián es de casa** (`esGuardian`, en `src/utils/wa.js`): ninguna guarda
+  ni ningún comando lo echa, lo veta o lo silencia, sea admin o no.
+- **Primero se mira quién es.** Quien llega solo con su @lid se busca en la
+  sesión, en local y nunca en WhatsApp (`conocerLid`), antes de la primera
+  guarda; y también a quien se menciona y a los del evento del grupo. Un número
+  que se quita del `.env` deja de mandar, también para el guardián.
+- **Las diferencias que decide él** van apuntadas en la capa 198 (`SUYO` y
+  `AL_ESCRIBIR`): ninguna se cambia sin preguntarle, y una nueva no se añade ahí
+  para que la capa calle.
+- **Aquí no se escribe nada suyo**: ni cuentas, ni de qué país son sus números, ni
+  cómo llama a cada uno. Tampoco en un comentario, al citarle ni en el mensaje de
+  un commit, que se leen igual que el código.
+
+La capa 198 escribe cada comando como miembro, admin, co-dueño y dueño, y contra
+cada uno, en las tres formas en que llega un número, y lo compara con lo que sale
+con un admin o un miembro cualquiera. Un comando nuevo entra solo en la prueba.
+Ver `MOTOR.md`.
+
 ## El aura es una sola, en todos los grupos
 
 Lo pidió el dueño (11 oct). El saldo y la caja de cada persona son los mismos
@@ -82,7 +141,8 @@ estado` avisa y enseña los números.
   completo, no enviar un aviso, se supone que no debe hacer más spam ni parecer
   automatización»). Ningún comando de aura contesta en un grupo, ni los de
   mirar (`!saldo`, `!ranking`, `!hoy`, `!banco`, `!tienda`), ni al dueño: ni
-  aviso ni «escribiendo…». Es una sola puerta en `messageHandler.js`, por el
+  aviso ni «escribiendo…». La orden de los ocultos (`!premiaryo`, `!despremiar`)
+  se borra y se contesta al privado (27 dic). Es una sola puerta en `messageHandler.js`, por el
   `deAura` de la fila; `!pausaaura` no lo lleva porque es la que la quita. El
   menú, `!help todo`, el corrector, `!caso` y el «No te he cobrado» de los
   fallos tampoco la nombran. Las frases que la nombran se apartan solas
@@ -383,7 +443,8 @@ le funcionan por privado al dueño principal (`dueñoEnPrivado` en
 `src/utils/wa.js`, que mira todas las formas del chat, también el @lid); a
 cualquier otro, co-dueños incluidos, se le sigue diciendo que es de grupo.
 Por privado se nombra a alguien por su número (`!premiar 573001234567 500`),
-y `!premiar yo 500` es `!premiaryo`. Capa 156.
+y `!premiar yo 500` es `!premiaryo`, que por privado también es solo suyo (27
+dic: a un co-dueño le dejaba). Capa 156.
 
 ## El dueño quema aura y no espera
 
@@ -403,8 +464,9 @@ Lo pidió el dueño (15 nov): «haz que lo pueda hacer de forma remota, !wipe
 interlude». `!wipe <grupo> <cantidad>` (o `!limpiar`) desde el privado del
 bot o desde otro grupo borra en el grupo que se llame así, buscado sin
 mayúsculas, tildes, espacios ni letras de adorno; el nombre exacto gana a uno
-que lo contiene y, si casan varios, no se borra nada y se dice cuáles. La
-respuesta va donde se escribió. Por privado, solo el dueño principal
+que lo contiene y, si casan varios, no se borra nada y se dice cuáles. En un
+grupo, la orden se borra y la respuesta va al privado de quien la escribió (27
+dic: antes salía donde se escribió). Por privado, solo el dueño principal
 (`dueñoEnPrivado`); desde otro grupo, el tier dueño, como `!limpiar`. Solo
 borra lo que el bot vio llegar: no le pide historial al teléfono. Con solo un
 número, dentro del grupo, es el `!limpiar` de siempre (`src/commands/limpiar.js`).
@@ -611,7 +673,8 @@ sale en la lista entera). `!help todo` lleva las mismas secciones en el mismo
 orden y solo nombres: « · » une las formas de un mismo comando y «  ·  »
 separa comandos distintos. El menú tiene tope de líneas (45 para un miembro,
 55 para un admin, 60 para el dueño): lo nuevo entra apretando lo que hay, no
-alargándolo. Vive en `src/commands/social.js`; capa 186.
+alargándolo. En un grupo, al tier dueño le sale el de cualquiera, y lo suyo le
+llega al privado (27 dic). Vive en `src/commands/social.js`; capa 186.
 
 ## !visto: solo lo conoce el dueño
 
@@ -845,7 +908,8 @@ cargar enteros en RAM. Capas 127 y 43. Ver `MOTOR.md`.
 frases los quiere el dueño. Se borraron todos el 8 oct y pidió recuperarlos a
 la mitad (10 oct). No se quitan ni se añaden más, salvo los que abren las frases de
 % (dueño, 26 dic). Al tier dueño no le llegan:
-`src/utils/vocativo.js` los quita por el camino. La capa 12d lo vigila.
+`src/utils/vocativo.js` los quita por el camino, y solo de lo que se le dice a él:
+lo que él le dedica a otro sale entero (27 dic). Las capas 12d y 198 lo vigilan.
 
 ## Analogías: CERRADO
 

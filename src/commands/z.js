@@ -1,10 +1,11 @@
 'use strict';
 
 const { getDevice } = require('@whiskeysockets/baileys');
-const { isOwner, getSender, bareJid, canonicalJid } = require('../utils/wa');
+const { isOwner, getSender, bareJid, canonicalJid, dueñoEnPrivado } = require('../utils/wa');
 const { formasDe } = require('../utils/persona');
 const { getMemberFacts, dispositivosDesde, DISPOSITIVOS } = require('../utils/nickStore');
-const { privadoDelOwner, autorDelCitado } = require('./k');
+const { autorDelCitado } = require('./k');
+const { respuestaOculta } = require('../utils/oculto');
 const logger = require('../utils/logger');
 
 // !z — desde qué aplicación escribe alguien.
@@ -98,27 +99,13 @@ async function cmdZ(sock, msg, args, groupMeta) {
 
   // Tier dueño y nadie más, y a los demás silencio: un «no puedes usar esto»
   // ya confirma que el comando existe. El aviso es solo para el log.
-  if (!isOwner(sender, msg.key.fromMe, groupMeta)) {
+  if (!isOwner(sender, msg.key.fromMe, groupMeta) && !dueñoEnPrivado(msg)) {
     logger.warn(`!z: ${sender} no es tier owner. Si debería serlo, revisa CO_OWNERS en el .env de la VPS.`);
     return;
   }
 
-  const destino = privadoDelOwner(sender, groupMeta);
-  if (!destino) {
-    logger.warn('!z: no pude resolver el privado del owner');
-    return;
-  }
-
-  // El «!z» se borra en el grupo, como el «!k». Si el bot no es admin la
-  // borrada falla y el comando sigue igual.
-  if (jid.endsWith('@g.us')) {
-    sock.sendMessage(jid, {
-      delete: { remoteJid: jid, fromMe: Boolean(msg.key.fromMe), id: msg.key.id, participant: sender },
-    }).catch(() => {});
-  }
-
-  const escribir = (text) => sock.sendMessage(destino, { text })
-    .catch((e) => logger.warn(`!z: no pude escribir al privado: ${e.message}`));
+  // El «!z» se borra del grupo y la respuesta va a su privado: utils/oculto.js.
+  const escribir = respuestaOculta(sock, msg, groupMeta);
 
   const ctx = msg.message?.extendedTextMessage?.contextInfo;
   const objetivo = objetivoDe(ctx, args);

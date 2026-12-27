@@ -71,15 +71,16 @@ function rellenar(plantilla, picked) {
 // «@34600…»: quien pone el nombre es cada teléfono, y solo si la mención viaja con
 // el mensaje. Sin ella, la cabecera enseñaba el número a pelo (24 dic).
 //
-// Del dueño principal no se menciona nada: su @ se quita del tema.
-function temaDe(msg, args, groupMeta) {
-  let tema = (args || []).join(' ');
+// CON EL DUEÑO, IGUAL (27 dic). Su @ se quitaba del tema, y «los que se liarían
+// con @Ana y @él» salía «LOS QUE SE LIARÍAN CON @ANA Y»: era el único al que se
+// le borraba el nombre, y se veía. La mención la ha escrito quien pide el top;
+// lo que no hace el bot es sacarle en el sorteo.
+function temaDe(msg, args) {
+  const tema = (args || []).join(' ');
   const citados = [];
   for (const j of msg.message?.extendedTextMessage?.contextInfo?.mentionedJid || []) {
     const arroba = `@${String(j).split('@')[0].split(':')[0]}`;
-    if (!tema.includes(arroba)) continue;
-    if (isMainOwner(j, false, groupMeta)) tema = tema.split(arroba).join('');
-    else citados.push(j);
+    if (tema.includes(arroba)) citados.push(j);
   }
   return { tema: tema.replace(/\s+/g, ' ').trim(), citados };
 }
@@ -91,7 +92,7 @@ async function cmdTopRandom(sock, msg, n, args, groupMeta) {
     return sock.sendMessage(jid, { text: aviso(SOLO_GRUPOS, jid, 'grupos') }, { quoted: msg });
   }
 
-  const { tema: topic, citados } = temaDe(msg, args, groupMeta);
+  const { tema: topic, citados } = temaDe(msg, args);
   // Sin tema no hay sorteo y el bot no da tutoriales: se calla.
   if (!topic) return;
 

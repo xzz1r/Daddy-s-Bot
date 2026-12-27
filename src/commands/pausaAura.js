@@ -12,6 +12,7 @@ const { pausarAura, reanudarAura, pausaDeAura, DIAS_PREVISTOS } = require('../ut
 const { reiniciarAvisos } = require('../utils/auraSwitch');
 const { recuentoCongelado } = require('../utils/roboStore');
 const { fmt } = require('../utils/helpers');
+const { respuestaOculta } = require('../utils/oculto');
 const config = require('../config');
 const logger = require('../utils/logger');
 
@@ -37,21 +38,10 @@ function parado(r) {
 }
 
 async function cmdPausaAura(sock, msg, args, groupMeta) {
-  const jid = msg.key.remoteJid;
   const sender = getSender(msg);
   if (!isMainOwner(sender, msg.key.fromMe, groupMeta) && !dueñoEnPrivado(msg)) return;   // silencio
 
-  const enGrupo = jid.endsWith('@g.us');
-  if (enGrupo) {
-    sock.sendMessage(jid, {
-      delete: { remoteJid: jid, fromMe: Boolean(msg.key.fromMe), id: msg.key.id, participant: sender },
-    }).catch(() => {});
-  }
-  const destino = enGrupo ? require('./k').privadoDelOwner(sender, groupMeta) : jid;
-  const decir = (text) => (destino
-    ? sock.sendMessage(destino, { text }, enGrupo ? {} : { quoted: msg })
-      .catch((e) => logger.warn(`!pausaaura: no pude escribir al privado: ${e.message}`))
-    : null);
+  const decir = respuestaOculta(sock, msg, groupMeta);
 
   const p = config.prefix;
   const arg = String(args[0] || '').toLowerCase();

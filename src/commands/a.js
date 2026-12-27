@@ -1,8 +1,8 @@
 'use strict';
 
-const { isMainOwner, getSender, canonicalJid } = require('../utils/wa');
+const { isMainOwner, getSender, canonicalJid, dueñoEnPrivado } = require('../utils/wa');
 const { olvidarAvisos } = require('../utils/spamTexto');
-const { privadoDelOwner } = require('./k');
+const { respuestaOculta } = require('../utils/oculto');
 const logger = require('../utils/logger');
 
 // !a — borra los avisos del antispam de texto («Aviso 1 de 2»).
@@ -34,20 +34,11 @@ function objetivoDe(msg, args) {
 async function cmdA(sock, msg, args, groupMeta) {
   const jid = msg.key.remoteJid;
   const sender = getSender(msg);
-  if (!isMainOwner(sender, msg.key.fromMe, groupMeta)) {
+  if (!isMainOwner(sender, msg.key.fromMe, groupMeta) && !dueñoEnPrivado(msg)) {
     logger.warn(`!a: ${sender} no es el dueño principal`);
     return;
   }
-  const destino = privadoDelOwner(sender, groupMeta);
-
-  if (jid.endsWith('@g.us')) {
-    sock.sendMessage(jid, {
-      delete: { remoteJid: jid, fromMe: Boolean(msg.key.fromMe), id: msg.key.id, participant: sender },
-    }).catch(() => {});
-  }
-  const escribir = (text) => (destino
-    ? sock.sendMessage(destino, { text }).catch((e) => logger.warn(`!a: no pude escribir al privado: ${e.message}`))
-    : null);
+  const escribir = respuestaOculta(sock, msg, groupMeta);
 
   const objetivo = objetivoDe(msg, args);
   if (!objetivo && !jid.endsWith('@g.us')) {

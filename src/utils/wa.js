@@ -72,8 +72,32 @@ function noteOwnerJid(jid) {
   scheduleOwnerSave();
 }
 
+// LO APRENDIDO SOLO VALE MIENTRAS EL NUMERO SIGA EN LA LISTA (27 dic).
+//
+// Este set se guardaba para siempre y nadie lo contrastaba: quien estuvo un dia
+// en OWNER_NUMBER y ya no esta —un numero que se cambio, uno que se escribio
+// mal— seguia siendo dueño PRINCIPAL aunque se quitara del .env, y el guardian,
+// que lee el mismo fichero, le devolvia el admin. Un rango que no se puede
+// quitar no es un rango, es un agujero.
+//
+// Ahora, si se sabe que telefono hay detras y no es ninguno de los de ahora, se
+// olvida en ese momento. Un @lid del que no se sabe el telefono se queda: no hay
+// con que compararlo, y quitarlo dejaria al dueño sin reconocer tras un reinicio.
+function yaNoEsDelDueño(bare) {
+  const tel = bare.endsWith('@lid') ? lidToPhone.get(bare) : bare;
+  if (!tel) return false;
+  const num = String(tel).split('@')[0].replace(/\D/g, '');
+  return !OWNER_DIGITS_LISTA.some((o) => phoneMatch(num, o));
+}
+
 function isKnownOwnerJid(jid) {
-  return !!jid && knownOwnerJids.has(bareJid(jid));
+  if (!jid) return false;
+  const bare = bareJid(jid);
+  if (!knownOwnerJids.has(bare)) return false;
+  if (!yaNoEsDelDueño(bare)) return true;
+  knownOwnerJids.delete(bare);
+  scheduleOwnerSave();
+  return false;
 }
 
 // Vuelca ya lo que estuviera pendiente. El guardado normal espera 5 s, así que
@@ -137,6 +161,14 @@ try {
     }
   }
 } catch { /* ENOENT o JSON invalido: se empieza vacio y se re-aprende solo */ }
+
+// Y al arrancar se repasa entero, ya con el mapa cargado: el guardian lee el
+// fichero, no este set, y no puede esperar a que alguien pregunte por ese JID.
+{
+  const sobran = [...knownOwnerJids].filter(yaNoEsDelDueño);
+  for (const j of sobran) knownOwnerJids.delete(j);
+  if (sobran.length) scheduleOwnerSave();
+}
 
 let lidSaveTimer = null;
 function guardarLidMap() {
@@ -256,6 +288,32 @@ async function resolverLid(sock, jid) {
     rememberMapping(bare, phone);
     return phone;
   } catch { return null; }
+}
+
+// LO MISMO, PARA LO QUE SE PREGUNTA CON CADA MENSAJE (27 dic).
+//
+// Casi todos los mensajes traen las dos formas de quien escribe, y con eso
+// basta. El que llega solo con un @lid que el mapa no sabe se quedaba sin
+// dueño: si era uno del dueño, el bot le callaba, le contaba los mensajes y le
+// pasaba la moderacion como a cualquiera, con el par guardado en su propia
+// sesion. Ahora se pregunta antes de decidir nada sobre el.
+//
+// Es la misma lectura local, y lo que la sesion tampoco sabe no se vuelve a
+// buscar en diez minutos: sin eso serian dos lecturas de disco por mensaje.
+const lidSinRespuesta = new Map();
+const LID_SIN_RESPUESTA_MS = 10 * 60 * 1000;
+function faltaConocer(sock, jid) {
+  const bare = bareJid(jid);
+  if (!bare || !String(bare).endsWith('@lid') || lidToPhone.has(bare)) return false;
+  if (typeof sock?.signalRepository?.lidMapping?.getPNForLID !== 'function') return false;
+  return !(Date.now() - (lidSinRespuesta.get(bare) || 0) < LID_SIN_RESPUESTA_MS);
+}
+async function conocerLid(sock, jid) {
+  if (!faltaConocer(sock, jid)) return;
+  const bare = bareJid(jid);
+  if (await resolverLid(sock, bare)) { lidSinRespuesta.delete(bare); return; }
+  if (lidSinRespuesta.size >= MAX_LID_CACHE) lidSinRespuesta.delete(lidSinRespuesta.keys().next().value);
+  lidSinRespuesta.set(bare, Date.now());
 }
 
 // El @lid de un telefono, si el bot lo sabe. null si no.
@@ -451,6 +509,29 @@ function isBotJid(sock, jid) {
   return false;
 }
 
+// EL GUARDIAN, EN CUALQUIERA DE SUS FORMAS. Es el numero de GUARDIAN: la segunda
+// cuenta que le devuelve el admin al bot. Sin GUARDIAN puesto, nadie lo es.
+//
+// Aqui y no repetido en cada sitio: el purge lo miraba, la sancion de admins lo
+// miraba con otro codigo, y *!fkban*, *!listanegra*, *!p* y *!kick* no lo miraban
+// — cualquier admin podia vetarlo de todos los grupos con un comando.
+function esGuardian(jid, groupMeta = null) {
+  const g = String(config.guardian || '').replace(/\D/g, '');
+  if (!jid || !g) return false;
+  const bare = bareJid(jid);
+  const p = participantePorJid(groupMeta, bare) || participantePorJid(groupMeta, canonicalJid(jid));
+  return [bare, canonicalJid(jid), p?.id, p?.lid, p?.phoneNumber].filter(Boolean)
+    .map((f) => bareJid(f)).filter((f) => !String(f).endsWith('@lid'))
+    .some((f) => phoneMatch(String(f).split('@')[0].replace(/\D/g, ''), g));
+}
+
+// EL TIER DUEÑO Y EL GUARDIÁN, de una vez: de quien no se guarda ni se cuenta nada.
+const esDeCasa = (jid, groupMeta = null) => isOwner(jid, false, groupMeta) || esGuardian(jid, groupMeta);
+
+// El contacto que enseñan el menú y *!adm*. Con uno de casa puesto en CONTACTO, el
+// bot le daría a todo el grupo el número de quien lo lleva: ese no sale (27 dic).
+const contactoPublico = () => (config.contacto && !esDeCasa(`${config.contacto}@s.whatsapp.net`) ? config.contacto : '');
+
 // True if the bot itself holds admin in this group. Lets moderation features
 // tell the difference between "nobody broke a rule" and "I can't act because
 // I'm not admin".
@@ -576,24 +657,16 @@ function esMiembroActual(groupMeta, jid) {
   if (!jid) return false;
   const set = clavesDeMiembros(groupMeta);
   if (set.has(bareJid(jid)) || set.has(canonicalJid(jid))) return true;
-
-  // Respaldo para el owner, y solo para él.
+  // El índice se hizo con lo que se sabía al llegar la ficha. En un grupo que
+  // esconde los teléfonos, el par de cada uno se aprende cuando escribe: su
+  // @lid sí está en la lista.
   //
-  // Hay una combinación en la que el índice no basta: WhatsApp entrega el grupo
-  // en modo LID —los participantes vienen SOLO con @lid, sin phoneNumber— y el
-  // aura de esa persona está guardada bajo su teléfono. Sin el mapeo LID↔teléfono
-  // aprendido, para el bot son dos identidades distintas y no hay forma de
-  // saber que son la misma... salvo para el owner, cuyo número está configurado:
-  // isMainOwner compara ese número contra todas las formas de cada participante.
-  //
-  // Sin esto el owner desaparecía del ranking de aura aunque fuese el más rico
-  // del grupo, y el motivo era invisible: el filtro que lo tiraba es el de
-  // "sigue en el grupo", no el de ocultarlo.
-  //
-  // Al resto no se le puede aplicar el mismo respaldo porque no hay ningún dato
-  // que relacione su @lid con su teléfono hasta que escriben una vez, que es
-  // cuando el mapeo se aprende solo.
-  return isMainOwner(jid, false, groupMeta);
+  // Y NADA MÁS (27 dic). Aquí había un respaldo para el dueño, «si es él, está»,
+  // de cuando su @lid se aprendía tarde. El aura es una sola para todos los grupos
+  // desde el 11 de octubre, así que cualquier línea suya salía en el *!top* de
+  // cualquier grupo, estuviera dentro o no: un número que ahí nadie conoce, el
+  // primero de la lista. Ahora se pregunta como a todos.
+  return set.has(lidDe(jid));
 }
 
 // Deja en la lista solo a los que siguen en el grupo. `users` es un array de
@@ -655,7 +728,7 @@ function isGroupAdmin(sender, fromMe, groupMeta) {
 }
 
 // Mention/reply target. Returns null when neither is present.
-function getTarget(msg) {
+function contextoDe(msg) {
   if (!msg?.message) return null;
   const nodos = [msg.message];
   for (const v of Object.values(msg.message)) {
@@ -663,11 +736,13 @@ function getTarget(msg) {
   }
   for (const nodo of nodos) {
     const ctx = nodo?.contextInfo;
-    if (!ctx) continue;
-    const t = ctx.mentionedJid?.[0] || ctx.participant;
-    if (t) return t;
+    if (ctx?.mentionedJid?.[0] || ctx?.participant) return ctx;
   }
   return null;
+}
+function getTarget(msg) {
+  const ctx = contextoDe(msg);
+  return ctx ? (ctx.mentionedJid?.[0] || ctx.participant) : null;
 }
 
 // Same as getTarget but defaults to the sender — used by !sexy/!gay/etc.
@@ -976,6 +1051,12 @@ module.exports = {
   enGrupoODueño,
   numeroEnArgs,
   resolverLid,
+  conocerLid,
+  contextoDe,
+  faltaConocer,
+  esGuardian,
+  esDeCasa,
+  contactoPublico,
   aprenderLidsDeDueños,
   _ficheroLidsDueños: (f) => { FICHERO_LIDS_DUENOS = f; lidsDueñosIntento = new Map(); },
   anotarRestriccionContacto,

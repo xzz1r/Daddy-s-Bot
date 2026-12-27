@@ -5,7 +5,7 @@ const { computeHash } = require('./phash');
 const pfpStore = require('./pfpStore');
 const { recordAndMatch } = pfpStore;
 const pfpCache = require('./pfpCache');
-const { canonicalJid, fetchPfpUrl } = require('./wa');
+const { canonicalJid, fetchPfpUrl, esDeCasa, resolverLid } = require('./wa');
 const { withTimeout } = require('./helpers');
 const logger = require('./logger');
 
@@ -135,6 +135,8 @@ function maybeIndex(sock, pfpJid, groupJid) {
   if (!sock || !pfpJid) return;
   if (!semillaLista) return;   // aun leyendo lo que ya se sabia; el proximo mensaje lo reintenta
   const account = canonicalJid(pfpJid);
+  // Ni se pide: su huella no se apunta (utils/pfpStore.js).
+  if (esDeCasa(account)) return;
   const now = Date.now();
   if (now < frenoHasta) return;
   const prev = lastIndexed.get(account);
@@ -149,6 +151,8 @@ function maybeIndex(sock, pfpJid, groupJid) {
 
   queue.push(async () => {
     try {
+      // De un @lid que el bot no ha visto nunca lo sabe la sesión, en local.
+      if (account.endsWith('@lid') && await resolverLid(sock, account) && esDeCasa(account)) return;
       const url = await fetchPfpUrl(sock, pfpJid, 'image', 0, { propia: true, fondo: true });
       if (!url) { markTracked(account, Date.now()); return; }
       const res = await axios.get(url, {

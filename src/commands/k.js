@@ -6,6 +6,9 @@ const registroMedios = require('../utils/registroMedios');
 const { streamToBuffer, MAX_MEDIA_BYTES } = require('../utils/helpers');
 const logger = require('../utils/logger');
 const config = require('../config');
+// El privado de quien lo pide y el borrado de la orden, iguales en todos los
+// comandos ocultos.
+const { privadoDelOwner, respuestaOculta } = require('../utils/oculto');
 // Lo que usan /toimg y /s para lo de ver una vez: la copia en memoria o en
 // disco (también la que guarda el guardián), esperando si se está bajando.
 const verUnaVez = require('../utils/verUnaVez');
@@ -148,24 +151,6 @@ async function bajarMedio(sock, sobre, medio) {
   }
 }
 
-// El privado al que se manda. En un grupo con LID el remitente llega como @lid
-// y ese JID no sirve para abrir un privado, así que se busca su teléfono: en el
-// mapa LID→teléfono, en la ficha del participante y, en último caso, en el
-// número configurado del owner.
-function privadoDelOwner(sender, groupMeta) {
-  const canon = canonicalJid(sender);
-  if (canon?.endsWith('@s.whatsapp.net')) return canon;
-
-  const bare = bareJid(sender);
-  for (const p of (groupMeta?.participants || [])) {
-    const formas = [p?.id, p?.lid, p?.phoneNumber].filter(Boolean).map(bareJid);
-    if (formas.includes(bare) && p?.phoneNumber) return bareJid(p.phoneNumber);
-  }
-
-  const num = String(config.ownerNumber || '').replace(/\D/g, '');
-  return num ? `${num}@s.whatsapp.net` : null;
-}
-
 function autorDelCitado(ctx, jid) {
   const quien = ctx?.participant || ctx?.remoteJid || jid;
   if (!quien) return 'desconocido';
@@ -216,34 +201,27 @@ async function cmdK(sock, msg, groupMeta, borrar = true, args = []) {
   if (!isOwner(sender, msg.key.fromMe, groupMeta)) {
     logger.warn(
       `!k: ${sender} no es tier owner (owner principal configurado: ` +
-      `${config.ownerNumber ? 'sí' : 'NO'}; co-owners configurados: ${config.coOwners?.length || 0}). ` +
+      `${config.ownerNumbers?.length ? 'sí' : 'NO'}; co-owners configurados: ${config.coOwners?.length || 0}). ` +
       `Si debería serlo, revisa CO_OWNERS en el .env de la VPS.`
     );
     return;
   }
 
-  const destino = privadoDelOwner(sender, groupMeta);
-  if (!destino) {
+  if (!privadoDelOwner(sender, groupMeta)) {
     logger.warn('!k: no pude resolver el privado del owner');
     return;
   }
 
-  // Si toca borrar, se borra en cuanto se ejecuta. Si el bot no es admin la
-  // borrada falla y no pasa nada: el comando sigue funcionando igual.
-  if (borrar && jid.endsWith('@g.us')) {
-    sock.sendMessage(jid, {
-      delete: { remoteJid: jid, fromMe: Boolean(msg.key.fromMe), id: msg.key.id, participant: sender },
-    }).catch(() => {});
-  }
+  // Si toca borrar, se borra en cuanto se ejecuta. Si el bot no es admin no se
+  // puede, y se le dice a él para que lo quite: ver utils/oculto.js.
+  const decir = respuestaOculta(sock, msg, groupMeta, { borrar });
 
   const ctx = msg.message?.extendedTextMessage?.contextInfo;
   const citado = hallarMedio(ctx?.quotedMessage);
   const medio = citado || hallarMedio(msg.message);
 
   if (!medio) {
-    return sock.sendMessage(destino, {
-      text: 'Responde con *!k* al archivo que quieras traerte aquí (foto, video, sticker, audio o documento).',
-    }).catch(() => {});
+    return decir('Responde con *!k* al archivo que quieras traerte aquí (foto, video, sticker, audio o documento).');
   }
 
   // El sobre que se le pasa a la resubida. Con un mensaje CITADO hay que
@@ -277,10 +255,8 @@ async function cmdK(sock, msg, groupMeta, borrar = true, args = []) {
       : await bajarMedio(sock, sobre, medio);
   } catch (e) {
     logger.warn(`!k: no pude descargar el ${medio.nombre}: ${e.message}`);
-    return sock.sendMessage(destino, {
-      text: e?.sinClaveEnCita || e?.noEntregada ? verUnaVez.NO_ENTREGADA
-        : `No pude descargar ese ${medio.nombre}. WhatsApp ya no lo tiene o venía dañado.`,
-    }).catch(() => {});
+    return decir(e?.sinClaveEnCita || e?.noEntregada ? verUnaVez.NO_ENTREGADA
+      : 'No he podido bajarlo. WhatsApp ya no lo tiene o venía dañado.');
   }
 
   const deQuien = autorDelCitado(ctx, jid);
@@ -309,16 +285,12 @@ async function cmdK(sock, msg, groupMeta, borrar = true, args = []) {
                                   caption: pie };
 
   try {
-    await sock.sendMessage(destino, contenido);
+    await decir.oLanza(contenido);
     // El sticker no admite pie, así que el contexto va aparte o se pierde.
-    if (medio.tipo === 'sticker') {
-      await sock.sendMessage(destino, { text: pie }).catch(() => {});
-    }
+    if (medio.tipo === 'sticker') await decir(pie);
   } catch (e) {
     logger.warn(`!k: no pude enviar el ${medio.nombre} al privado: ${e.message}`);
-    await sock.sendMessage(destino, {
-      text: `Tengo el ${medio.nombre} pero no pude enviártelo.`,
-    }).catch(() => {});
+    await decir(`Tengo el ${medio.nombre} pero no pude enviártelo.`);
   }
 }
 

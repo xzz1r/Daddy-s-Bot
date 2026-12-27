@@ -3,7 +3,7 @@ const axios = require('axios');
 require('../utils/redSegura');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const {
-  getSender, isOwner, isMainOwner, isGroupAdmin, isBotJid, canonicalJid, bareJid, sameUser, fetchAbout, fetchPfpUrl, resolverLid,
+  getSender, getTarget, isOwner, isGroupAdmin, isAdmin, isBotJid, esGuardian, canonicalJid, bareJid, sameUser, fetchAbout, fetchPfpUrl, resolverLid, esDeCasa,
 } = require('../utils/wa');
 const { cobrar, devolver, textoSinSaldo } = require('../utils/auraCobro');
 const { streamToBuffer, MAX_MEDIA_BYTES } = require('../utils/helpers');
@@ -26,6 +26,8 @@ const logger = require('../utils/logger');
 const miniatura = require('../utils/miniatura');
 const { SOLO_ADMINS, SOLO_GRUPOS } = require('../data/avisos');
 const { aviso } = require('../utils/helpers');
+const { noSeToca, comoUnFallo } = require('../utils/intocable');
+const { comoVaAhi } = require('../utils/mencionDelGrupo');
 
 const DAY = 86400000;
 
@@ -34,6 +36,13 @@ const DAY = 86400000;
 function shortAcc(acc) {
   const id = String(acc).split('@')[0];
   return (String(acc).endsWith('@lid') ? '@' : '+') + id;
+}
+
+// Varias cuentas, como las ve ese grupo: con su mención quien está dentro (en un
+// grupo que va por @lid su teléfono no se escribe) y por su número quien no.
+function nombrar(cuentas, groupMeta) {
+  const van = [...new Set(cuentas.map((c) => comoVaAhi(groupMeta, c)))];
+  return { dichas: van.map(shortAcc).join(', '), menciones: van.filter((c) => String(c).endsWith('@lid')) };
 }
 
 // Todas las formas conocidas de una cuenta (id, LID, teléfono) según el meta
@@ -164,17 +173,37 @@ function socialHits(...results) {
   return hits;
 }
 
+// La dirección de una foto con el nombre del fichero cambiado: se lee igual y no abre nada.
+function sinFoto(url) {
+  const [camino, ...resto] = String(url).split('?');
+  const i = camino.lastIndexOf('/') + 1, n = camino.slice(i);
+  const otro = n.replace(/\d/g, (d) => 9 - d);
+  return [camino.slice(0, i) + (otro === n ? `0${n}` : otro), ...resto].join('?');
+}
+
+const ultimoFallo = {};   // servicio → cómo falló la última vez, o null si contestó
+async function buscaCon(servicio, busca) {
+  if (!busca) return ultimoFallo[servicio] || { ok: true, matches: [] };
+  const r = await busca().catch(() => null);
+  ultimoFallo[servicio] = r?.ok ? null : r;
+  return r;
+}
+
 // Bloque de búsqueda inversa DIRECTA para una imagen. `imgUrl` es la URL pública
 // si ya se tiene (la foto de perfil la trae); si es null, se sube la imagen a un
 // host temporal para conseguirla — así Google Lens y TinEye llevan al RESULTADO,
 // no a una página vacía, también con imágenes citadas. Lenso y FaceCheck corren
 // por API (si hay key) y muestran las URLs donde apareció la cara. Todo en
 // paralelo para no encadenar latencias.
-async function searchBlock(buf, imgUrl) {
+//
+// Con `suya` (la foto de uno del tier dueño) sale el mismo bloque y no se busca nada:
+// los enlaces llevan una dirección que no abre la foto, y los servicios dicen lo que
+// a cualquiera de quien no encuentran nada, o que no funcionan si no funcionaban.
+async function searchBlock(buf, imgUrl, { suya = false } = {}) {
   const [hosted, lenso, fc] = await Promise.all([
-    imgUrl ? Promise.resolve(imgUrl) : uploadTemp(buf).catch(() => null),
-    lensoEnabled() ? lensoSearch(buf).catch(() => null) : Promise.resolve(null),
-    facecheckEnabled() ? facecheckSearch(buf).catch(() => null) : Promise.resolve(null),
+    imgUrl ? Promise.resolve(suya ? sinFoto(imgUrl) : imgUrl) : uploadTemp(buf).catch(() => null),
+    lensoEnabled() ? buscaCon('Lenso', suya ? null : () => lensoSearch(buf)) : Promise.resolve(null),
+    facecheckEnabled() ? buscaCon('FaceCheck', suya ? null : () => facecheckSearch(buf)) : Promise.resolve(null),
   ]);
 
   let out = '';
@@ -221,7 +250,7 @@ async function searchBlock(buf, imgUrl) {
 // !fk sobre una imagen suelta (adjunta o citada). No hay cuenta que puntuar:
 // se compara la foto contra el historial (¿marcada fake? ¿la usa algún miembro?)
 // y se lanza la búsqueda facial de Lenso + los enlaces manuales.
-async function fkOnImage(sock, msg, img) {
+async function fkOnImage(sock, msg, img, groupMeta) {
   const jid = msg.key.remoteJid;
   const buf = await downloadImage(img);
   if (!buf) {
@@ -233,14 +262,16 @@ async function fkOnImage(sock, msg, img) {
   const searchPromise = searchBlock(buf, null);
 
   const lines = [];
+  const mentions = img.author ? [img.author] : [];
   try {
     const hash = await computeHash(buf);
     const matches = await matchOnly(hash);
     const fake = matches.filter(m => m.fake);
-    const others = [...new Set(matches.filter(m => !m.fake).map(m => shortAcc(m.account)))];
+    const others = nombrar(matches.filter(m => !m.fake).map(m => m.account), groupMeta);
+    mentions.push(...others.menciones);
     if (fake.length) lines.push(`*Esta foto está marcada como FAKE* en el historial.`);
-    if (others.length) lines.push(`*Esta foto la usan/usaron:* ${others.join(', ')} → posible suplantación.`);
-    if (!fake.length && !others.length) lines.push(`Sin coincidencias en el historial del bot.`);
+    if (others.dichas) lines.push(`*Esta foto la usan/usaron:* ${others.dichas} → posible suplantación.`);
+    if (!fake.length && !others.dichas) lines.push(`Sin coincidencias en el historial del bot.`);
   } catch (e) {
     logger.warn(`!fk: huella de la imagen: ${e.message}`);
     lines.push('No he podido compararla con el historial.');
@@ -249,7 +280,6 @@ async function fkOnImage(sock, msg, img) {
   const search = await searchPromise;
   const header = `*ANÁLISIS DE IMAGEN (anti-fake)*\n\n`;
   const footer = `\n\n_Los resultados son indicios, no prueba._`;
-  const mentions = img.author ? [img.author] : [];
 
   await sock.sendMessage(jid, {
     image: buf,
@@ -259,6 +289,25 @@ async function fkOnImage(sock, msg, img) {
     mentions,
   }, { quoted: msg });
   return true;
+}
+
+// EL INFORME DEL TIER DUEÑO ES EL DE CUALQUIERA (27 dic). Decía «Cuenta legítima, sin
+// indicios de suplantación», que no le salía a nadie más, y devolvía el aura: bastaba
+// un *!fk* a cada admin para saber quién manda en el bot. Y uno escrito aparte, por
+// parecido que fuera, se desviaba en cuanto cambiaba el de verdad: le faltaban los
+// enlaces de Lens y TinEye, y el «sin comprobar» de cuando no quedan consultas. Va por
+// el mismo camino, y solo cambia lo que entra: la lista negra y la cuenta de empresa no
+// constan, el info es este y la foto no se le da a ningún buscador (`sinFoto`).
+//
+// Un info de más de un año vale el suyo. Uno reciente, como si no se hubiera podido
+// leer. Y sin foto a la vista hace falta uno viejo para quedar en 0 puntos: la
+// antigüedad sale de su número, y dos *!fk* dicen lo mismo.
+function infoLimpio(target, about, conFoto, ahora) {
+  if (about?.setAt && ahora - about.setAt > 365 * DAY) return about;
+  if (conFoto) return null;
+  const semilla = [...String(canonicalJid(target) || target).replace(/\D/g, '')]
+    .reduce((n, c) => (n * 31 + Number(c)) % 100003, 7);
+  return { setAt: Date.UTC(2025, 4, 1) - (semilla % 1100) * DAY, status: ' ' };
 }
 
 async function cmdFk(sock, msg, args, groupMeta) {
@@ -278,8 +327,8 @@ async function cmdFk(sock, msg, args, groupMeta) {
   if (!pago.ok) {
     return sock.sendMessage(jid, { text: textoSinSaldo('fk', pago, jid) }, { quoted: msg });
   }
-  // Solo se cobra si hay analisis. Si no hay a quien analizar, o si el objetivo
-  // es del tier owner (veredicto fijo, sin trabajo detras), se devuelve.
+  // Solo se cobra si hay analisis. Si no hay a quien analizar, se devuelve. Con
+  // el tier owner no: devolverlo solo con el era otra forma de señalarlo.
   // CON EL CONCEPTO. Sin el, `devolver` repone el aura pero NO borra el uso,
   // y el uso es lo que encarece la siguiente vez. Tres intentos fallidos
   // —sin cupo, sin red, sin resultado— y el cuarto costaba el doble por
@@ -288,7 +337,7 @@ async function cmdFk(sock, msg, args, groupMeta) {
 
   const img = findImage(msg);
   if (img) {
-    const ok = await fkOnImage(sock, msg, img);
+    const ok = await fkOnImage(sock, msg, img, groupMeta);
     if (!ok) await reembolsar();
     return;
   }
@@ -299,22 +348,14 @@ async function cmdFk(sock, msg, args, groupMeta) {
     return sock.sendMessage(jid, { text: error }, { quoted: msg });
   }
 
-  // El owner tier —principal Y co-owners— nunca se marca como sospechoso: se
-  // devuelve siempre un veredicto limpio, sin puntaje de riesgo ni análisis.
+  // El owner tier —principal Y co-owners— nunca se marca como sospechoso: sale
+  // siempre limpio (ver `infoLimpio`), y su foto ni se guarda (utils/pfpStore.js)
+  // ni se manda a los buscadores.
   //
   // isOwner, no isMainOwner: !fkban y el guardia de entradas ya protegían a todo
   // el tier, así que dejar aquí solo al principal era incoherente — cualquier
   // admin podía sacarle un puntaje de riesgo a un co-owner.
-  if (isOwner(target, false, groupMeta)) {
-    await reembolsar(); // veredicto fijo: no se ha analizado nada
-    const num = target.split('@')[0];
-    const tag = (target.endsWith('@s.whatsapp.net') ? '+' : '@') + num;
-    return sock.sendMessage(jid, {
-      text: `*ANÁLISIS ANTI-FAKE* ${tag}\n*Puntaje: 0* → *Sin señales de cuenta falsa.*\n\n` +
-        `Cuenta legítima, sin indicios de suplantación.`,
-      mentions: [target],
-    }, { quoted: msg });
-  }
+  const suyo = isOwner(target, false, groupMeta);
 
   const now = Date.now();
   const targetAcc = canonicalJid(target);
@@ -322,7 +363,7 @@ async function cmdFk(sock, msg, args, groupMeta) {
   const group = jid.endsWith('@g.us') ? jid : null;
 
   // Señales independientes en paralelo — cada una tolera su propio fallo.
-  const [pfp, about, bannedAs, biz] = await Promise.all([
+  const [pfp, elInfo, vetado, bizVisto] = await Promise.all([
     fetchPfp(sock, target),
     fetchAbout(sock, target),
     isBanned(forms),
@@ -338,17 +379,22 @@ async function cmdFk(sock, msg, args, groupMeta) {
     })(),
   ]);
 
+  const about = suyo ? infoLimpio(target, elInfo, Boolean(pfp), now) : elInfo;
+  const bannedAs = suyo ? null : vetado;
+  const biz = suyo && bizVisto?.estado === 'biz' ? null : bizVisto;
+
   // Búsqueda inversa en paralelo (Lens/TinEye con la URL pública de la foto +
   // APIs faciales). Arranca ya para solapar su latencia con el resto.
-  const searchPromise = pfp ? searchBlock(pfp.buf, pfp.url) : null;
+  const searchPromise = pfp ? searchBlock(pfp.buf, pfp.url, { suya: suyo }) : null;
 
   let score = 0;
   const lines = [];
+  const mentions = [target];
 
   // Lista negra: veredicto casi directo.
   if (bannedAs) {
     score += 10;
-    lines.push(`*EN LISTA NEGRA* (${shortAcc(bannedAs)}) — ya fue baneado en tus grupos.`);
+    lines.push('*EN LISTA NEGRA* — ya fue baneado en tus grupos.');
   }
 
   // Huella de la foto contra el historial (multicuenta / reciclaje / fake).
@@ -379,8 +425,9 @@ async function cmdFk(sock, msg, args, groupMeta) {
       }
       if (live.length) {
         score += 5;
-        const who = [...new Set(live.map(m => shortAcc(m.account)))].join(', ');
-        lines.push(`*Misma foto que un miembro presente:* ${who} → multicuenta/suplantación.`);
+        const who = nombrar(live.map(m => m.account), groupMeta);
+        mentions.push(...who.menciones);
+        lines.push(`*Misma foto que un miembro presente:* ${who.dichas} → multicuenta/suplantación.`);
       }
       if (past.length) {
         score += 4;
@@ -433,7 +480,7 @@ async function cmdFk(sock, msg, args, groupMeta) {
   }
 
   // Número oculto (solo LID, sin mapeo a teléfono conocido).
-  if (targetAcc.endsWith('@lid')) {
+  if (targetAcc.endsWith('@lid') && !suyo) {
     score += 1;
     lines.push('Número oculto: no se ve ni el teléfono ni el país.');
   }
@@ -458,12 +505,12 @@ async function cmdFk(sock, msg, args, groupMeta) {
       image: pfp.buf,
       ...(await miniatura.deFoto(pfp.buf)),
       caption: header + body + '\n\n' + search + footer,
-      mentions: [target],
+      mentions,
     }, { quoted: msg });
   } else {
     await sock.sendMessage(jid, {
       text: header + body + footer,
-      mentions: [target],
+      mentions,
     }, { quoted: msg });
   }
 }
@@ -492,9 +539,11 @@ async function cmdMarkFake(sock, msg, args, groupMeta) {
 
   // No se marca como fake a nadie del owner tier, principal o co-owner. Con
   // isMainOwner un admin podía marcar la foto de un co-owner y dejarla en el
-  // historial como falsa para siempre, mientras !fkban sí lo protegía.
-  // SILENCIO: contestar identifica a quien se acaba de mencionar.
-  if (isOwner(target, false, groupMeta)) return;
+  // historial como falsa para siempre, mientras !fkban sí lo protegía. Se
+  // contesta lo de quien no enseña la foto (utils/intocable.js).
+  if (noSeToca(target, msg, groupMeta)) {
+    return comoUnFallo(sock, msg, groupMeta, 'No pude obtener la foto de ese usuario.');
+  }
 
   const pfp = await fetchPfp(sock, target);
   if (!pfp) {
@@ -546,13 +595,26 @@ async function cmdFkBan(sock, msg, args, groupMeta) {
   // cualquiera no puede meter al dueño en la lista negra global y expulsarlo.
   //
   // Con el bot SÍ se contesta: nadie descubre nada, ya se sabe cuál es. Con el
-  // tier owner, silencio: un "a esa cuenta no se le puede" era una respuesta
-  // distinta a la de cualquier otro, y probando !fkban por el grupo se sacaba
-  // quién es el dueño sin más esfuerzo.
+  // tier owner, ni un "a esa cuenta no se le puede" ni silencio: las dos cosas
+  // eran una respuesta distinta a la de cualquier otro, y probando !fkban por el
+  // grupo se sacaba quién es el dueño sin más esfuerzo.
   if (isBotJid(sock, target)) {
     return sock.sendMessage(jid, { text: 'A esa cuenta no. Está por encima de tu lista negra.' }, { quoted: msg });
   }
-  if (isOwner(target, false, groupMeta)) return;
+  // UN ADMIN NO VETA A OTRO ADMIN (27 dic). *!kick* y *!mute* ya no le dejaban, y
+  // esto es más: le echaba y le metía en la lista negra de todos los grupos.
+  // Con el número escrito se repite el número y no se menciona a nadie: el bot no dice
+  // qué admin lo tiene.
+  if (isAdmin(groupMeta?.participants, target) && !isOwner(sender, msg.key.fromMe, groupMeta)) {
+    const senalado = Boolean(getTarget(msg));
+    return sock.sendMessage(jid, {
+      text: `No pude vetar a nadie:\n${senalado ? `@${String(target).split('@')[0].split(':')[0]}` : shortAcc(target)} (es admin)`,
+      mentions: senalado ? [target] : [],
+    }, { quoted: msg });
+  }
+  // Y al guardián no se le veta ni aunque lo pida el dueño: sería el bot echando
+  // en cada entrada a quien le devuelve el admin.
+  if (noSeToca(target, msg, groupMeta) || esGuardian(target, groupMeta)) return comoUnFallo(sock, msg, groupMeta);
 
   const forms = allForms(target, groupMeta);
   await banAccount(forms, `fkban en ${jid}`, bareJid(sender));
@@ -624,10 +686,15 @@ async function cmdFkUnban(sock, msg, args, groupMeta) {
   const formas = [...new Set([...allForms(target, groupMeta), bareJid(target)])];
   const n = await unbanAccount(formas);
   const quedan = await banCount();
+  // Como la ha señalado quien lo pide, sin traducir (27 dic): en un grupo que va por
+  // @lid, *!fkunban @alguien* contestaba con el teléfono de esa persona. A cualquier
+  // admin, y también el del dueño.
+  const quien = shortAcc(target);
   return sock.sendMessage(jid, {
     text: n
-      ? `${shortAcc(canonicalJid(target))} fuera de la lista negra (${n} ${n === 1 ? 'entrada borrada' : 'entradas borradas'}). Quedan ${quedan}.`
-      : `${shortAcc(canonicalJid(target))} no estaba en la lista negra.`,
+      ? `${quien} fuera de la lista negra (${n} ${n === 1 ? 'entrada borrada' : 'entradas borradas'}). Quedan ${quedan}.`
+      : `${quien} no estaba en la lista negra.`,
+    ...(String(target).endsWith('@lid') ? { mentions: [target] } : {}),
   }, { quoted: msg });
 }
 
@@ -642,8 +709,15 @@ async function cmdFkUnban(sock, msg, args, groupMeta) {
 // con quién vetó, que es lo que hace falta para rastrearlo. En el chat no: ni un
 // identificador, ni el número de quien lo hizo (el del dueño salía ahí, a la
 // vista de cualquier admin), ni el nombre de otro grupo.
-function motivoParaLeer(razon, jid) {
-  return String(razon || 'sin motivo')
+//
+// Y DE LOS VETOS A MANO, SOLO *!fkban* (27 dic). Los demás los ponen comandos que
+// para un admin no existen, y el motivo los nombraba: «purge (!purge)», «numero
+// virtual (!p)», «listanegra». Se dice lo que se puede y no lo que falta, para
+// que el siguiente comando oculto que vete no salga aquí por su cuenta.
+function motivoParaLeer(veto, jid) {
+  const razon = String(veto?.reason || '');
+  if (veto?.by !== 'auto' && !/^fkban\b/.test(razon)) return 'sin motivo';
+  return (razon || 'sin motivo')
     .replace(/ por \S+@(?:s\.whatsapp\.net|lid)\b/g, '')
     .replace(/(?:al grupo|en) (\S+@g\.us)/g, (_, g) => (g === jid ? 'en este grupo' : 'en otro grupo'));
 }
@@ -658,9 +732,6 @@ async function cmdFkList(sock, msg, args, groupMeta) {
   }
 
   const cuentas = await listBanned();
-  if (!cuentas.length) {
-    return sock.sendMessage(jid, { text: 'La lista negra está vacía.' }, { quoted: msg });
-  }
 
   // Una persona puede tener varias formas baneadas (telefono y LID). Se agrupan
   // por `aka` para no listar a la misma tres veces.
@@ -669,9 +740,16 @@ async function cmdFkList(sock, msg, args, groupMeta) {
   for (const c of cuentas) {
     if (vistos.has(c.account)) continue;
     for (const f of (c.aka && c.aka.length ? c.aka : [c.account])) vistos.add(bareJid(f));
+    // Un número vetado antes de ser del tier dueño no sale aquí: sería el único de la
+    // lista al que el bot no echa. En la de *!listanegra*, que es la suya, sí.
+    if ([c.account, ...(c.aka || [])].some((f) => esDeCasa(f))) continue;
     const dias = Math.max(0, Math.floor((Date.now() - (c.at || Date.now())) / DAY));
     const cuando = dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `hace ${dias} días`;
-    filas.push(`${shortAcc(c.account)} — ${c.by === 'auto' ? 'automático' : 'a mano'}, ${cuando}\n  _${motivoParaLeer(c.reason, jid)}_`);
+    filas.push(`${shortAcc(c.account)} — ${c.by === 'auto' ? 'automático' : 'a mano'}, ${cuando}\n  _${motivoParaLeer(c, jid)}_`);
+  }
+
+  if (!filas.length) {
+    return sock.sendMessage(jid, { text: 'La lista negra está vacía.' }, { quoted: msg });
   }
 
   const MAX = 25;
@@ -761,17 +839,18 @@ async function vetoDeEmpresaSigue(sock, obj, veto, forms) {
   return false;
 }
 
+// El bot, el tier dueño y el guardián, con cualquiera de sus formas.
+function deCasa(sock, obj, groupMeta) {
+  return [obj.id, obj.lid, obj.phoneNumber].filter(Boolean)
+    .some((f) => isBotJid(sock, f) || isOwner(f, false, groupMeta) || esGuardian(f, groupMeta));
+}
+
 async function vetadosAlEntrar(sock, groupJid, joiners, groupMeta) {
   const echados = new Set();
   for (const p of joiners) {
     const obj = typeof p === 'string' ? { id: p } : (p || {});
     if (!obj.id) continue;
-    if (isBotJid(sock, obj.id) ||
-        isOwner(obj.id, false, groupMeta) ||
-        (obj.lid && isOwner(obj.lid, false, groupMeta)) ||
-        (obj.phoneNumber && isOwner(obj.phoneNumber, false, groupMeta))) {
-      continue;
-    }
+    if (deCasa(sock, obj, groupMeta)) continue;
     const forms = [obj.id, obj.lid, obj.phoneNumber].filter(Boolean).map(bareJid);
     forms.push(canonicalJid(obj.id));
 
@@ -813,12 +892,7 @@ async function guardOnJoin(sock, groupJid, joiners, groupMeta) {
     if (!obj.id) continue;
     // El anti-fake nunca actúa contra el owner (principal o co-owner) ni contra
     // el propio bot: ni kick ni alerta.
-    if (isBotJid(sock, obj.id) ||
-        isOwner(obj.id, false, groupMeta) ||
-        (obj.lid && isOwner(obj.lid, false, groupMeta)) ||
-        (obj.phoneNumber && isOwner(obj.phoneNumber, false, groupMeta))) {
-      continue;
-    }
+    if (deCasa(sock, obj, groupMeta)) continue;
     // Al que ya echo el veto no se le mira la foto: no esta.
     if (yaFuera.has(obj.id)) continue;
 
@@ -843,18 +917,16 @@ async function guardOnJoin(sock, groupJid, joiners, groupMeta) {
         )
       );
       const fake = matches.some(m => m.fake);
-      const dupes = [...new Set(
-        matches.filter(m => m.account !== acc).map(m => shortAcc(m.account))
-      )];
-      if (!fake && !dupes.length) return;
+      const dupes = nombrar(matches.filter(m => m.account !== acc).map(m => m.account), groupMeta);
+      if (!fake && !dupes.dichas) return;
 
       const numTag = `@${String(obj.id).split('@')[0]}`;
       const motivo = fake
         ? 'su foto está *marcada como FAKE*'
-        : `su foto es la misma que la de ${dupes.join(', ')}${matches.some(m => presentSet.has(m.account)) ? ' (presente en el grupo)' : ''}`;
+        : `su foto es la misma que la de ${dupes.dichas}${matches.some(m => presentSet.has(m.account)) ? ' (presente en el grupo)' : ''}`;
       await sock.sendMessage(groupJid, {
         text: `*Anti-fake:* ${numTag} acaba de entrar y ${motivo}. Revisadlo con *!fk ${numTag}*.`,
-        mentions: [obj.id],
+        mentions: [obj.id, ...(fake ? [] : dupes.menciones)],
       });
     })().catch(e => logger.warn(`anti-fake: chequeo de foto falló: ${e.message}`));
   }

@@ -16,10 +16,13 @@
 //   !inmune quitar <número|@>     lo quita (solo los de aquí; los del .env, en el .env)
 //
 // Solo el dueño principal, en el grupo o por privado, y OCULTO: a cualquier
-// otro no le contesta (COMANDOS_OCULTOS en messageHandler.js).
+// otro no le contesta (COMANDOS_OCULTOS en messageHandler.js). En un grupo la
+// orden se borra y la respuesta va a su privado (27 dic): contestaba delante de
+// todos, con el teléfono de la persona escrito.
 
 const { getSender, getTarget, isMainOwner, dueñoEnPrivado, canonicalJid, bareJid } = require('../utils/wa');
 const { inmunesSpamGuardados, ponerInmuneSpam, lidsInmunesAprendidos } = require('../utils/state');
+const { respuestaOculta } = require('../utils/oculto');
 const config = require('../config');
 
 const QUITAR = new Set(['quitar', 'quita', 'borrar', 'borra', 'off', 'no', 'fuera']);
@@ -48,9 +51,9 @@ function bonito(v, aprendidos = {}) {
 }
 
 async function cmdInmune(sock, msg, args, groupMeta) {
-  const jid = msg.key.remoteJid;
   const sender = getSender(msg);
   if (!isMainOwner(sender, msg.key.fromMe, groupMeta) && !dueñoEnPrivado(msg)) return;   // silencio
+  const decir = respuestaOculta(sock, msg, groupMeta);
 
   const quitar = QUITAR.has(String(args[0] || '').toLowerCase());
   const resto = quitar ? args.slice(1) : args;
@@ -78,17 +81,17 @@ async function cmdInmune(sock, msg, args, groupMeta) {
       lineas.push(`_Y ${delEnv.length} más que vienen de la configuración del bot${k ? ` (${k} ya con su @lid)` : ''}._`);
     }
     lineas.push(`_Añadir: *${config.prefix}inmune +número* o respondiendo a su mensaje. Quitar: *${config.prefix}inmune quitar …*_`);
-    return sock.sendMessage(jid, { text: lineas.join('\n') }, { quoted: msg });
+    return decir(lineas.join('\n'));
   }
 
   await ponerInmuneSpam(valores, !quitar);
   const quien = numero ? `+${numero}` : (señalado ? `@${señalado.split('@')[0]}` : '');
-  return sock.sendMessage(jid, {
+  return decir({
     text: quitar
       ? `*${quien}* ya no es inmune al spam.`
       : `*${quien}* es inmune al spam: ni aviso, ni grupo cerrado, ni ban por repetir mensajes, stickers, fotos o vídeos.`,
     ...(señalado && !numero ? { mentions: [señalado] } : {}),
-  }, { quoted: msg });
+  });
 }
 
 module.exports = { cmdInmune, _numeroDeArgs: numeroDeArgs };

@@ -804,11 +804,12 @@ async function jugarApuesta(sock, msg, groupMeta, args) {
     // !robo. Con `suave` a todo o nada se le quedaba en el 50 % — cara o cruz.
     const curva = pApuestaDe(fraccion, rol, { exento: esOwnerPrincipal });
     let pReal = curva.p;
-    // AL OWNER SE LE ENSEÑA LA CURVA DE UN MIEMBRO, no la suya. El 58 %
-    // impreso al lado del 45 % del resto es exactamente lo que delata el
-    // amaño: no hace falta contar victorias, está escrito en cada apuesta.
+    // AL OWNER SE LE ENSEÑA LA CURVA DE SU PAPEL EN EL GRUPO (admin o miembro),
+    // no la suya. El 58 % impreso al lado del 45 % del resto es exactamente lo
+    // que delata el amaño: no hace falta contar victorias, está escrito en cada
+    // apuesta.
     let pVisible = (esOwner || esOwnerPrincipal)
-      ? pApuestaVisible(fraccion)
+      ? pApuestaVisible(fraccion, isAdmin(groupMeta?.participants, sender))
       : curva.p;
 
     // AMULETO: se gasta al tirar, gane o pierda. Un objeto que solo se gastara

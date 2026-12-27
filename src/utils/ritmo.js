@@ -286,9 +286,8 @@ function crearCola({ hueco, azar = 0 }, ahora = Date.now, aleatorio = Math.rando
 // El ritmo lo quita antes de llamar a Baileys, que no lo ve nunca.
 const FONDO = Object.freeze({ ritmoFondo: true });
 
-// Y LO QUE NO PUEDE ESPERAR, CON ESTO (9 nov). El dueño: «cuando se le quita
-// admin al 333 se le devuelve instantáneo; a mi número francés tarda un poco,
-// y con Jean Claude tarda múltiples minutos. Todo debe ser instantáneo». La
+// Y LO QUE NO PUEDE ESPERAR, CON ESTO (9 nov). A un número del dueño el admin se le
+// devolvía al instante y a otro le tardaba: «todo debe ser instantáneo». La
 // devolución del admin al tier dueño esperaba su hueco detrás de cualquier
 // expulsión en curso. Con URGENTE sale ya. Sigue contando para el tope: lo que
 // se salta es la cola, no el límite.

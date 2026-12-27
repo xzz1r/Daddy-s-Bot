@@ -49,6 +49,7 @@ async function cmdScan(sock, msg, groupMeta) {
   const lidOnly   = [];
   const phoneToId = new Map(); // phoneJid -> participant.id, para mencionar por id
                                // (el mention por id sí renderiza el nombre en grupos LID)
+  let sinMirar = 0;            // líneas del dueño: ni se miran ni se nota
 
   for (const p of participants) {
     // El owner principal nunca se escanea ni se marca como sospechoso: se
@@ -56,10 +57,14 @@ async function cmdScan(sock, msg, groupMeta) {
     // LID ni en las menciones del reporte. Tampoco se anuncia que falte
     // nadie en el total: ese "(sin contar al owner)" delataba el rango.
     //
+    // Y SE LE CUENTA (27 dic). «Escaneando 40 miembros» y debajo «Total: 38»:
+    // no decía quién faltaba, pero sí que el bot se guarda a dos. Van en el
+    // total como dos cuentas más con número y foto, que es como si nada.
+    //
     // Basta UNA comprobación: isMainOwner ya resuelve al participante en la
     // metadata y prueba todas sus formas (id, lid, teléfono) de una pasada.
     // Llamarlo tres veces por miembro solo repetía el mismo trabajo.
-    if (isMainOwner(p.id, false, groupMeta)) continue;
+    if (isMainOwner(p.id, false, groupMeta)) { sinMirar++; continue; }
     const id    = bareJid(p.id);
     const phone = p.phoneNumber ? bareJid(p.phoneNumber) : null;
     const resolved = (phone && phone.endsWith('@s.whatsapp.net'))
@@ -160,12 +165,13 @@ async function cmdScan(sock, msg, groupMeta) {
   // ── Compose report ────────────────────────────────────────────────────────
   let text = `*ESCANEO DE GRUPO*\n\n`;
 
-  // El total es el de miembros ESCANEADOS. Antes se imprimía el total del grupo
-  // mientras el owner quedaba fuera de los cubos, así que las cifras no sumaban.
-  const escaneados = phoneJids.length + lidOnly.length;
+  // Las cifras suman: el total es el del grupo y las líneas del dueño están en
+  // los que enseñan el número (ver arriba).
+  const visibles = phoneJids.length + sinMirar;
+  const escaneados = visibles + lidOnly.length;
   text += `Total miembros: *${escaneados}*`;
   text += `\n`;
-  text += `Número visible: *${phoneJids.length}*\n`;
+  text += `Número visible: *${visibles}*\n`;
   if (lidOnly.length > 0)
     text += `Número oculto: *${lidOnly.length}*\n`;
   text += `\n`;
@@ -183,7 +189,7 @@ async function cmdScan(sock, msg, groupMeta) {
   if (bizSinSaber.size > 0) {
     text += `Sin comprobar si son Business: *${bizSinSaber.size}* _(no contestó o se llegó al tope de consultas; vuelve a mirar más tarde)_\n\n`;
   }
-  text += `Sin foto: *${noPfp}* de ${phoneJids.length}\n`;
+  text += `Sin foto: *${noPfp}* de ${visibles}\n`;
   if (privacidad > 0) text += `Foto oculta por privacidad: *${privacidad}* _(no se puede saber)_\n`;
   if (timedOut > 0) text += `Sin respuesta: *${timedOut}*\n`;
 

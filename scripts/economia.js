@@ -708,12 +708,12 @@ console.log('\n════ 6. lo que SI es casino: la casa gana ════\n'
     const plano = ps.every((x) => Math.abs(x - APUESTA.ownerPrincipal) < 1e-9);
     ok(plano, `  al owner la cifra que pide no le baja el acierto: ${(APUESTA.ownerPrincipal * 100).toFixed(0)} % ponga lo que ponga`);
     // Y lo que VE el grupo sigue bajando: si no, el amaño se leeria en pantalla.
-    ok(pApuestaVisible(1, { jitter: false }) < pApuestaVisible(0.45, { jitter: false }),
+    ok(pApuestaVisible(1) < pApuestaVisible(0.45),
       '  pero la cifra que se le enseña sigue bajando al pedir mas: la fachada aguanta');
   }
 
-  const vistoAllIn = pApuestaVisible(1, { jitter: false });
-  const vistoDulce = pApuestaVisible(APUESTA.riesgo.puntoDulce, { jitter: false });
+  const vistoAllIn = pApuestaVisible(1);
+  const vistoDulce = pApuestaVisible(APUESTA.riesgo.puntoDulce);
   ok(vistoAllIn < vistoDulce, '  al owner también se le enseña menos si pide más');
   ok(vistoAllIn <= 0.48 && vistoDulce >= 0.28, '  y la cifra visible vive en banda de miembro, no en el 58 % real');
   // LA CASA GANA A TODO EL MUNDO MENOS AL OWNER, Y SE COMPRUEBA ENTERO.

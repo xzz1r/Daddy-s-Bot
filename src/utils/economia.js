@@ -460,17 +460,18 @@ function pApuestaDe(fraccion, rol, { suave = false, exento = false } = {}) {
   return { p, castigo, etiqueta: castigo > 0.02 ? etiqueta : null };
 }
 
-// Cifra que se ENSEÑA al owner en la mesa. Su 58 % no sale nunca: se le calcula
-// la curva de un miembro y se mueve un poco para que no se repita. Pedir más
-// enseña menos, igual que a cualquiera — si no, el único que va a por todo y
-// le sale un 58 % fijo es él.
-const APUESTA_OWNER_VISIBLE = { min: 0.28, max: 0.48 };
-
-function pApuestaVisible(fraccion, { jitter = true } = {}) {
-  const { p } = pApuestaDe(fraccion, 'miembro');
-  const { min, max } = APUESTA_OWNER_VISIBLE;
-  const ruido = jitter ? (Math.random() - 0.5) * 0.04 : 0;
-  return Math.min(max, Math.max(min, p + ruido));
+// Cifra que se ENSEÑA al owner en la mesa. Su 58 % no sale nunca: sale la de
+// quien parece ser en ese grupo, con lo mismo apostado. Pedir más enseña menos,
+// igual que a cualquiera — si no, el único que va a por todo y le sale un 58 %
+// fijo es él.
+//
+// LA DE SU PAPEL, Y CLAVADA (27 dic). Se le enseñaba siempre la de un miembro,
+// movida un par de puntos «para que no se repita». Las dos cosas le señalaban:
+// en un grupo donde es admin salía un 38 % donde a los demás admins les sale un
+// 42, y con *!apostar todo* a todo el mundo le sale siempre la misma cifra menos
+// a uno, que cada vez veía otra.
+function pApuestaVisible(fraccion, esAdmin = false) {
+  return pApuestaDe(fraccion, esAdmin ? 'admin' : 'miembro').p;
 }
 
 // EL SUELDO SE QUITO. Estuvo aqui poco: pagaba 1-3 de aura cada 10 mensajes,
@@ -1643,7 +1644,7 @@ module.exports = {
   TIRADA, TIRADA_MIN, TIRADA_MAX, P_POSITIVA, ACTIVIDAD_MSGS, ACTIVIDAD_BONO, ACTIVIDAD_TOPE,
   PRIMERA_DEL_DIA, HITOS, CONTADOR, DIA,
   P_TOPE_MIEMBRO, P_TOPE, MULT_CASTIGO, MULT_CASTIGO_GRANDE, P_TRAMO_GRANDE, TIRADAS_PAGADAS, MEDIA_PREMIO, MEDIA_CASTIGO, bonoActividad, APUESTA,
-  pApuestaDe, pApuestaVisible, APUESTA_OWNER_VISIBLE,
+  pApuestaDe, pApuestaVisible,
   RACHA, BONOS, REDENCION,
   VETERANIA_MSGS, VETERANIA_PAGO, VETERANIA_TOPE, bonoVeterania,
   ROBO, RIESGO, ROBO_BASE, ROBO_LIMITES, ROBO_OWNER_MIN, ROBO_OWNER_EXITO, ROBO_OWNER_CURVA, castigoCifra, exitoOwnerRobo, SIN_RESPALDO, factorRespaldo, ROBO_OWNER_RACHA_MAX, APUESTA_OWNER_RACHA_MAX, ROBO_OWNER_VISIBLE, DUELO, REGALO_MIN,

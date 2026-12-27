@@ -1,6 +1,6 @@
 const { getState, setState, toggleGroup, pausaDeAura } = require('../utils/state');
 const { formatUptime, fmt, pickFresh } = require('../utils/helpers');
-const { isOwner, isMainOwner, isGroupAdmin, getSender, getTarget, bareJid, canonicalJid, isAdmin, isBotJid, esMiembroActual, participantePorJid, phoneMatch } = require('../utils/wa');
+const { isOwner, isMainOwner, isGroupAdmin, getSender, getTarget, bareJid, canonicalJid, isAdmin, isBotJid, esMiembroActual, participantePorJid, phoneMatch, contactoPublico } = require('../utils/wa');
 const { getCasinoCount, msUntilReset, tiradasDeHoy, hitosCobrados } = require('../utils/casinoStore');
 const { verRacha } = require('../utils/rachaStore');
 const { nextMilestone } = require('../utils/casino');
@@ -11,6 +11,7 @@ const config = require('../config');
 const logger = require('../utils/logger');
 const { SOLO_GRUPOS } = require('../data/avisos');
 const { aviso, avisoPermiso } = require('../utils/helpers');
+const { respuestaOculta } = require('../utils/oculto');
 
 // Captured once at startup (module load ≈ process start). Used for a real
 // "uptime" — state.stats.startTime persists across restarts so it measured the
@@ -167,25 +168,27 @@ function rangoEnGrupo(sock, persona, groupMeta, enPrivado = false) {
     return 'miembro';
   }
   if (isAdmin(groupMeta.participants, persona)) return 'admin';
-  if (esMiembroActual(persona, groupMeta)) return 'miembro';
+  // Iban al revés, y a quien no estaba se le daba por miembro (27 dic).
+  if (esMiembroActual(groupMeta, persona)) return 'miembro';
   return 'no está en este grupo';
 }
 
+// DE QUIÉN ES UN NÚMERO NO LO DICE EL BOT (27 dic). *!whoami <número>* lo puede
+// escribir cualquiera, y buscaba ese número en todas las formas de cada miembro:
+//   · en un grupo donde cada uno es un @lid, contestaba con el @lid de quien lo
+//     tiene y si es admin. Con el número del dueño se sabía qué miembro es;
+//   · y al revés: el @lid es el mismo en todas partes, así que con el que se ve en
+//     un grupo contestaba, en otro que va por teléfono, con su teléfono.
+// Donde los teléfonos no se ven se repite el número y nada más, esté o no esté; y
+// donde se ven, se busca solo por el teléfono.
 function personaDeWhoami(msg, args, groupMeta) {
   const mencionado = getTarget(msg);
-  if (mencionado) return mencionado;
+  if (mencionado) return { persona: mencionado };
   const digitos = numeroDeWhoami(args);
-  if (digitos) {
-    if (groupMeta?.participants) {
-      for (const p of groupMeta.participants) {
-        for (const f of [p.id, p.lid, p.phoneNumber]) {
-          if (f && phoneMatch(String(f).replace(/\D/g, ''), digitos)) return p.id || f;
-        }
-      }
-    }
-    return `${digitos}@s.whatsapp.net`;
-  }
-  return getSender(msg);
+  if (!digitos) return { persona: getSender(msg) };
+  const gente = (groupMeta?.participants || []).map((p) => String(p?.id || ''));
+  const suya = gente.find((id) => id.endsWith('@s.whatsapp.net') && phoneMatch(id.split('@')[0].split(':')[0], digitos));
+  return { persona: suya || `${digitos}@s.whatsapp.net`, sinRango: gente.some((id) => id.endsWith('@lid')) };
 }
 
 // !whoami — JID y rango de quien lo pide. Con mención, respuesta o número,
@@ -194,9 +197,9 @@ function personaDeWhoami(msg, args, groupMeta) {
 // "owner": esa palabra es la que delata quién manda.
 async function cmdWhoami(sock, msg, args, groupMeta) {
   const jid = msg.key.remoteJid;
-  const persona = personaDeWhoami(msg, args, groupMeta);
+  const { persona, sinRango } = personaDeWhoami(msg, args, groupMeta);
   const lineas = [`*JID:* ${bareJid(persona)}`];
-  const rango = rangoEnGrupo(sock, persona, groupMeta, !jid.endsWith('@g.us'));
+  const rango = sinRango ? null : rangoEnGrupo(sock, persona, groupMeta, !jid.endsWith('@g.us'));
   if (rango) lineas.push(`*Rango:* ${rango}`);
   await sock.sendMessage(jid, { text: lineas.join('\n') }, { quoted: msg });
 }
@@ -424,6 +427,21 @@ function bloqueAcciones(p, c) {
   return `\n*ACCIONES*\n${lineas.join('\n')}\n`;
 }
 
+// LO QUE SOLO PUEDE EL TIER DUEÑO, en corto y con todas sus formas. Sale en el
+// menú por privado; en un grupo le llega aparte, a su privado (ver cmdHelp).
+const loDelTier = (p, enPausa) => `*${p}demote* ·${enPausa ? '' : ` *${p}resetaura* ·`} *${p}resetcount* · *${p}on*/*${p}off* · *${p}clearcache* · *${p}diag*
+*${p}listanegra* — ver, meter y sacar números de la lista negra global
+*${p}inactivos purge* — echa a los de *${p}inactivos* (pide confirmar)
+_on/off:_ *${p}antiadmin* *${p}antilink* *${p}antiempresa* *${p}antifoto* *${p}adminmode*${enPausa ? '' : ` *${p}aura*`}
+`;
+const loDelTierTodo = (p, enPausa) => `${p}on  ·  ${p}off  ·  ${p}demote · ${p}degradar
+${p}listanegra  ·  ${p}inactivos purge
+${p}antilink  ·  ${p}antifoto  ·  ${p}antiempresa · ${p}antibusiness  ·  ${p}antiadmin
+${p}adminmode · ${p}soloadmins · ${p}soloadmin${enPausa ? '' : `  ·  ${p}aura on/off`}
+${p}resetcount · ${p}resetconteo${enPausa ? '' : `  ·  ${p}resetaura`}
+${p}clearcache · ${p}borracache  ·  ${p}diag
+`;
+
 // LA LISTA ENTERA, CON LAS MISMAS SECCIONES Y EN EL MISMO ORDEN QUE EL MENU
 // CORTO (25 nov: «coherencia»). Solo nombres: lo que hace cada uno lo dice el
 // menu corto. « · » une las formas de un mismo comando; «  ·  », comandos
@@ -432,7 +450,7 @@ function bloqueAcciones(p, c) {
 // EN LA PAUSA DEL AURA, SIN LO DEL AURA (dueño, 23 dic: «callada por completo»):
 // esos comandos no contestan en un grupo, y anunciarlos seria mandar a la gente
 // a hablarle a la pared.
-function textoCompleto(p, c, esAdmin, esOwner, enPausa) {
+function textoCompleto(p, c, esAdmin, conLoSuyo, enPausa) {
   return `*TODOS LOS COMANDOS*
 _Cada comando, con todas sus formas. Cualquiera vale._
 
@@ -482,16 +500,10 @@ ${p}fkban · ${p}banear · ${p}ban  ·  ${p}fkunban · ${p}desbanear · ${p}unba
 ${p}fklist  ·  ${p}antifake · ${p}antifk
 ${p}pfp · ${p}foto  ·  ${p}fk · ${p}verificar · ${p}verify · ${p}check
 ${p}notifadmin  ·  ${p}autoaccept · ${p}autoaceptar · ${p}autoapprove · ${p}autoaprobar
-` : ''}${enPausa && !esOwner ? '' : `
+` : ''}${enPausa && !conLoSuyo ? '' : `
 *ADMINS PREMIUM*
 `}${enPausa ? '' : `${p}premiar · ${p}bonificar · ${p}otorgar
-`}${esOwner ? `${p}on  ·  ${p}off  ·  ${p}demote · ${p}degradar
-${p}listanegra  ·  ${p}inactivos purge
-${p}antilink  ·  ${p}antifoto  ·  ${p}antiempresa · ${p}antibusiness  ·  ${p}antiadmin
-${p}adminmode · ${p}soloadmins · ${p}soloadmin${enPausa ? '' : `  ·  ${p}aura on/off`}
-${p}resetcount · ${p}resetconteo${enPausa ? '' : `  ·  ${p}resetaura`}
-${p}clearcache · ${p}borracache  ·  ${p}diag
-` : ''}
+`}${conLoSuyo ? loDelTierTodo(p, enPausa) : ''}
 ${p}ping  ·  ${p}info · ${p}estado · ${p}status  ·  ${p}whoami
 ${p}help · ${p}ayuda · ${p}menu · ${p}commands`;
 }
@@ -534,8 +546,16 @@ async function cmdHelp(sock, msg, groupMeta, args = []) {
   //
   // Lo que decide es si un admin entra, y eso solo lo dice la expresion entera.
   const quien = getSender(msg);
-  const esAdmin = isGroupAdmin(quien, msg.key.fromMe, groupMeta);
   const esOwner = isOwner(quien, msg.key.fromMe, groupMeta);
+
+  // EN UN GRUPO, EL MENU DEL TIER DUEÑO ES EL DE LOS DEMAS (27 dic). Salia con
+  // sus comandos debajo, delante de todos: pedirlo una vez decia quien es y que
+  // puede hacer. Y a quien del tier no es admin de ese grupo le salia la lista
+  // de los admins. Ahora en el grupo manda lo que se ve en el grupo —si es admin
+  // ahi o no— y lo suyo le llega a el, al privado. Por privado sale entero.
+  const enGrupo = jid.endsWith('@g.us');
+  const esAdmin = enGrupo ? isAdmin(groupMeta?.participants, quien) : isGroupAdmin(quien, msg.key.fromMe, groupMeta);
+  const conLoSuyo = esOwner && !enGrupo;
 
   // El menu se lee en un movil, de una sentada. Cada linea que sobra empuja
   // hacia abajo la que alguien necesitaba, asi que va condensado a proposito:
@@ -571,7 +591,7 @@ async function cmdHelp(sock, msg, groupMeta, args = []) {
   // entera la pide, y entonces si la lee porque la ha buscado.
   const completo = ['todo', 'todos', 'all', 'completo', 'full'].includes(String(args[0] || '').toLowerCase());
 
-  const text = completo ? textoCompleto(p, c, esAdmin, esOwner, enPausa) :
+  const text = completo ? textoCompleto(p, c, esAdmin, conLoSuyo, enPausa) :
 `*${config.botName}*
 ${enPausa
     ? `_Con ${PREFIJOS} delante._`
@@ -614,15 +634,11 @@ ${esAdmin ? `
 *${p}antifake* · *${p}notifadmin* · *${p}autoaccept* — on/off
 ${enPausa ? '' : `_Por ser admin pagas un *${Math.round(ADMIN.descuento * 100)} %* menos en todo, salvo *${p}r*._
 `}` : ''}
-${enPausa && !esOwner ? '' : `*ADMINS PREMIUM*
+${enPausa && !conLoSuyo ? '' : `*ADMINS PREMIUM*
 `}${enPausa ? '' : `*${p}premiar* @user <cant.> — regalan aura nueva, sin quitársela a nadie
-`}${esOwner ? `*${p}demote* ·${enPausa ? '' : ` *${p}resetaura* ·`} *${p}resetcount* · *${p}on*/*${p}off* · *${p}clearcache* · *${p}diag*
-*${p}listanegra* — ver, meter y sacar números de la lista negra global
-*${p}inactivos purge* — echa a los de *${p}inactivos* (pide confirmar)
-_on/off:_ *${p}antiadmin* *${p}antilink* *${p}antiempresa* *${p}antifoto* *${p}adminmode*${enPausa ? '' : ` *${p}aura*`}
-` : ''}
-_${p}ping · ${p}info · ${p}whoami · *${p}help todo*: la lista entera_${config.contacto ? `
-_Contacto: wa.me/${config.contacto}_` : ''}`;
+`}${conLoSuyo ? loDelTier(p, enPausa) : ''}
+_${p}ping · ${p}info · ${p}whoami · *${p}help todo*: la lista entera_${contactoPublico() ? `
+_Contacto: wa.me/${contactoPublico()}_` : ''}`;
 
   // Donde iba un precio, o una seccion que en la pausa no sale, queda un hueco:
   // se cierra. Solo en el corto: la lista entera separa los comandos con dos
@@ -631,6 +647,11 @@ _Contacto: wa.me/${config.contacto}_` : ''}`;
     ? text.replace(/ {2,}/g, ' ').replace(/ +$/gm, '').replace(/\n{3,}/g, '\n\n')
     : text;
   await sock.sendMessage(jid, { text: final }, { quoted: msg });
+  if (esOwner && enGrupo) {
+    await respuestaOculta(sock, msg, groupMeta, { borrar: false })(
+      `*LO TUYO, QUE EN EL GRUPO NO SALE*\n${(completo ? loDelTierTodo : loDelTier)(p, enPausa)}\n`
+      + `_El menú entero, con todo junto: escríbeme *${p}menu* por aquí._`);
+  }
 }
 
 module.exports = { cmdOn, cmdOff, cmdPing, cmdInfo, cmdHelp, cmdCasino, cmdWhoami };

@@ -233,10 +233,18 @@ async function cmdDuel(sock, msg, args, groupMeta) {
     }
     pending.delete(jid);
     if (isTarget) {
+      // Al tier dueño no se le dice que se caga encima, y sin que se note: las
+      // otras dos le salen a cualquiera (27 dic). Una frase que solo le tocaba a
+      // él decía quién era.
+      const quien = `@${d.target.split('@')[0]}`;
+      const reto = `@${d.challenger.split('@')[0]}`;
+      const salidas = [
+        `${quien} pasa del duelo de ${reto}. Ni para eso le vale.`,
+        `${quien} lee el reto de ${reto}, bosteza y lo rechaza.`,
+        ...(isOwner(d.target, false, groupMeta) ? [] : [`${quien} se caga encima y rechaza el duelo de ${reto}.`]),
+      ];
       return sock.sendMessage(jid, {
-        text: isOwner(d.target, false, groupMeta) || isMainOwner(d.target, false, groupMeta)
-          ? `@${d.target.split('@')[0]} pasa del duelo de @${d.challenger.split('@')[0]}. Ni para eso le vale.`
-          : `@${d.target.split('@')[0]} se caga encima y rechaza el duelo de @${d.challenger.split('@')[0]}.`,
+        text: salidas[Math.floor(Math.random() * salidas.length)],
         mentions: [d.target, d.challenger],
       }, { quoted: msg });
     }

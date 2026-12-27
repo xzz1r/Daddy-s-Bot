@@ -161,7 +161,7 @@ const STUB_MODO_APROBACION = 145;
 const autoAcceptPendiente = new Map();
 const { handleMessage, invalidateGroupMeta, getGroupMeta, metaFrescaParaBaileys, peekGroupMeta, sembrarGrupos, reabrirPendientes, castigarHistoriaCruda, borrarSpamReciente } = require('./handlers/messageHandler');
 const { initState, isAdminNotifyEnabled, isAntiAdminEnabled, isAntiBusinessEnabled, isAntiFakeEnabled, isAutoAceptarEnabled, isBotEnabled, flushState, vistoActivo, cuandoCambieVisto } = require('./utils/state');
-const { isOwner, sameUser, isBotAdmin, phoneMatch, canonicalJid, rememberMapping, flushOwnerJids, flushLidMap, anotarRestriccionContacto, resolverLid, bareJid, aprenderLidsDeDueños } = require('./utils/wa');
+const { isOwner, sameUser, isBotAdmin, canonicalJid, rememberMapping, flushOwnerJids, flushLidMap, anotarRestriccionContacto, resolverLid, conocerLid, faltaConocer, esGuardian, bareJid, aprenderLidsDeDueños } = require('./utils/wa');
 const { anotarDeuda, cobrarDeuda, flushDeuda } = require('./utils/adminDeuda');
 const { pullaExpulsion, avisarYEchar } = require('./utils/pullaExpulsion');
 // anotarAlta apunta el motivo de cada alta; motivoDelAlta lo consulta cuando hay
@@ -211,6 +211,7 @@ const logger = require('./utils/logger');
 const { versionWA } = require('./utils/versionWA');
 const { explicarRechazo } = require('./utils/rechazoWA');
 const { ponerRitmo, estadoCola } = require('./utils/ritmo');
+const { ponerMenciones } = require('./utils/mencionDelGrupo');
 const bitacoraEstados = require('./utils/bitacoraEstados');
 const cabeceras = require('./utils/cabeceras');
 const rescateClaves = require('./utils/rescateClaves');
@@ -561,10 +562,9 @@ function dueñosDelEvento(participants, meta, esBot) {
     .map((o) => o.id);
 }
 
-// AL TIER DUEÑO SE LE DEVUELVE EL ADMIN AL MOMENTO (9 nov). El dueño: «cuando
-// se le quita admin al 333 se le devuelve instantáneo; a mi número francés
-// tarda un poco, y con Jean Claude tarda múltiples minutos. Todo debe ser
-// instantáneo». Tres cosas lo retrasaban:
+// AL TIER DUEÑO SE LE DEVUELVE EL ADMIN AL MOMENTO (9 nov). A uno de sus números
+// se le devolvía al instante, a otro tardaba un poco y a otro, varios minutos. El
+// dueño: «todo debe ser instantáneo». Tres cosas lo retrasaban:
 //   · si quien lo quitaba era otro número del tier dueño (o el evento llegaba
 //     sin autor), el evento no hacía nada y esperaba al repaso, que pasa cada
 //     INTERVALO_SOLICITUDES (6 min): de ahí los minutos;
@@ -781,7 +781,7 @@ async function sancionarPorAñadir(sock, groupJid, autor, meta, aDedo) {
   //    fuera a quien salió de verdad.
   const vetados = [];
   for (const quien of aDedo) {
-    if (isOwner(quien, false, meta)) continue;
+    if (isOwner(quien, false, meta) || esGuardian(quien, meta)) continue;
     if (await aplicarAUno(sock, groupJid, quien, 'remove', meta)) vetados.push(quien);
     else logger.warn(`anti-admin (añadir): no pude expulsar a ${quien} de ${groupJid}`);
   }
@@ -1022,6 +1022,10 @@ async function connectToWhatsApp() {
   // numero llevan un hueco minimo entre una y otra (utils/ritmo.js). Se pone
   // aqui, en cada socket nuevo, para que ningun comando se lo salte.
   ponerRitmo(sock);
+
+  // Y a cada uno se le nombra como va en ese grupo: donde WhatsApp esconde los
+  // teléfonos, ningún mensaje del bot los enseña (utils/mencionDelGrupo.js).
+  ponerMenciones(sock, { ficha: peekGroupMeta, traer: (g) => getGroupMeta(sock, g) });
 
   // LA FOTO DE VER UNA VEZ, ANTES DEL BÚFER DE BAILEYS (15 nov). Ver
   // utils/verUnaVez.js: el aviso vacío que WhatsApp manda detrás de cada foto
@@ -1844,6 +1848,21 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
         .some((j) => String(j).split('@')[0].split(':')[0] === base);
     };
 
+    // QUIÉN ES CADA UNO, ANTES DE JUZGAR A NADIE (27 dic). El evento trae a veces
+    // las dos formas de cada persona y a veces solo un @lid. Si el mapa no lo
+    // sabe, se mira en la sesión (una lectura local, nunca a WhatsApp): un
+    // número del tier dueño que llegara solo con su @lid pasaba por un admin
+    // cualquiera, y el anti-admin le quitaba el mando por dar admin, o el
+    // anti-empresa lo echaba al entrar. A quien ya se conoce no se le mira, así
+    // que lo de abajo sigue siendo lo primero del evento.
+    for (const p of (participants || [])) {
+      if (p?.phoneNumber) rememberMapping(p.id, p.phoneNumber);
+      if (p?.lid) rememberMapping(p.lid, p.id);
+    }
+    const sinConocer = [author, ...(participants || []).map((p) => (typeof p === 'string' ? p : p?.id))]
+      .filter((j) => j && faltaConocer(sock, j));
+    if (sinConocer.length) await Promise.all(sinConocer.map((j) => conocerLid(sock, j)));
+
     // Lo primero de todo: al tier dueño degradado se le devuelve el admin ya.
     const reposicionDueños = action === 'demote' && !isBotJid(author)
       ? reponerDueñosYa(groupJid, dueñosDelEvento(participants, metaPrevia, isBotJid), metaPrevia)
@@ -1907,9 +1926,9 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
           if (!obj?.id || isBotJid(obj.id)) continue;
           // El owner tier NUNCA se auto-expulsa por anti-empresa (protegido como
           // en el resto de la moderación; al dueño no le toca ningún comando).
-          if (isOwner(obj.id, false, meta) ||
-              (obj.lid && isOwner(obj.lid, false, meta)) ||
-              (obj.phoneNumber && isOwner(obj.phoneNumber, false, meta))) continue;
+          // Ni el guardián, aunque su número sea de WhatsApp Business.
+          if ([obj.id, obj.lid, obj.phoneNumber].filter(Boolean)
+            .some((f) => isOwner(f, false, meta) || esGuardian(f, meta))) continue;
           // getBusinessProfile NO acepta LIDs, asi que hace falta el telefono.
           // Antes, si el evento traia al recien llegado solo como @lid (lo
           // normal en un grupo LID: los participantes del EVENTO llegan como
@@ -1962,6 +1981,9 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
           if (!facts?.empresa && facts?.normal && Date.now() - facts.normal < PERFIL_NORMAL_VALE_MS) return;
           // Sin telefono en el evento ni en el mapa, se le pregunta a la sesion.
           if (!phoneJid) phoneJid = await resolverLid(sock, kickId).catch(() => null);
+          // Y CON EL TELÉFONO EN LA MANO SE VUELVE A PREGUNTAR SI ES DEL TIER
+          // DUEÑO (27 dic): arriba se miró solo con el @lid.
+          if (phoneJid && (isOwner(phoneJid, false, meta) || esGuardian(phoneJid, meta))) return;
           if (!phoneJid) porFicha();
 
           // PRIMERO, EN LOTE Y SIN GASTAR EL CUPO DE PERFILES (9 nov). El dueño:
@@ -2324,13 +2346,7 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
     // bot leyera eso como el movimiento de un admin cualquiera, con !antiadmin
     // encendido le quitaria el admin al guardian por habersela devuelto, o
     // desharia su reversion: los dos defensores peleandose entre ellos.
-    const digitosG = (x) => String(x || '').split('@')[0].split(':')[0].replace(/\D/g, '');
-    const autorEsGuardian = Boolean(config.guardian) && [author, authorPn].filter(Boolean)
-      .some((a) => phoneMatch(digitosG(a), config.guardian)
-        || (meta?.participants || []).some((p) => {
-          const formas = [p?.id, p?.lid, p?.phoneNumber].filter(Boolean);
-          return formas.map(digitosG).includes(digitosG(a)) && formas.some((f) => phoneMatch(digitosG(f), config.guardian));
-        }));
+    const autorEsGuardian = [author, authorPn].some((a) => esGuardian(a, meta));
     const fromBot = isBotJid(author) || autorEsGuardian;
 
     // Promueve o degrada y devuelve A QUIÉN se le hizo DE VERDAD.
@@ -2361,6 +2377,23 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
 
     const targets = partJids.map(jid => `@${jid.split('@')[0]}`).join(', ');
     const authorTag = author ? `@${String(author).split('@')[0]}` : 'Alguien';
+
+    // LO QUE DICE EL ANTI-ADMIN AL DESHACER UNA DEGRADACION. Una sola función
+    // porque sale en dos ramas, la de cualquier admin y la del tier dueño, y
+    // tiene que leerse igual en las dos. Si no se hizo nada, no se dice nada.
+    const anunciarReversion = (repuestos, sinReponer, castigado) => {
+      if (!repuestos.length && !castigado) return;
+      const parts = [`*Anti-admin: acción revertida.*`, `${authorTag} intentó quitar admin a ${targets}.`];
+      const recupera = repuestos.length === 1 ? 'recupera' : 'recuperan';
+      if (repuestos.length && castigado) parts.push(`${tags(repuestos)} ${recupera} el admin y ${authorTag} lo pierde.`);
+      else if (repuestos.length)         parts.push(`${tags(repuestos)} ${recupera} el admin.`);
+      else                               parts.push(`${authorTag} ha sido degradado.`);
+      if (sinReponer.length && repuestos.length) parts.push(`Falta devolvérselo a ${tags(sinReponer)}: hacedlo vosotros.`);
+      sock.sendMessage(groupJid, {
+        text: parts.join('\n'),
+        mentions: [...partJids, ...(author ? [author] : [])],
+      }).catch(() => {});
+    };
 
     // Si al BOT le acaban de dar admin aquí, este grupo pasa de "forbidden" a
     // legible: se levanta el freno del sondeo en vez de esperar las seis horas.
@@ -2405,15 +2438,10 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
     // Y SE COMPARA CON phoneMatch, NO CON ===. WhatsApp mete un 9 de movil
     // detras del 54 en unas formas del JID argentino y no en otras, y la
     // diferencia esta EN MEDIO: comparar las cadenas a pelo deja al guardian sin
-    // reponer justo cuando toca, y sin ninguna señal de por que.
+    // reponer justo cuando toca, y sin ninguna señal de por que. Vive en
+    // `esGuardian` (utils/wa.js), que es el mismo que usan los comandos.
     if (action === 'demote' && config.guardian && !fromBot) {
-      const digitos = (x) => String(x || '').split('@')[0].split(':')[0].replace(/\D/g, '');
-      const esGuardian = (x) => phoneMatch(digitos(x), config.guardian);
-      const caido = partJids.filter((j) => esGuardian(j)
-        || (meta?.participants || []).some((p) => {
-          const formas = [p?.id, p?.lid, p?.phoneNumber].filter(Boolean);
-          return formas.map(digitos).includes(digitos(j)) && formas.some(esGuardian);
-        }));
+      const caido = partJids.filter((j) => esGuardian(j, meta));
       if (caido.length) {
         const r = await aplicarParticipantes(sock, groupJid, caido, 'promote', meta);
         if (r.ok?.length) logger.warn(`le he devuelto el admin al guardián en ${groupJid}`);
@@ -2443,7 +2471,7 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
       // promoverlos: el autor (no-owner) sí se degrada, pero el objetivo protegido
       // se deja intacto.
       const toDemote = Array.from(new Set([...(author ? [author] : []), ...partJids]))
-        .filter(jid => !isBotJid(jid) && !isOwner(jid, false, meta));
+        .filter(jid => !isBotJid(jid) && !isOwner(jid, false, meta) && !esGuardian(jid, meta));
       if (!toDemote.length) return;
 
       const degradados = await cambiarRango(toDemote, 'demote');
@@ -2529,19 +2557,28 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
 
         // Se nombra a todos juntos y sin distinguir a nadie: el texto no puede
         // dejar ver cuál de los restaurados es el que manda en el bot.
-        const partes = ['*Degradación revertida.*'];
-        if (repuestos.length)   partes.push(`${tags(repuestos)} ${repuestos.length === 1 ? 'lo tiene' : 'lo tienen'} de vuelta.`);
-        if (sinReponer.length)  partes.push(`Falta devolvérselo a ${tags(sinReponer)}: hacedlo vosotros.`);
-        if (!autorEsGuardian) {
-          partes.push(castigado
-            ? `${authorTag} se queda sin admin.`
-            : `Quitadle el admin a ${authorTag}, que lo sigue teniendo.`);
-        }
+        //
+        // Y CON EL ANTI-ADMIN PUESTO, EL MISMO TEXTO QUE CON CUALQUIERA (27 dic).
+        // A un admin normal le salía «Anti-admin: acción revertida» y solo a los
+        // del tier dueño «Degradación revertida»: con quitarle el admin a dos
+        // personas se sabía cuál era la que manda. «Degradación revertida» queda
+        // para cuando el anti-admin está apagado.
+        if (isAntiAdminEnabled(groupJid) && !autorEsGuardian) anunciarReversion(repuestos, sinReponer, castigado);
+        else {
+          const partes = ['*Degradación revertida.*'];
+          if (repuestos.length)   partes.push(`${tags(repuestos)} ${repuestos.length === 1 ? 'lo tiene' : 'lo tienen'} de vuelta.`);
+          if (sinReponer.length)  partes.push(`Falta devolvérselo a ${tags(sinReponer)}: hacedlo vosotros.`);
+          if (!autorEsGuardian) {
+            partes.push(castigado
+              ? `${authorTag} se queda sin admin.`
+              : `Quitadle el admin a ${authorTag}, que lo sigue teniendo.`);
+          }
 
-        sock.sendMessage(groupJid, {
-          text: partes.join('\n'),
-          mentions: [...aRestaurar, ...(author && !autorEsGuardian ? [author] : [])],
-        }).catch(() => {});
+          sock.sendMessage(groupJid, {
+            text: partes.join('\n'),
+            mentions: [...aRestaurar, ...(author && !autorEsGuardian ? [author] : [])],
+          }).catch(() => {});
+        }
         // El grupo lee «no he podido devolvérselo», pero el dueño puede no estar
         // mirando el grupo en ese momento — y es el unico que puede arreglarlo.
         const dueñoSinReponer = ownerDegradado.filter((j) => !repuestos.includes(j));
@@ -2554,8 +2591,8 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
 
     // ─── Y SI LO QUITÓ UN NÚMERO DEL TIER DUEÑO, O NO SE SABE QUIÉN ────────
     //
-    // Antes esto no lo devolvía nadie hasta el repaso (6 min): era el «con Jean
-    // Claude tarda múltiples minutos». Se devuelve igual que con cualquier otro
+    // Antes esto no lo devolvía nadie hasta el repaso (6 min): era el número al
+    // que le tardaba «múltiples minutos». Se devuelve igual que con cualquier otro
     // autor, pero callado y sin castigar a nadie: entre los del tier dueño no
     // hay agresión que anunciar.
     let dueñosRepuestos = [];
@@ -2584,19 +2621,7 @@ function reintentarBusiness(_sockAlJoin, groupJid, kickId, phoneJid, intento = 0
       const repuestos = await cambiarRango(aReponer, 'promote');
       const castigado = author ? (await cambiarRango([author], 'demote')).length > 0 : false;
 
-      if (repuestos.length || castigado) {
-        const sinReponer = aReponer.filter(j => !repuestos.includes(j));
-        const parts = [`*Anti-admin: acción revertida.*`, `${authorTag} intentó quitar admin a ${targets}.`];
-        const recupera = repuestos.length === 1 ? 'recupera' : 'recuperan';
-        if (repuestos.length && castigado) parts.push(`${tags(repuestos)} ${recupera} el admin y ${authorTag} lo pierde.`);
-        else if (repuestos.length)         parts.push(`${tags(repuestos)} ${recupera} el admin.`);
-        else                               parts.push(`${authorTag} ha sido degradado.`);
-        if (sinReponer.length && repuestos.length) parts.push(`Falta devolvérselo a ${tags(sinReponer)}: hacedlo vosotros.`);
-        sock.sendMessage(groupJid, {
-          text: parts.join('\n'),
-          mentions: [...partJids, ...(author ? [author] : [])],
-        }).catch(() => {});
-      }
+      anunciarReversion(repuestos, aReponer.filter(j => !repuestos.includes(j)), castigado);
       return;
     }
 

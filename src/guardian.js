@@ -934,7 +934,7 @@ async function alCambioDeAdmin(groupJid, participants, action, author, authorPn)
   // le devuelve al dueño y ya está, sin castigar a nadie.
   //
   // Y LO MISMO SI LO QUITA OTRO NÚMERO DEL TIER DUEÑO, O SI EL AVISO LLEGA SIN
-  // AUTOR (9 nov). El dueño: «con Jean Claude tarda múltiples minutos; todo
+  // AUTOR (9 nov). El dueño: «tarda múltiples minutos; todo
   // debe ser instantáneo». Eso solo lo devolvía el repaso del bot, cada seis
   // minutos. Con el bot fuera, lo devuelve el guardián al momento.
   if (action === 'demote' && (!author || deConfianza(autor, meta))) {

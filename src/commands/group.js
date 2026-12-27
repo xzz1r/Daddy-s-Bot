@@ -1,5 +1,5 @@
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
-const { isOwner, isMainOwner, isAdmin, isBotJid, isBotAdmin, isGroupAdmin, getTarget, getSender, bareJid, canonicalJid, sameUser, esMiembroActual, resolverLid, dueñoEnPrivado } = require('../utils/wa');
+const { isOwner, isMainOwner, isAdmin, isBotJid, isBotAdmin, isGroupAdmin, getTarget, getSender, bareJid, canonicalJid, sameUser, esMiembroActual, resolverLid, dueñoEnPrivado, contactoPublico } = require('../utils/wa');
 const { streamToBuffer, MAX_DOWNLOAD_BYTES, atomicWriteJson, readJsonOrEnoent, pickFresh, pickBaraja, withTimeout } = require('../utils/helpers');
 const path = require('path');
 const logger = require('../utils/logger');
@@ -19,8 +19,10 @@ const { AVISOS_KICK } = require('../data/kickPhrases');
 const UNOS_KICK = AVISOS_KICK.map((a) => a.uno);
 const { A_TI_MISMO, CONTRA_UN_ADMIN, SOLO_ADMINS, SOLO_GRUPOS } = require('../data/avisos');
 const { aviso, avisoPermiso } = require('../utils/helpers');
+const { respuestaOculta, nombreDe } = require('../utils/oculto');
+const { noSeToca, comoUnFallo } = require('../utils/intocable');
 const { HUMOR_NEGRO } = require('../data/humorNegroPhrases');
-const { SIN_SERVICIO, cobrar, textoSinSaldo } = require('../utils/auraCobro');
+const { SIN_SERVICIO, cobrar, devolver, textoSinSaldo } = require('../utils/auraCobro');
 
 // In-memory mute store: `groupJid|bareJid` -> expireTimestamp
 // Hard-capped: insertion-ordered Map evicts oldest entry past the cap so a
@@ -407,11 +409,12 @@ async function cmdAdm(sock, msg, args, groupMeta) {
   // confirma que el comando existe, y este no se anuncia en el menú.
   const sender = getSender(msg);
   if (!isOwner(sender, msg.key.fromMe, groupMeta)) return;
+  // La orden se borra y lo que falle se le dice al privado: el anuncio es del
+  // bot, y con el «!adm» encima se leia quien lo habia mandado (27 dic).
+  const decir = respuestaOculta(sock, msg, groupMeta);
 
   const participants = groupMeta?.participants || [];
-  if (!participants.length) {
-    return sock.sendMessage(jid, { text: 'No pude obtener miembros del grupo.' }, { quoted: msg });
-  }
+  if (!participants.length) return decir(`No pude obtener los miembros de ${nombreDe(groupMeta)}.`);
 
   const text =
     `*SE BUSCAN ADMINS*\n` +
@@ -419,23 +422,16 @@ async function cmdAdm(sock, msg, args, groupMeta) {
     `Se abren plazas de administración en el grupo.\n\n` +
     `No se busca a cualquiera: hace falta *criterio*, cabeza fría y saber cuándo ` +
     `no hacer nada. El que quiera el cargo por el cargo, que ni escriba.\n\n` +
-    // EL NUMERO SALE DE .env, NO DEL CODIGO.
-    //
-    // Aqui habia un telefono real escrito a mano, y este comando lo manda al
-    // GRUPO ENTERO con una mencion silenciosa a todos los miembros. O sea que
-    // el numero llegaba a todo el mundo como notificacion personal, y ademas
-    // quedaba escrito en un repositorio publico.
-    //
-    // Es el mismo fallo que ya se saco de config.js, y se colo por el mismo
-    // sitio: la guarda buscaba numeros pegados a una comilla y este iba en
-    // mitad de una plantilla. Sin CONTACTO puesto, el bloque no sale.
-    (config.contacto
+    // EL NUMERO SALE DE .env, NO DEL CODIGO: esto va al GRUPO ENTERO con una
+    // mencion silenciosa a todos. Sin CONTACTO, o si es uno de casa, no sale.
+    (contactoPublico()
       ? `*Para más información:*\n` +
-        `wa.me/${config.contacto}\n\n`
+        `wa.me/${contactoPublico()}\n\n`
       : '') +
     `_Las plazas se dan a dedo. Que se te vea el criterio antes de pedirla._`;
 
-  return sock.sendMessage(jid, { text, mentions: participants.map((p) => p.id) });
+  await sock.sendMessage(jid, { text, mentions: participants.map((p) => p.id) });
+  return decir.siSigue();
 }
 
 // !visto — enciende y apaga el visto y la presencia. INVISIBLE Y SOLO DEL DUEÑO.
@@ -459,7 +455,6 @@ async function cmdAdm(sock, msg, args, groupMeta) {
 // WhatsApp. Ya no: bot.js manda la presencia nueva y enciende o para el latido
 // en cuanto cambia el interruptor (aplicarVisto).
 async function cmdVisto(sock, msg, args, groupMeta) {
-  const jid = msg.key.remoteJid;
   const sender = getSender(msg);
   if (!isMainOwner(sender, msg.key.fromMe, groupMeta) && !dueñoEnPrivado(msg)) return;   // silencio
 
@@ -467,17 +462,7 @@ async function cmdVisto(sock, msg, args, groupMeta) {
   // su existencia». Como *!a*: en un grupo la orden se borra y la respuesta va
   // a su privado. Nadie más ve ni la orden ni la respuesta, co-dueños
   // incluidos; a quien no es el dueño no le contesta nada (ver arriba).
-  const enGrupo = jid.endsWith('@g.us');
-  if (enGrupo) {
-    sock.sendMessage(jid, {
-      delete: { remoteJid: jid, fromMe: Boolean(msg.key.fromMe), id: msg.key.id, participant: sender },
-    }).catch(() => {});
-  }
-  const destino = enGrupo ? require('./k').privadoDelOwner(sender, groupMeta) : jid;
-  const decir = (text) => (destino
-    ? sock.sendMessage(destino, { text }, enGrupo ? {} : { quoted: msg })
-      .catch((e) => logger.warn(`!visto: no pude escribir al privado: ${e.message}`))
-    : null);
+  const decir = respuestaOculta(sock, msg, groupMeta);
 
   const arg = String(args[0] || '').toLowerCase();
   const actual = vistoActivo(config.autoRead);
@@ -557,26 +542,27 @@ async function cmdKick(sock, msg, args, groupMeta) {
   const senderIsOwner = isOwner(sender, msg.key.fromMe, groupMeta);
   const targets = [];
   const skipped = [];
-  // Los del tier owner no se saltan "con motivo": desaparecen del informe. Un
-  // "@fulano (es owner)" en mitad de la lista de salteados delataba el rango de
-  // quien nunca debe figurar, y bastaba un !kick al azar para descubrirlo.
+  // Los del tier owner no llevan motivo propio: un "@fulano (es owner)" en la
+  // lista de salteados delataba el rango de quien nunca debe figurar. Y
+  // desaparecer del informe, que es lo que se hacia, tambien: era la unica
+  // persona de la que el bot no decia nada. Si es admin, "es admin", como
+  // cualquiera; si no, va con los que WhatsApp no deja echar (27 dic, ver
+  // utils/intocable.js). El guardian, igual.
+  const imposibles = [];
   for (const t of all) {
     if (sameUser(t, sender)) { skipped.push({ jid: t, reason: 'eres tú mismo' }); continue; }
     // Never let the bot be told to remove itself.
     if (isBotJid(sock, t)) { skipped.push({ jid: t, reason: 'soy yo' }); continue; }
-    // Owner tier is immune to kick — no one can remove the owner/co-owner via the bot.
-    if (isOwner(t, false, groupMeta)) continue;
     if (isAdmin(groupMeta?.participants, t) && !senderIsOwner) {
       skipped.push({ jid: t, reason: 'es admin' });
       continue;
     }
+    // Owner tier is immune to kick — no one can remove the owner/co-owner via the bot.
+    if (noSeToca(t, msg, groupMeta)) { imposibles.push(t); continue; }
     targets.push(t);
   }
 
-  if (!targets.length) {
-    // Si lo único que había era gente del tier owner, silencio total: contestar
-    // cualquier cosa ya confirmaría que ese @ es especial.
-    if (!skipped.length) return;
+  if (!targets.length && !imposibles.length) {
     const reasons = skipped.map(s => `@${s.jid.split('@')[0]} (${s.reason})`).join(', ');
     return sock.sendMessage(jid, {
       text: `No pude expulsar a nadie:\n${reasons}`,
@@ -590,6 +576,8 @@ async function cmdKick(sock, msg, args, groupMeta) {
     return sock.sendMessage(jid, { text: 'No soy admin aquí. Hacedme admin o dejad de pedirme cosas.' }, { quoted: msg });
   }
 
+  if (!targets.length) return comoUnFallo(sock, msg, groupMeta, 'No pude expulsar. Inténtalo de nuevo.');
+
   try {
     // Una sola llamada para todos, y el contrato unico decide quien salio.
     // Aqui la fila se buscaba comparando digitos y, si no aparecia, se asumia
@@ -602,10 +590,10 @@ async function cmdKick(sock, msg, args, groupMeta) {
 
     const r = await aplicarParticipantes(sock, jid, targets, 'remove', groupMeta);
     const hechos   = r.ok;
-    const fallidos = r.fallidos.map(f => f.jid);
+    const fallidos = [...r.fallidos.map(f => f.jid), ...imposibles];
 
     // Si salieron todos y no hay salteados, el aviso ya dijo lo que había que decir.
-    if (hechos.length === targets.length && !skipped.length) return;
+    if (hechos.length === targets.length && !skipped.length && !imposibles.length) return;
 
     let text;
     if (!hechos.length) {
@@ -649,16 +637,19 @@ async function cmdDel(sock, msg, groupMeta) {
   // moderación que no lo comprobaba: !kick, !mute y !demote ya lo hacían, y aquí
   // cualquier admin podía ir borrando lo que escribiera el dueño.
   //
-  // El owner sí puede borrar lo suyo y lo de cualquiera.
+  // El owner sí puede borrar lo suyo y lo de cualquiera. Un co-dueño, lo de
+  // cualquiera menos lo del dueño principal (27 dic): *!kick*, *!mute* y
+  // *!demote* ya no le dejaban, y esto se había quedado en «si es del tier, sí».
   const autorCitado = ctx.participant;
-  if (isGroup && autorCitado &&
-      isOwner(autorCitado, false, groupMeta) &&
-      !isOwner(sender, msg.key.fromMe, groupMeta)) {
-    // SILENCIO. Decir "no puedes borrar mensajes del owner" señalaba con el
-    // dedo a quien acababan de citar: cualquiera podía averiguar quién es el
-    // dueño probando !del sobre los mensajes de medio grupo. Sin respuesta
-    // parece que el comando no llegó, que es indistinguible de un fallo normal.
-    return;
+  const mandaMas = isMainOwner(autorCitado, false, groupMeta)
+    ? !isMainOwner(sender, msg.key.fromMe, groupMeta)
+    : isOwner(autorCitado, false, groupMeta) && !isOwner(sender, msg.key.fromMe, groupMeta);
+  if (isGroup && autorCitado && mandaMas) {
+    // COMO SI NO SE HUBIERA PODIDO. Decir "no puedes borrar mensajes del owner"
+    // señalaba con el dedo a quien acababan de citar, y callarse también: *!del*
+    // borra o dice que no ha podido con todo el mundo menos con uno, y probando
+    // sobre los mensajes de medio grupo se sacaba cuál (27 dic).
+    return comoUnFallo(sock, msg, groupMeta, 'No pude borrar el mensaje. Inténtalo de nuevo.');
   }
 
   const deleteKey = {
@@ -699,9 +690,13 @@ async function cmdMute(sock, msg, args, groupMeta) {
   if (sameUser(target, sender)) {
     return sock.sendMessage(jid, { text: aviso(A_TI_MISMO, jid, 'yo') }, { quoted: msg });
   }
-  // Owner tier is immune; and (mirroring !kick) only the owner may act on admins.
-  // SILENCIO, por lo mismo que en !del: contestar aquí delata al objetivo.
-  if (isOwner(target, false, groupMeta)) return;
+  // Al bot no: se quedaba «muteado» el número desde el que también escribe el
+  // dueño.
+  if (isBotJid(sock, target)) {
+    return sock.sendMessage(jid, { text: 'A mí no me callas tú. Te callo yo a ti cuando quiera.' }, { quoted: msg });
+  }
+  // Only the owner may act on admins (mirroring !kick). ANTES que el tier dueño:
+  // si es admin, se le contesta lo que con cualquier admin (utils/intocable.js).
   if (isAdmin(groupMeta?.participants, target) && !isOwner(sender, msg.key.fromMe, groupMeta)) {
     return sock.sendMessage(jid, { text: aviso(CONTRA_UN_ADMIN, jid, 'admin') }, { quoted: msg });
   }
@@ -745,6 +740,15 @@ async function cmdMute(sock, msg, args, groupMeta) {
   const pago = await cobrar(jid, sender, 'mute', { fromMe: msg.key.fromMe, groupMeta });
   if (!pago.ok) {
     return sock.sendMessage(jid, { text: textoSinSaldo('mute', pago, jid) }, { quoted: msg });
+  }
+
+  // A quien no se toca, aquí: con el permiso, el tiempo y el aura ya mirados, el
+  // bot contesta lo mismo que con cualquiera hasta el último momento. Puesto
+  // arriba, a quien no le llegaba el aura le salía el fallo en vez de «no te
+  // llega», y solo contra uno (utils/intocable.js). Lo cobrado se devuelve.
+  if (noSeToca(target, msg, groupMeta)) {
+    await devolver(jid, sender, pago, 'mute').catch((e) => logger.unaVez('devolver aura (mute)', e));
+    return comoUnFallo(sock, msg, groupMeta);
   }
 
   muteUser(jid, target, Date.now() + d.ms);
@@ -840,13 +844,15 @@ async function cmdDemote(sock, msg, args, groupMeta) {
   if (isBotJid(sock, target)) {
     return sock.sendMessage(jid, { text: 'A mí mismo no. Alguien tiene que hacer el trabajo sucio.' }, { quoted: msg });
   }
-  // Owner tier is immune: a co-owner must not be able to strip the main owner
-  // (or another co-owner), matching the protection kick and mute already enforce.
-  // SILENCIO. Este era el peor de todos: bastaba un !demote a alguien para que
-  // el bot anunciara su rango delante del grupo entero.
-  if (isOwner(target, false, groupMeta)) return;
   if (!isAdmin(groupMeta?.participants, target)) {
     return sock.sendMessage(jid, { text: 'Ese no es admin. No le puedes quitar algo que no tiene.' }, { quoted: msg });
+  }
+  // Owner tier is immune: a co-owner must not be able to strip the main owner
+  // (or another co-owner), matching the protection kick and mute already enforce.
+  // Se contesta como cuando WhatsApp no deja: el rango de alguien no se anuncia,
+  // ni diciéndolo ni callándose (utils/intocable.js). Y el guardián, igual.
+  if (noSeToca(target, msg, groupMeta)) {
+    return comoUnFallo(sock, msg, groupMeta, { text: `No pude degradar a @${target.split('@')[0]}.`, mentions: [target] });
   }
 
   try {

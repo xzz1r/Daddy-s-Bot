@@ -1,5 +1,5 @@
 const { getActiveUsers } = require('../utils/messageCounter');
-const { isOwner, isMainOwner, isGroupAdmin, isAdmin, isBotAdmin, getSender, sameUser, soloMiembros, bareJid, canonicalJid, isBotJid } = require('../utils/wa');
+const { isOwner, isMainOwner, isGroupAdmin, isAdmin, isBotAdmin, getSender, sameUser, soloMiembros, bareJid, canonicalJid, isBotJid, esGuardian } = require('../utils/wa');
 const { cobrar, textoSinSaldo, SIN_SERVICIO } = require('../utils/auraCobro');
 const { shuffle, pickFresh } = require('../utils/helpers');
 const { A_TI_MISMO, SOLO_GRUPOS, SOLO_ADMINS } = require('../data/avisos');
@@ -376,8 +376,11 @@ async function calcularInactivos(sock, jid, groupMeta) {
   for (const p of groupMeta.participants) {
     const formas = [p?.id, p?.lid, p?.phoneNumber].filter(Boolean);
     if (!formas.length) continue;
-    // Ni el bot ni el owner tier salen en la lista.
+    // Ni el bot ni el owner tier salen en la lista. Ni el guardián (27 dic): no
+    // escribe nunca, así que salía siempre el primero, con un 0 y siendo admin, y
+    // si le habían quitado el admin *!inactivos purge* lo echaba.
     if (isBotJid(sock, p.id)) continue;
+    if (formas.some((f) => esGuardian(f, groupMeta))) continue;
     if (isOwner(p.id, false, groupMeta) || isMainOwner(p.id, false, groupMeta)) continue;
 
     // Se reunen las entradas distintas que casan con alguna de sus formas y se

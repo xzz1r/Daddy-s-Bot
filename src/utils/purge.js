@@ -13,7 +13,7 @@
 // Estaba escrito por duplicado en group.js y en cleanup.js. Una sola copia evita
 // que las dos versiones se separen y una acabe sin alguna de las garantias.
 
-const { isOwner, isBotJid, sameUser } = require('./wa');
+const { isOwner, isBotJid, esGuardian, sameUser } = require('./wa');
 const { aplicarParticipantes } = require('./participantes');
 
 const SCAN_VALID_MS = 10 * 60 * 1000; // margen para revisar el scan antes de purgar
@@ -23,11 +23,10 @@ function isExemptParticipant(sock, p, groupMeta) {
   if (!p?.id) return true;
   if (p.admin === 'admin' || p.admin === 'superadmin') return true;
   if (isBotJid(sock, p.id)) return true;
-  return Boolean(
-    isOwner(p.id, false, groupMeta) ||
-    (p.lid && isOwner(p.lid, false, groupMeta)) ||
-    (p.phoneNumber && isOwner(p.phoneNumber, false, groupMeta))
-  );
+  // El guardián tampoco, también si le acaban de quitar el admin (27 dic): es
+  // justo cuando hace falta.
+  return [p.id, p.lid, p.phoneNumber].filter(Boolean)
+    .some((f) => isOwner(f, false, groupMeta) || esGuardian(f, groupMeta));
 }
 
 // Miembros que un scan puede examinar. `phoneJid` es null para quien solo tiene

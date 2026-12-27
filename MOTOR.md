@@ -454,9 +454,8 @@ guardián tiene que estar vinculado y ser admin en ese grupo. Capas 118 y 145.
 
 ## Al tier dueño, el admin de vuelta al momento
 
-El dueño (9 nov): «cuando se le quita admin al 333 se le devuelve
-instantáneo; a mi número francés tarda un poco, y con Jean Claude tarda
-múltiples minutos. Todo debe ser instantáneo». Al bot lo repone el guardián
+A uno de sus números se le devolvía al instante, a otro tardaba un poco y a otro,
+varios minutos. El dueño (9 nov): «todo debe ser instantáneo». Al bot lo repone el guardián
 nada más llegar el aviso; a los números del dueño, no:
 
 - si se lo quitaba otro número del tier dueño, o el aviso llegaba sin autor,
@@ -1004,6 +1003,85 @@ nada. Lo que salió, y lo que se hizo (capa 193):
   llega al final (`alFinal`).
 - **`npm run estado`** dice cuándo murió el guardián, y pasados tres días ya no
   es un aviso.
+
+## El dueño, los rangos y lo oculto (27 dic)
+
+Qué se cumple está en `AGENTS.md` («Al dueño no se le nota, y un oculto no
+existe»); aquí, cómo se buscó y qué huecos había. Se escribió cada comando con
+cada rango (dueño con dos líneas, co-dueño, admin, miembro, bot y guardián), en
+un grupo y por privado, y se comparó lo que sale con uno del tier dueño y con
+uno que no lo es. Cualquier diferencia era un hueco o una decisión del dueño.
+
+- **Ocultos que se veían.** `!purge`, `!p` y `!limpiar` ponían «escribiendo…» lo
+  escribiera quien lo escribiera; el corrector ofrecía `!listanegra`; la mitad
+  contestaba en el grupo citando la orden; escritos desde el número del bot se
+  borraban como «mi mensaje», que solo los quita de su teléfono (`claveDeOrden`
+  los borra como admin); y con el bot apagado, el aura en pausa o el mensaje
+  llegado tarde se quedaban puestos sin que nadie los hiciera.
+- **Respuestas que señalaban.** El silencio de `!kick`, `!mute`, `!del`,
+  `!demote`, `!fkban` y `!marcarfake`; el `!fk` del tier, con una frase que no le
+  salía a nadie más y devolviendo el aura (ahora sigue el camino de cualquiera y
+  solo cambia lo que entra: `infoLimpio` y `sinFoto`); el menú con sus comandos
+  debajo; `!cachelist`, con el nombre de todos los que pidieron canción menos el
+  suyo; el duelo que rechaza; el % de una apuesta suya siendo admin; y el anti-admin, que al devolverle
+  el admin decía «Degradación revertida» y a los demás «Acción revertida».
+- **El apelativo que falta.** Al tier no le llega (`vocativo.js`), y se le quitaba a
+  todo el mensaje: también a la frase que él le dedicaba a otra persona (*!simp
+  @ana* sin su «pequeña» solo si lo escribía uno) y a lo que se le dice a quien le
+  apunta. Ahora solo se quita de lo que se le dice a él: `soloSi` cuando le
+  apuntan y `menosA` cuando escribe él sobre otro, con los comandos que le hablan
+  a quien nombran (`LE_HABLAN`). Y lo que ha escrito la persona se repite tal cual
+  (`dicho`): el «princesa» de un *!tagall* es de quien lo puso.
+- **El orden también habla.** Si el fallo sale antes de mirar el permiso, el
+  tiempo o el aura, a quien no le llega le sale «no te llega» con todos menos con
+  uno. `comoUnFallo` va siempre después de todo lo demás, y lo cobrado se devuelve.
+- **Rangos.** Un admin podía vetar a otro admin de todos los grupos con `!fkban`,
+  y un co-dueño borrar los mensajes del dueño con `!del`. Lo aprendido en
+  `ownerJids.json` valía para siempre: quien salía del `.env` seguía siendo dueño,
+  y el guardián le devolvía el admin. Ahora se contrasta al arrancar y al usarlo
+  (`yaNoEsDelDueño`); un @lid del que no se sepa el teléfono se queda.
+- **El guardián** se comparaba en cada sitio a su manera, y en `!kick`, `!mute`,
+  `!fkban`, `!p`, `!listanegra`, `!inactivos purge`, el antilink, el anti-empresa
+  y el spam no se miraba: sin el admin, un enlace mandado desde ese teléfono lo
+  echaba y lo vetaba. Hay una sola función, `esGuardian(jid, ficha)`.
+- **Su teléfono, delante de todos.** El aura, los mensajes y las huellas de fotos se
+  guardan por teléfono, y en un grupo que va por @lid no lo ve nadie: *!count*,
+  *!ranking*, *!fantasmas*, el objetivo del día y el pie de un *!tt* lo escribían, el
+  suyo y el de cualquiera. Y con un número escrito, *!whoami*, *!pfp* o *!fkban*
+  contestaban con el @lid de quien lo tiene, que es decir quién es. `ponerMenciones`
+  envuelve `sendMessage`: cambia el teléfono por el @lid en el texto, en el pie y en
+  las menciones, y quita la mención de un número que se ha repetido tal cual. Mira la
+  ficha que ya hay en memoria; si falta y hay un teléfono, pide la misma que Baileys
+  pediría después. En los grupos que van por teléfono no toca nada.
+- **Quien no está, en las listas.** `esMiembroActual` daba al dueño por presente
+  siempre que no lo encontrara, y salía en el *!ranking* y en el *!count* de grupos
+  donde no estaba. Era el único. Ahora se busca por su @lid, como a los demás.
+- **Sus fotos.** Había huella y copia: *!pfp* enseñaba la última después de quitarla,
+  *!fk* de otro con la misma foto y el aviso al entrar daban sus números, y *!fk @él* decía «sin foto de perfil» con la
+  foto a la vista. Lo guardado de antes se borra solo al arrancar.
+- **La orden que se quedaba.** El *!wipe* de otro grupo se borraba al acabar, no al
+  empezar, si el nombre se parecía al de este; y un oculto mal escrito, o puesto al
+  editar un mensaje, no se borraba nunca (al editar llega con otro id: `idABorrar`).
+  Una errata se toma por oculta solo si no está más cerca de un comando de todos.
+- **Quien llega solo con su @lid.** Ni la cabecera, ni la ficha, ni el mapa traían
+  el teléfono, y al dueño se le moderaba como a cualquiera. `conocerLid` lo lee
+  de la sesión de Baileys en el disco; lo que la sesión no sabe no se vuelve a
+  buscar en diez minutos. Va antes de la primera guarda del mensaje, con quien se
+  menciona y al principio del evento del grupo.
+
+La capa 198 repite todo eso en tres procesos a la vez, uno por forma de llegar
+(`tel`, `lidmas` y `lid`, donde solo la sesión sabe de quién es cada @lid): unas
+veintisiete mil comprobaciones en unos veinte segundos. Los cruces de comando y
+persona se reparten: cada forma prueba un tercio distinto. Si se queja de un comando
+nuevo «no dice lo mismo que contra…» o «no contesta lo mismo que a otro admin»,
+ese comando señala a alguien: o se arregla, o es una decisión del dueño y se
+apunta en `SUYO` (cuando le apuntan) o en `AL_ESCRIBIR` (cuando lo escribe él),
+dentro de la capa. Los ocultos van uno a uno en `DEBEN`: quitarle a uno la marca
+se decide ahí, no solo en su fila.
+
+La forma que se queja se repite una vez más, despacio (`CALMA`): el guion mira lo
+que ha salido al cabo de unos milisegundos, y en una máquina ahogada puede faltar
+algo. Lo que es de verdad se queja las dos veces.
 
 ## La pausa del aura (22 dic)
 

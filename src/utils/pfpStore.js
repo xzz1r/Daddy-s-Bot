@@ -1,7 +1,7 @@
 const path = require('path');
 const { atomicWriteJson, readJsonOrEnoent } = require('./helpers');
 const { hamming } = require('./phash');
-const { sameUser } = require('./wa');
+const { sameUser, esDeCasa } = require('./wa');
 const logger = require('./logger');
 
 // Store persistente de huellas de fotos de perfil. Un solo registro sirve para
@@ -14,6 +14,13 @@ const MAX_RECORDS = 5000;     // tope para que el JSON no crezca sin fin
 const MATCH_THRESHOLD = 10;   // Hamming <= 10/64 → misma foto (tolerante a recompresión)
 const SAME_ACCOUNT_DIST = 4;  // misma cuenta + hash casi igual → actualizar, no duplicar
 
+// DEL TIER DUEÑO Y DEL GUARDIÁN, NI UNA HUELLA (27 dic). Se fichaban como las de
+// todos, y *!fk* con una foto cualquiera contesta qué números la han usado: con la
+// foto de perfil del dueño salían todas sus líneas, y con una suya de otro sitio se
+// sabía quién era en el grupo. No se apuntan, las que había se tiran al leer el
+// fichero, y al comparar no cuentan: su @lid pudo aprenderse después de apuntarla.
+// El precio: el anti-fake ya no avisa de quien entra con una foto suya.
+
 let store = null;
 let loadPromise = null;
 let saveTimer = null;
@@ -22,7 +29,12 @@ async function load() {
   if (store) return;
   if (!loadPromise) {
     loadPromise = readJsonOrEnoent(FILE, { records: [] })
-      .then((d) => { store = (d && Array.isArray(d.records)) ? d : { records: [] }; })
+      .then((d) => {
+        store = (d && Array.isArray(d.records)) ? d : { records: [] };
+        const antes = store.records.length;
+        store.records = store.records.filter((r) => !esDeCasa(r?.account));
+        if (store.records.length !== antes) scheduleSave();
+      })
       .catch((e) => {
         loadPromise = null;
         logger.warn(`pfpStore: lectura falló (${e.message}); no se toca el archivo`);
@@ -48,7 +60,7 @@ function scheduleSave() {
 // (p.ej. un !pfp por número en un DM) — solo se usa como etiqueta.
 async function recordAndMatch(group, account, hash, now = Date.now()) {
   await load();
-  if (!hash || !account) return [];
+  if (!hash || !account || esDeCasa(account)) return [];
 
   // Una sola pasada: antes se recorría el array dos veces recalculando la
   // distancia de Hamming de cada registro.
@@ -64,7 +76,7 @@ async function recordAndMatch(group, account, hash, now = Date.now()) {
     const d = hamming(r.hash, hash);
     const mismaPersona = sameUser(r.account, account);
     if (mismaPersona && !existing && d <= SAME_ACCOUNT_DIST) existing = r;
-    if (d > MATCH_THRESHOLD) continue;
+    if (d > MATCH_THRESHOLD || esDeCasa(r.account)) continue;
     // La misma cuenta con su propia foto no es una alerta (salvo que esté fake).
     if (mismaPersona && !r.fake) continue;
     matches.push({
@@ -117,7 +129,7 @@ async function matchOnly(hash) {
   const matches = [];
   for (const r of store.records) {
     const d = hamming(r.hash, hash);
-    if (d > MATCH_THRESHOLD) continue;
+    if (d > MATCH_THRESHOLD || esDeCasa(r.account)) continue;
     matches.push({
       account: r.account,
       groups: Array.isArray(r.groups) ? r.groups.slice() : [],

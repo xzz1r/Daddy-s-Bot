@@ -15,6 +15,12 @@
 // SILENCIO SI SALE BIEN. Un "listo, borré 20" es otro mensaje que luego hay
 // que borrar, y el grupo ya ve cómo desaparecen. Se contesta solo cuando
 // no se puede: mal número, no soy admin, no hay nada reciente.
+//
+// Y LO QUE SE CONTESTA, AL PRIVADO (27 dic). A un admin que lo escribe no se le
+// contesta nada, para que no sepa que existe; al tier dueño se le contestaba en
+// el grupo, citando su «!limpiar», y con eso se sabía que existe y quién puede.
+// La orden se borra siempre, también cuando no se ha podido limpiar nada. Desde
+// otro grupo (*!wipe interlude 20*), igual: ese grupo no tiene por qué enterarse.
 
 const config = require('../config');
 const { isOwner, isBotAdmin, getSender, bareJid, dueñoEnPrivado } = require('../utils/wa');
@@ -22,6 +28,7 @@ const { SOLO_GRUPOS } = require('../data/avisos');
 const { aviso } = require('../utils/helpers');
 const logger = require('../utils/logger');
 const hist = require('../utils/historialGrupo');
+const { respuestaOculta, nombreDe } = require('../utils/oculto');
 
 const MAX = 1000;
 
@@ -102,9 +109,10 @@ function _esperar() { return trabajo; }
 // ─── !wipe interlude 30, DESDE FUERA DEL GRUPO (dueño, 15 nov) ───────────────
 //
 // «Haz que lo pueda hacer de forma remota: !wipe interlude». Con el nombre del
-// grupo delante o detrás de la cantidad, borra en ese grupo y contesta donde
-// se escribió. Por privado, solo el dueño principal (como el resto de lo que
-// funciona por privado); desde otro grupo, el tier dueño, como !limpiar.
+// grupo delante o detrás de la cantidad, borra en ese grupo y contesta al
+// privado de quien lo pide. Por privado, solo el dueño principal (como el resto
+// de lo que funciona por privado); desde otro grupo, el tier dueño, como
+// !limpiar.
 //
 // El nombre se compara sin mayúsculas, tildes, espacios ni letras de
 // adorno: «𝐈 𝐍 𝐓 𝐄 𝐑 𝐋 𝐔 𝐃 𝐄» es «interlude». Si casan varios, se dice cuáles
@@ -133,6 +141,11 @@ async function limpiarRemoto(sock, msg, args, groupMeta) {
     if (!enGrupo) return sock.sendMessage(aqui, { text: aviso(SOLO_GRUPOS, aqui, 'grupos') }, { quoted: msg });
     return;
   }
+  // La orden se borra ya, antes de buscar el grupo y de limpiarlo. Menos cuando
+  // el nombre puede ser el de este mismo grupo: ahí sigue cmdLimpiar, que la
+  // borra él con todo lo demás.
+  let decir = null;
+  const contesta = (texto) => { decir = decir || respuestaOculta(sock, msg, groupMeta); return decir(texto); };
   // La cantidad, al final o al principio: «!wipe club 2024 30» es el grupo
   // «club 2024» y 30 mensajes.
   // Una mención (@…) no es el nombre de un grupo.
@@ -141,33 +154,36 @@ async function limpiarRemoto(sock, msg, args, groupMeta) {
   const iNum = esNum(trozos[trozos.length - 1]) ? trozos.length - 1 : (esNum(trozos[0]) ? 0 : -1);
   const nombre = trozos.filter((_, i) => i !== iNum).join(' ');
   if (!nombre) {
-    return sock.sendMessage(aqui, { text: `Di de qué grupo: *${config.prefix}wipe interlude 20*` }, { quoted: msg });
+    return contesta(`Di de qué grupo: *${config.prefix}wipe interlude 20*`);
+  }
+  if (!enGrupo || !normalizarNombre(groupMeta?.subject).includes(normalizarNombre(nombre))) {
+    decir = respuestaOculta(sock, msg, groupMeta);
   }
   const n = iNum >= 0 ? Number.parseInt(trozos[iNum], 10) : 0;
   if (!n) {
-    return sock.sendMessage(aqui, { text: `Cuántos. *${config.prefix}wipe ${nombre} 20*` }, { quoted: msg });
+    return contesta(`Cuántos. *${config.prefix}wipe ${nombre} 20*`);
   }
-  if (n > MAX) return sock.sendMessage(aqui, { text: `El tope es ${MAX}.` }, { quoted: msg });
+  if (n > MAX) return contesta(`El tope es ${MAX}.`);
 
   const hallados = await buscarGrupo(sock, nombre);
   if (!hallados.length) {
-    return sock.sendMessage(aqui, { text: `No encuentro ningún grupo del bot que se llame «${nombre}».` }, { quoted: msg });
+    return contesta(`No encuentro ningún grupo del bot que se llame «${nombre}».`);
   }
   if (hallados.length > 1) {
-    return sock.sendMessage(aqui, {
-      text: `Hay ${hallados.length} grupos con ese nombre: ${hallados.slice(0, 6).map((g) => `*${g.subject}*`).join(', ')}. Escríbelo más entero.`,
-    }, { quoted: msg });
+    return contesta(`Hay ${hallados.length} grupos con ese nombre: ${hallados.slice(0, 6).map((g) => `*${g.subject}*`).join(', ')}. Escríbelo más entero.`);
   }
   const destino = hallados[0];
   // Escrito dentro del mismo grupo: es un !limpiar de los de siempre.
   if (enGrupo && destino.jid === aqui) return cmdLimpiar(sock, msg, [String(n)], groupMeta);
+  // Era otro que se llama parecido: limpiarlo puede tardar, y la orden no espera.
+  decir = decir || respuestaOculta(sock, msg, groupMeta);
   const { getGroupMeta } = require('../handlers/messageHandler');
   const meta = (await getGroupMeta(sock, destino.jid).catch(() => null)) || destino.meta;
   if (!isBotAdmin(sock, meta)) {
-    return sock.sendMessage(aqui, { text: `En *${destino.subject}* no soy admin. Así no puedo borrar nada.` }, { quoted: msg });
+    return contesta(`En *${destino.subject}* no soy admin. Así no puedo borrar nada.`);
   }
   if (enCurso.has(destino.jid)) {
-    return sock.sendMessage(aqui, { text: `Ya estoy limpiando *${destino.subject}*.` }, { quoted: msg });
+    return contesta(`Ya estoy limpiando *${destino.subject}*.`);
   }
   const items = hist.tomar(destino.jid, n, []).slice().reverse();
   enCurso.add(destino.jid);
@@ -180,7 +196,7 @@ async function limpiarRemoto(sock, msg, args, groupMeta) {
   const texto = hechos >= n
     ? `Borrados *${hechos}* mensaje${hechos === 1 ? '' : 's'} en *${destino.subject}*.`
     : `Borrados *${hechos}* de ${n} en *${destino.subject}*. El resto no lo vi llegar o WhatsApp no me dejó.`;
-  return sock.sendMessage(aqui, { text: texto }, { quoted: msg });
+  return contesta(texto);
 }
 
 async function cmdLimpiar(sock, msg, args, groupMeta) {
@@ -190,24 +206,19 @@ async function cmdLimpiar(sock, msg, args, groupMeta) {
   if (!jid.endsWith('@g.us') || conNombre) return limpiarRemoto(sock, msg, args, groupMeta);
   const sender = getSender(msg);
   if (!isOwner(sender, msg.key.fromMe, groupMeta)) return;
+  // Lo que no se puede hacer: se borra la orden y se dice en su privado, con el
+  // nombre del grupo, que «aquí» ya no es el grupo.
+  const noPuedo = (texto) => respuestaOculta(sock, msg, groupMeta)(texto);
   if (!isBotAdmin(sock, groupMeta)) {
-    return sock.sendMessage(jid, { text: 'No soy admin aquí. Así no puedo borrar nada.' }, { quoted: msg });
+    return noPuedo(`En ${nombreDe(groupMeta)} no soy admin. Así no puedo borrar nada.`);
   }
 
   const bruto = String(args?.[0] || '').trim();
-  if (!/^[1-9]\d*$/.test(bruto)) {
-    return sock.sendMessage(jid, {
-      text: `Cuántos. *${config.prefix}limpiar 20*`,
-    }, { quoted: msg });
-  }
+  if (!/^[1-9]\d*$/.test(bruto)) return noPuedo(`Cuántos. *${config.prefix}limpiar 20*`);
   const n = Number.parseInt(bruto, 10);
-  if (n > MAX) {
-    return sock.sendMessage(jid, { text: `El tope es ${MAX}.` }, { quoted: msg });
-  }
+  if (n > MAX) return noPuedo(`El tope es ${MAX}.`);
 
-  if (enCurso.has(jid)) {
-    return sock.sendMessage(jid, { text: 'Ya estoy limpiando este chat.' }, { quoted: msg });
-  }
+  if (enCurso.has(jid)) return noPuedo(`Ya estoy limpiando ${nombreDe(groupMeta)}.`);
 
   const cmdId = msg.key.id;
   hist.recordar(msg);
@@ -282,9 +293,8 @@ async function cmdLimpiar(sock, msg, args, groupMeta) {
     //
     // Lo que fallo sigue en la cola, asi que repetir el comando lo alcanza.
     if (hechos < n) {
-      await sock.sendMessage(jid, {
-        text: `Borrados *${hechos}* de ${n}. El resto no lo tengo o WhatsApp no me dejó; repite el comando si quieres que insista.`,
-      }).catch(() => {});
+      await respuestaOculta(sock, msg, groupMeta, { borrar: false })(
+        `Borrados *${hechos}* de ${n} en ${nombreDe(groupMeta)}. El resto no lo tengo o WhatsApp no me dejó; repite el comando si quieres que insista.`);
     }
   })();
 }

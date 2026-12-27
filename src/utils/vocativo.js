@@ -9,7 +9,7 @@
 // envuelve el socket del comando cuando quien escribe, o a quien apunta, es del
 // tier dueño, y lo quita del texto antes de mandarlo.
 'use strict';
-const { isOwner } = require('./wa');
+const { isOwner, sameUser } = require('./wa');
 
 const APELATIVOS = ['pequeña', 'chiquitina', 'muñeca', 'princesa', 'reina', 'mi niña', 'cosita', 'gatita', 'bebé', 'muñequita'];
 const RE_APELATIVO = new RegExp(`, (?:${APELATIVOS.join('|')})(?=[.!?…]|$)`, 'g');
@@ -33,20 +33,40 @@ function apel(palabra) {
   return `, ${p}`;
 }
 
-function quitarApelativo(texto) {
-  return typeof texto === 'string' ? (RE_APERTURA.lastIndex = 0, RE_APERTURA.test(texto))
-    ? texto.replace(RE_APELATIVO, '').replace(RE_APERTURA, '').replace(RE_AY, (t, i, p, l) => i + l.toUpperCase())
-    : texto.replace(RE_APELATIVO, '') : texto;
+// `dicho` es lo que ha escrito la persona: si el apelativo es suyo —*!tagall
+// buenas noches, princesa.*—, no es el bot quien se lo dice y se queda (27 dic).
+function quitarApelativo(texto, dicho = '') {
+  if (typeof texto !== 'string') return texto;
+  const suyo = (m, i, t) => (dicho && String(dicho).includes(t.slice(Math.max(0, i - 12), i) + m) ? m : '');
+  RE_APERTURA.lastIndex = 0;
+  const abre = RE_APERTURA.test(texto);
+  const limpio = texto.replace(RE_APELATIVO, suyo);
+  return abre ? limpio.replace(RE_APERTURA, suyo).replace(RE_AY, (t, i, p, l) => i + l.toUpperCase()) : limpio;
 }
 
-function sinApelativo(sock) {
+// ¿Este mensaje nombra a esta persona? Mencionar a medio grupo a la vez no es
+// nombrar a nadie.
+const nombra = (c, j) => Boolean(j) && (
+  (Array.isArray(c?.mentions) && c.mentions.length <= 5 && c.mentions.some((m) => sameUser(m, j)))
+  || String(c?.text || c?.caption || '').includes(`@${String(j).split('@')[0].split(':')[0]}`));
+
+// Con `soloSi` (a quién apunta el comando), solo se toca el mensaje que le
+// nombra: lo demás se lo dice a quien lo escribió, y ahí el apelativo se queda.
+//
+// Con `menosA` (lo escribe uno del tier sobre otra persona), al revés: lo que se
+// le dice a ESA persona —la nombra a ella y no a él, `de`— no se toca (27 dic).
+// El apelativo era para ella: *!simp @ana* salía sin el suyo solo cuando lo
+// escribía uno, y comparando dos se sabía quién.
+function sinApelativo(sock, { soloSi = null, menosA = null, de = null, dicho = '' } = {}) {
+  const leToca = (c) => (soloSi ? nombra(c, soloSi) : !(nombra(c, menosA) && !nombra(c, de)));
   return new Proxy(sock, {
     get(t, prop, r) {
       if (prop === 'sendMessage') {
         return (jid, c, o) => {
           let cc = c;
-          if (c && typeof c.text === 'string') cc = { ...c, text: quitarApelativo(c.text) };
-          else if (c && typeof c.caption === 'string') cc = { ...c, caption: quitarApelativo(c.caption) };
+          if (!leToca(c)) return t.sendMessage(jid, c, o);
+          if (c && typeof c.text === 'string') cc = { ...c, text: quitarApelativo(c.text, dicho) };
+          else if (c && typeof c.caption === 'string') cc = { ...c, caption: quitarApelativo(c.caption, dicho) };
           return t.sendMessage(jid, cc, o);
         };
       }

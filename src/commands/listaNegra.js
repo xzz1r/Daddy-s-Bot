@@ -15,7 +15,8 @@
 // Y CALLA CON QUIEN NO PUEDE. No contesta «solo el dueño»: eso convierte el
 // comando en una forma de averiguar quien es el dueño probandolo por el grupo,
 // que es justo lo que no puede pasar. Al que no le toca, no le pasa nada.
-const { getSender, isOwner, isBotJid, canonicalJid, bareJid } = require('../utils/wa');
+const { getSender, isOwner, isBotJid, esGuardian, canonicalJid, bareJid } = require('../utils/wa');
+const { respuestaOculta } = require('../utils/oculto');
 const { banAccount, unbanAccount, isBanned, banCount, listBanned } = require('../utils/banlist');
 const { extractNumbers } = require('./purgaNumero');
 const { allForms, shortAcc } = require('./fk');
@@ -55,10 +56,10 @@ function pinta(cuenta) {
   return `· ${shortAcc(cuenta.account)} — ${cuando}, ${quien}`;
 }
 
-async function verLista(sock, jid, msg, pagina) {
+async function verLista(decir, pagina) {
   const cuentas = await listBanned();
   if (!cuentas.length) {
-    return sock.sendMessage(jid, { text: 'La lista negra está vacía. De momento nadie se lo ha ganado.' }, { quoted: msg });
+    return decir('La lista negra está vacía. De momento nadie se lo ha ganado.');
   }
   // Una cuenta puede estar guardada en varias formas (telefono y LID) y son la
   // misma persona. Enseñarlas por separado hace que la lista parezca el doble
@@ -75,9 +76,13 @@ async function verLista(sock, jid, msg, pagina) {
   const p = Math.min(Math.max(1, pagina || 1), paginas);
   const trozo = unicas.slice((p - 1) * POR_PAGINA, p * POR_PAGINA);
   const pie = paginas > 1 ? `\n\nPágina ${p}/${paginas} — *!listanegra ver ${p + 1}* para la siguiente.` : '';
-  return sock.sendMessage(jid, {
-    text: `*LISTA NEGRA* (${unicas.length} cuenta${unicas.length === 1 ? '' : 's'})\n\n${trozo.map(pinta).join('\n')}${pie}`,
-  }, { quoted: msg });
+  return decir(`*LISTA NEGRA* (${unicas.length} cuenta${unicas.length === 1 ? '' : 's'})\n\n${trozo.map(pinta).join('\n')}${pie}`);
+}
+
+// El bot, el guardián y el tier dueño: a esos ni se les veta ni se les echa.
+function deCasa(sock, quien, groupMeta) {
+  const formas = typeof quien === 'string' ? [quien] : [quien?.id, quien?.lid, quien?.phoneNumber];
+  return formas.filter(Boolean).some((f) => isBotJid(sock, f) || esGuardian(f, groupMeta) || isOwner(f, false, groupMeta));
 }
 
 // Echa a esa cuenta de TODOS los grupos del bot donde este, no solo de este.
@@ -103,7 +108,9 @@ async function echarDeTodos(sock, formasPorCuenta) {
       // comprobacion de alli no lo reconoce y aqui se le echaria de su propio
       // grupo. Es barato y es el unico error de esta funcion que no tiene
       // arreglo desde dentro del bot.
-      if (isBotJid(sock, dentro.id) || isOwner(dentro.id, false, meta)) continue;
+      // Se miran TODAS sus formas en este grupo, y el guardián tampoco (27 dic):
+      // vetarlo dejaba al bot sin quien le devuelva el admin.
+      if (deCasa(sock, dentro, meta)) continue;
       if (await aplicarAUno(sock, gJid, dentro.id, 'remove', meta)) fuera++;
       else { sinPoder++; logger.warn(`listanegra: no pude echar a ${dentro.id} de ${gJid}`); }
     }
@@ -112,10 +119,13 @@ async function echarDeTodos(sock, formasPorCuenta) {
 }
 
 async function cmdListaNegra(sock, msg, args, groupMeta) {
-  const jid = msg.key.remoteJid;
   const sender = getSender(msg);
   // Silencio con quien no puede. Ver la nota de arriba.
   if (!isOwner(sender, msg.key.fromMe, groupMeta)) return;
+  // En un grupo, la orden se borra y todo lo que se diga va a su privado (27
+  // dic): callar con los admins y contestar al tier dueño delante de ellos
+  // señalaba igual a quien puede.
+  const decir = respuestaOculta(sock, msg, groupMeta);
 
   const primera = String(args?.[0] || '').toLowerCase();
   const resto = (args || []).slice(1).join(' ');
@@ -133,28 +143,24 @@ async function cmdListaNegra(sock, msg, args, groupMeta) {
   // falta buscar a alguien.
   if (!args?.length) {
     const total = await banCount();
-    return sock.sendMessage(jid, {
-      text: `*LISTA NEGRA* — ${total} cuenta${total === 1 ? '' : 's'} dentro.\n\n`
+    return decir(`*LISTA NEGRA* — ${total} cuenta${total === 1 ? '' : 's'} dentro.\n\n`
         + 'Para meter números:\n`!listanegra 34600095001 34600095002`\n\n'
         + 'Para sacarlos:\n`!listanegra quitar 34600095001`\n\n'
         + '_También vale citando un mensaje o mencionando._\n'
-        + '_`!listanegra ver` la enseña entera, pero es larga y la llena el bot solo._',
-    }, { quoted: msg });
+        + '_`!listanegra ver` la enseña entera, pero es larga y la llena el bot solo._');
   }
   if (VER.has(primera)) {
-    return verLista(sock, jid, msg, Number(args?.[1]) || 1);
+    return verLista(decir, Number(args?.[1]) || 1);
   }
 
   const quitando = QUITAR.has(primera);
   const { jids, digitos } = objetivosDe(msg, quitando ? resto : todo);
   if (!jids.length && !digitos.length) {
-    return sock.sendMessage(jid, {
-      text: 'Uso:\n'
+    return decir('Uso:\n'
         + '`!listanegra` — ver la lista\n'
         + '`!listanegra 34600095001 34600095002` — meter números\n'
         + '`!listanegra quitar 34600095001` — sacar\n\n'
-        + 'También vale citando un mensaje o mencionando.',
-    }, { quoted: msg });
+        + 'También vale citando un mensaje o mencionando.');
   }
 
   const cuentas = [
@@ -170,39 +176,29 @@ async function cmdListaNegra(sock, msg, args, groupMeta) {
     return true;
   });
   if (unicas.length > TOPE_POR_ORDEN) {
-    return sock.sendMessage(jid, {
-      text: `${unicas.length} números de golpe y el tope es ${TOPE_POR_ORDEN}. Pártelo: deshacer esto se hace uno por uno y no lo voy a hacer yo.`,
-    }, { quoted: msg });
+    return decir(`${unicas.length} números de golpe y el tope es ${TOPE_POR_ORDEN}. Pártelo: deshacer esto se hace uno por uno y no lo voy a hacer yo.`);
   }
 
   if (quitando) {
     let sacadas = 0;
     for (const c of unicas) sacadas += await unbanAccount(c.formas);
     const total = await banCount();
-    return sock.sendMessage(jid, {
-      text: sacadas
+    return decir(sacadas
         ? `Perdonados: ${unicas.map((c) => shortAcc(canonicalJid(c.etiqueta) || c.etiqueta)).join(', ')}. Allá tú.\nQuedan ${total} en la lista.`
-        : 'Ninguno de esos estaba en la lista negra. Te los has inventado.',
-    }, { quoted: msg });
+        : 'Ninguno de esos estaba en la lista negra. Te los has inventado.');
   }
 
   // ─── METER ─────────────────────────────────────────────────────────────────
   //
-  // Al bot y al tier owner no se les veta. Con el bot se contesta —no se
-  // descubre nada, ya se sabe cual es— y con el owner se calla, por lo mismo de
-  // siempre: una respuesta distinta para el dueño es una forma de encontrarlo.
+  // Al bot, al guardián y al tier owner no se les veta, y a los tres se contesta
+  // LO MISMO: con el bot se contestaba y con los demás se callaba, y ese silencio
+  // decía cuál era. Ahora solo lo lee, en su privado, quien puede usar esto.
   const buenas = [];
-  let elBot = false;
   for (const c of unicas) {
-    if (isBotJid(sock, c.etiqueta)) { elBot = true; continue; }
-    if (isOwner(c.etiqueta, false, groupMeta)) continue;
+    if ([c.etiqueta, ...c.formas].some((f) => deCasa(sock, f, groupMeta))) continue;
     buenas.push(c);
   }
-  if (!buenas.length) {
-    return elBot
-      ? sock.sendMessage(jid, { text: 'A esa cuenta no. Está por encima de tu lista negra.' }, { quoted: msg })
-      : undefined;
-  }
+  if (!buenas.length) return decir('A esa cuenta no. Está por encima de tu lista negra.');
 
   // Se pregunta ANTES de meter: despues estan todas y no habria forma de
   // distinguir «lo acabo de meter» de «ya estaba». Y se guarda CUAL, no cuantos:
@@ -237,7 +233,7 @@ async function cmdListaNegra(sock, msg, args, groupMeta) {
   if (nuevos.length) lineas.push('\nSi asoman por cualquier grupo, fuera antes de saludar.');
   lineas.push(`Van ${total} en la lista.`);
 
-  return sock.sendMessage(jid, { text: lineas.join('\n') }, { quoted: msg });
+  return decir(lineas.join('\n'));
 }
 
 module.exports = { cmdListaNegra, _objetivosDe: objetivosDe, _echarDeTodos: echarDeTodos };

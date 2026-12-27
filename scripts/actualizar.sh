@@ -53,8 +53,8 @@ paso() {
 #
 # EXISTE POR UN FALLO REAL Y MUY CARO DE VER. El script hacía `git pull origin
 # $(rama actual)`, o sea que se fiaba de lo que hubiera configurado en la VPS.
-# Y lo que había era el repo VIEJO: el proyecto se movió de cuenta (xz1s/Bot- →
-# xzz1r/Daddy-s-Bot) y el clon de la VPS se quedó apuntando al de antes. Nadie
+# Y lo que había era el repo VIEJO: el proyecto se movió de cuenta y el clon de
+# la VPS se quedó apuntando al de antes. Nadie
 # empuja ya ahí, así que el pull respondía "Already up to date", el script
 # imprimía "YA ESTABA AL DÍA" tan contento y el bot seguía con código de hace
 # semanas. No fallaba: mentía, que es peor.

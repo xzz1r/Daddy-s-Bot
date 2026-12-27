@@ -1009,11 +1009,12 @@ async function butron(sock, msg, jid, sender, groupMeta) {
   const vO = isOwner(target, false, groupMeta);
   const chance = Math.max(0.10, BUTRON.base - (vO ? BUTRON.contraOwner : 0));
   // El owner juega con la misma fachada que en el atraco: el numero que se
-  // publica es el de cualquiera.
+  // publica es el de cualquiera. Tambien cuando la caja es la suya (27 dic): con
+  // un 26 % debajo de ese banco y un 40 % debajo de los demas, se veia de quien era.
   const gana = isMainOwner(sender, msg.key.fromMe, groupMeta)
     ? ownerGana(jid, Math.min(0.95, chance + 0.30))
     : Math.random() < chance;
-  const pie = `\n_${Math.round(chance * 100)} % de llegar al banco._`;
+  const pie = `\n_${Math.round(BUTRON.base * 100)} % de llegar al banco._`;
 
   if (gana) {
     const frac = BUTRON.botin.min + Math.random() * (BUTRON.botin.max - BUTRON.botin.min);

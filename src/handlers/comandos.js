@@ -49,6 +49,14 @@
 //               se cobra, y se le ataca la inteligencia al que lo ha escrito.
 //               'mencion' si solo cuenta la mencion explicita: *!contrarobo*
 //               se escribe respondiendo al aviso del bot, y eso es lo correcto
+//   oculto      quien puede usarlo, si los demas no tienen que saber que existe:
+//               'dueño' (el principal, con cualquiera de sus lineas), 'tier'
+//               (el y los co-dueños) o 'bot' (solo la cuenta del bot). Para
+//               cualquier otro el manejador hace lo mismo que con una palabra
+//               inventada: ni «escribiendo…», ni un error, ni el corrector lo
+//               nombra. Y dentro del comando, la orden se borra del grupo y se
+//               contesta al privado: utils/oculto.js. La capa 198 lo comprueba
+//               comando a comando
 //
 // El contexto de `hace`: { de, sock, msg, args, meta, command, jid, sender,
 // viaTriggerK }. `de('music')` es src/commands/music.js, cargado la primera vez
@@ -138,20 +146,20 @@ const FAMILIAS = [
   // mensaje que lo disparo es una palabra corriente y NO se toca —borrarlo
   // llamaria mas la atencion que dejarlo, por el aviso de "se elimino este
   // mensaje" que deja WhatsApp a la vista de todo el grupo.
-  { nombres: ['k'], meta: true,
+  { nombres: ['k'], meta: true, oculto: 'tier',
     hace: (c) => c.de('k').cmdK(c.sock, c.msg, c.meta, !c.viaTriggerK, c.args) },
   // !z — de qué dispositivo salió el mensaje al que se responde, al privado del
   // owner. Las mismas reglas que !k: ver z.js.
-  { nombres: ['z'], meta: true,
+  { nombres: ['z'], meta: true, oculto: 'tier',
     hace: (c) => c.de('z').cmdZ(c.sock, c.msg, c.args, c.meta) },
   // !a — borra los avisos del antispam de texto. Solo el dueño principal, y
   // oculto con las reglas de !z: ver a.js.
-  { nombres: ['a'], meta: true,
+  { nombres: ['a'], meta: true, oculto: 'dueño',
     hace: (c) => c.de('a').cmdA(c.sock, c.msg, c.args, c.meta) },
   // !reborn — el bot anuncia que ha vuelto. Solo desde la cuenta del bot.
-  { nombres: ['reborn'],
-    hace: (c) => c.de('reborn').cmdReborn(c.sock, c.msg) },
-  { nombres: ['diag'], meta: true,
+  { nombres: ['reborn'], meta: true, oculto: 'bot',
+    hace: (c) => c.de('reborn').cmdReborn(c.sock, c.msg, c.meta) },
+  { nombres: ['diag'], meta: true, oculto: 'tier',
     hace: (c) => c.de('manejador').cmdDiag(c.sock, c.msg, c.meta) },
   { nombres: ['top5'], meta: true, cobraDentro: true, cobro: 'top5',
     hace: (c) => c.de('topsRandom').cmdTopRandom(c.sock, c.msg, 5, c.args, c.meta) },
@@ -206,7 +214,7 @@ const FAMILIAS = [
     hace: (c) => c.de('group').cmdTodos(c.sock, c.msg, c.args, c.meta) },
   // Convocatoria de admins. No se anuncia en !commands a proposito: es del
   // owner y no hay nada que ganar enseñandoselo al grupo.
-  { nombres: ['adm'], meta: true,
+  { nombres: ['adm'], meta: true, oculto: 'tier',
     hace: (c) => c.de('group').cmdAdm(c.sock, c.msg, c.args, c.meta) },
   { nombres: ['promote', 'ascender'], meta: true,
     hace: (c) => c.de('group').cmdPromote(c.sock, c.msg, c.args, c.meta) },
@@ -248,18 +256,18 @@ const FAMILIAS = [
   // grupo. Ahora es suyo —del dueño y los co-dueños— y hace las tres cosas:
   // ver, meter numeros y sacarlos. *!fklist* sigue donde estaba para que un
   // admin pueda mirar sin poder tocar.
-  { nombres: ['listanegra'], meta: true,
+  { nombres: ['listanegra'], meta: true, oculto: 'tier',
     hace: (c) => c.de('listaNegra').cmdListaNegra(c.sock, c.msg, c.args, c.meta) },
   // !p / !purge — purgan cuentas de TODOS los grupos del bot y las vetan.
   // Owner principal y nadie mas; a cualquier otro le responde con silencio,
   // asi que no estan en el menu ni hace falta.
-  { nombres: ['p'], meta: true, lento: true,
+  { nombres: ['p'], meta: true, lento: true, oculto: 'dueño',
     hace: (c) => c.de('purgaNumero').cmdPurgaNumero(c.sock, c.msg, c.args, c.meta) },
-  { nombres: ['purge'], meta: true, lento: true,
+  { nombres: ['purge'], meta: true, lento: true, oculto: 'tier',
     hace: (c) => c.de('purgaNumero').cmdPurge(c.sock, c.msg, c.args, c.meta) },
   // Vaciar el grupo entero. Solo el dueño principal, con confirmacion por
   // codigo, y no toca al bot ni al guardian ni al tier dueño.
-  { nombres: ['purgeall'], meta: true, lento: true,
+  { nombres: ['purgeall'], meta: true, lento: true, oculto: 'dueño',
     hace: (c) => c.de('purgaNumero').cmdPurgeAll(c.sock, c.msg, c.args, c.meta) },
   { nombres: ['antifake', 'antifk'], meta: true,
     hace: (c) => c.de('fk').cmdAntiFake(c.sock, c.msg, c.args, c.meta) },
@@ -271,7 +279,7 @@ const FAMILIAS = [
     hace: (c) => c.de('group').cmdKick(c.sock, c.msg, c.args, c.meta) },
   { nombres: ['del', 'borrar', 'delete'], meta: true,
     hace: (c) => c.de('group').cmdDel(c.sock, c.msg, c.meta) },
-  { nombres: ['limpiar', 'wipe'], meta: true, lento: true,
+  { nombres: ['limpiar', 'wipe'], meta: true, lento: true, oculto: 'tier',
     hace: (c) => c.de('limpiar').cmdLimpiar(c.sock, c.msg, c.args, c.meta) },
   { nombres: ['mute', 'silenciar', 'callar'], meta: true, cobraDentro: true, cobro: 'mute',
     hace: (c) => c.de('group').cmdMute(c.sock, c.msg, c.args, c.meta) },
@@ -344,11 +352,11 @@ const FAMILIAS = [
   // La misma aura para uno mismo, OCULTA (COMANDOS_OCULTOS). Sin `aura`: con el
   // aura apagada, el aviso de «apagada» le contestaria a cualquiera y
   // delataria que el comando existe.
-  { nombres: ['premiaryo'], meta: true, deAura: 'orden',
+  { nombres: ['premiaryo'], meta: true, deAura: 'orden', oculto: 'tier',
     hace: (c) => c.de('dar').cmdPremiarYo(c.sock, c.msg, c.args, c.meta) },
   // Y quemar aura propia, también OCULTO y solo del dueño principal. Sin
   // `aura`, por lo mismo que *!premiaryo*. Ver cmdDespremiar en dar.js.
-  { nombres: ['despremiar'], meta: true, deAura: 'orden',
+  { nombres: ['despremiar'], meta: true, deAura: 'orden', oculto: 'dueño',
     hace: (c) => c.de('dar').cmdDespremiar(c.sock, c.msg, c.args, c.meta) },
 
   // ─── El robo y su tienda ───────────────────────────────────────────────────
@@ -370,16 +378,16 @@ const FAMILIAS = [
   { nombres: ['contrarobo', 'contraataque', 'contraatacar', 'vengarse'], meta: true, aura: true, aOtro: 'mencion', hace: robo('contra') },
   // !visto — oculto y solo del dueño. No sale en el menu ni lo sugiere el
   // corrector: ver COMANDOS_OCULTOS y cmdVisto en group.js.
-  { nombres: ['visto'], meta: true,
+  { nombres: ['visto'], meta: true, oculto: 'dueño',
     hace: (c) => c.de('group').cmdVisto(c.sock, c.msg, c.args, c.meta) },
   // !inmune — los números que no reciben el castigo por spam, guardados desde
   // WhatsApp. Oculto y solo del dueño principal: ver commands/inmune.js.
-  { nombres: ['inmune', 'inmunes'], meta: true,
+  { nombres: ['inmune', 'inmunes'], meta: true, oculto: 'dueño',
     hace: (c) => c.de('inmune').cmdInmune(c.sock, c.msg, c.args, c.meta) },
   // !pausaaura — la pausa del aura en todos los grupos. Oculto y solo del dueño
   // principal: ver commands/pausaAura.js. Sin `aura` ni `deAura`: con la pausa
   // puesta el aura no contesta en los grupos, y esta es la que la quita.
-  { nombres: ['pausaaura'], meta: true,
+  { nombres: ['pausaaura'], meta: true, oculto: 'dueño',
     hace: (c) => c.de('pausaAura').cmdPausaAura(c.sock, c.msg, c.args, c.meta) },
   // LA CAJA. Los verbos tienen nombre propio porque nadie escribe "!vault lock"
   // cuando lo que piensa es "lock". Nombres cortos y en ingles porque es lo que
@@ -462,6 +470,8 @@ function construirListas({ ALIAS_ACCION, familiaDe = null }) {
   const A_OTRO = new Map();
   // Nombre -> 'juego' | 'consulta' | 'orden' | funcion (ver `deAura`).
   const DE_AURA = new Map();
+  // Nombre -> 'dueño' | 'tier' | 'bot' (ver `oculto`).
+  const OCULTO = new Map();
   FAMILIAS.forEach((f, i) => {
     const nombres = f.grupo ? [...(grupos[f.grupo] || [])] : f.nombres;
     if (typeof f.hace !== 'function') {
@@ -481,6 +491,7 @@ function construirListas({ ALIAS_ACCION, familiaDe = null }) {
       if (f.consulta) SOLO_CONSULTA.add(n);
       if (f.media) MEDIA_CMDS.add(n);
       if (f.aOtro) A_OTRO.set(n, f.aOtro);
+      if (f.oculto) OCULTO.set(n, f.oculto);
       const deAura = f.deAura || (f.aura ? 'juego' : f.consulta ? 'consulta' : null);
       if (deAura) DE_AURA.set(n, deAura);
       const c = f.cobro && (typeof f.cobro === 'string' ? f.cobro : f.cobro[n]);
@@ -489,7 +500,7 @@ function construirListas({ ALIAS_ACCION, familiaDe = null }) {
   });
   // Los de porcentaje, sacados de su precio: comparten concepto y son los unicos.
   const CMDS_PORCENTAJE = Object.keys(COBRO_CENTRAL).filter((n) => COBRO_CENTRAL[n] === 'percent');
-  return { NEEDS_META, LENTOS, COBRAN_SOLOS, CMDS_AURA, SOLO_CONSULTA, MEDIA_CMDS, COBRO_CENTRAL, CMDS_PORCENTAJE, FAMILIA, EJECUTA, A_OTRO, DE_AURA, ESPERA };
+  return { NEEDS_META, LENTOS, COBRAN_SOLOS, CMDS_AURA, SOLO_CONSULTA, MEDIA_CMDS, COBRO_CENTRAL, CMDS_PORCENTAJE, FAMILIA, EJECUTA, A_OTRO, DE_AURA, OCULTO, ESPERA };
 }
 
 module.exports = { FAMILIAS, construirListas, cargarComando };

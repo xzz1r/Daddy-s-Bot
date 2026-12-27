@@ -9,6 +9,7 @@ const { lineaAura, nombresCortos } = require('../utils/formatoJuego');
 const { REGALO_MIN: GIFT_MIN, IMPUESTO, impuestoDe } = require('../utils/economia');
 const { A_TI_MISMO, SOLO_GRUPOS } = require('../data/avisos');
 const { aviso } = require('../utils/helpers');
+const { respuestaOculta } = require('../utils/oculto');
 
 // ─── AL DUEÑO NO SE LE DA AURA ───────────────────────────────────────────────
 //
@@ -182,21 +183,29 @@ async function cmdPremiar(sock, msg, args, groupMeta) {
 // OCULTO, lo pidio el dueño (11 oct). No sale en el menu ni en el «¿querias
 // decir?» (COMANDOS_OCULTOS), a quien no es del tier no le contesta NADA —un
 // «no tienes permiso» confirmaria que existe— y la respuesta es una linea sin
-// cabecera ni mencion, que no llama la atencion.
+// cabecera ni mencion.
 //
-// Vale tambien por privado. El aura es la misma en todos los grupos, asi que
-// darsela ahi la da en todos, y no lo ve nadie.
+// EN UN GRUPO, LA ORDEN SE BORRA Y LA RESPUESTA VA AL PRIVADO (27 dic). Oculto
+// para el menu y a la vista de todos en cuanto se usaba: el bot contestaba
+// «+500 de aura» citando el *!premiaryo*. Escribir *!premiar yo* es lo mismo.
+//
+// Por privado, solo el dueño principal, como todo lo del aura (11 nov). A un
+// co-dueño *!premiar yo* ya le decia que es de grupo y esto lo dejaba pasar.
 async function cmdPremiarYo(sock, msg, args, groupMeta) {
   const jid = msg.key.remoteJid;
   const sender = getSender(msg);
   if (!isOwner(sender, msg.key.fromMe, groupMeta) && !dueñoEnPrivado(msg)) return;
+  if (!enGrupoODueño(msg)) {
+    return sock.sendMessage(jid, { text: aviso(SOLO_GRUPOS, jid, 'grupos') }, { quoted: msg });
+  }
+  const decir = respuestaOculta(sock, msg, groupMeta);
   const amount = parseCantidad(args).valor;
   if (!amount || amount < 1 || amount > PREMIO_MAX) {
-    return sock.sendMessage(jid, { text: `Indica cuánta, hasta *${fmt(PREMIO_MAX)}*: *!premiaryo 500*` }, { quoted: msg });
+    return decir(`Indica cuánta, hasta *${fmt(PREMIO_MAX)}*: *!premiaryo 500*`);
   }
   const { current } = await addAura(jid, sender, amount);
   logger.info(`premiaryo: ${sender} se da ${amount} de aura`);
-  return sock.sendMessage(jid, { text: lineaAura('', amount, current) }, { quoted: msg });
+  return decir(lineaAura('', amount, current));
 }
 
 // *!despremiar* <cant.|todo|mitad|N%>: el dueño quema aura suya (11 nov).
@@ -205,7 +214,8 @@ async function cmdPremiarYo(sock, msg, args, groupMeta) {
 // menú.» Es lo contrario de *!premiaryo*, y más cerrado: solo el dueño
 // principal, no los co-dueños. Oculto igual que aquel (COMANDOS_OCULTOS): a
 // cualquier otro no le contesta nada, porque un «no puedes» confirmaría que
-// existe. Vale en el grupo y por privado.
+// existe. Vale en el grupo, borrando la orden y contestando al privado, y por
+// privado.
 //
 // Sale del aura suelta y no va a ninguna parte: ni al bote ni a nadie. Lo
 // guardado en el banco no se toca, y el saldo no baja de cero.
@@ -213,16 +223,17 @@ async function cmdDespremiar(sock, msg, args, groupMeta) {
   const jid = msg.key.remoteJid;
   const sender = getSender(msg);
   if (!isMainOwner(sender, msg.key.fromMe, groupMeta) && !dueñoEnPrivado(msg)) return;
+  const decir = respuestaOculta(sock, msg, groupMeta);
   const parsed = parseCantidad(args);
   const saldo = await getAura(jid, sender);
   if ((!parsed.modo && !parsed.valor) || parsed.valor === 0) {
-    return sock.sendMessage(jid, { text: `Indica cuánta quemas: *!despremiar 500*, *!despremiar mitad* o *!despremiar todo*. Tienes *${fmt(saldo)}*.` }, { quoted: msg });
+    return decir(`Indica cuánta quemas: *!despremiar 500*, *!despremiar mitad* o *!despremiar todo*. Tienes *${fmt(saldo)}*.`);
   }
-  if (saldo <= 0) return sock.sendMessage(jid, { text: 'No tienes aura suelta que quemar.' }, { quoted: msg });
+  if (saldo <= 0) return decir('No tienes aura suelta que quemar.');
   const { stake } = resolverCantidad(parsed, { max: saldo });
   const { cobrado, current } = await drainAura(jid, sender, stake);
   logger.info(`despremiar: ${sender} quema ${cobrado} de aura`);
-  return sock.sendMessage(jid, { text: lineaAura('', -cobrado, current) }, { quoted: msg });
+  return decir(lineaAura('', -cobrado, current));
 }
 
 module.exports = { cmdDar, cmdPremiar, cmdPremiarYo, cmdDespremiar, PREMIO_MAX, NO_SE_LE_DA };
