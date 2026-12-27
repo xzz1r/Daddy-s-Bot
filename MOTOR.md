@@ -1079,7 +1079,9 @@ uno que no lo es. Cualquier diferencia era un hueco o una decisión del dueño.
   buscan también por el @lid que el bot ya se sabe (`lidDe`). Si no se lo sabe, el
   veto queda puesto y se le echa cuando escriba.
 - **Lo que veía un co-dueño.** «A esa cuenta no» en *!listanegra*, «Omitidos» en
-  *!purge* y la lista de líneas de *!diag* le decían qué números son del dueño. Y
+  *!purge* y la lista de líneas de *!diag* le decían qué números son del dueño, y
+  *!whoami <número>* por privado contestaba «dueño» a los suyos: bastaba con probar
+  los de un grupo. Y
   mencionándole con *!z* o respondiendo a una foto suya con *!k*, en un grupo que va
   por @lid le daban su teléfono. Se le quita el de todos, no solo el de los de casa:
   con «esa persona» para uno y el número para los demás se sabría igual quién es.
@@ -1091,6 +1093,13 @@ uno que no lo es. Cualquier diferencia era un hueco o una decisión del dueño.
   y no hay forma de saber si a la otra persona se le ha quitado: se le dice una vez
   (`EN_CHAT_AJENO`). En la puerta, una de las tres formas va además con el número
   del bot en la lista, y todo tiene que salir igual.
+- **Y quién es «yo» ahí.** En un privado quien escribe es el chat (`getSender`), también
+  cuando lo escribe el bot: en el chat de otra persona, *!despremiar todo* le quemaba el
+  aura a ella, *!premiaryo* se la daba y *!lock*, *!dar* o una apuesta se jugaban con la
+  suya. `enGrupoOSuyo` es la pregunta de todo lo que mueve aura. En ese chat, *!whoami*
+  de un número suyo decía «dueño» y *!r* enseñaba los nombres de los grupos. Salió al
+  leer a mano lo que contesta cada comando ahí: la capa mira ahora el saldo de la
+  persona del chat después de cada uno.
 
 La capa 198 repite todo eso en tres procesos a la vez, uno por forma de llegar
 (`tel`, `lidmas` y `lid`, donde solo la sesión sabe de quién es cada @lid): unas

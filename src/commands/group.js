@@ -19,7 +19,7 @@ const { AVISOS_KICK } = require('../data/kickPhrases');
 const UNOS_KICK = AVISOS_KICK.map((a) => a.uno);
 const { A_TI_MISMO, CONTRA_UN_ADMIN, SOLO_ADMINS, SOLO_GRUPOS } = require('../data/avisos');
 const { aviso, avisoPermiso } = require('../utils/helpers');
-const { respuestaOculta, nombreDe } = require('../utils/oculto');
+const { respuestaOculta, nombreDe, loLeeOtro } = require('../utils/oculto');
 const { noSeToca, comoUnFallo } = require('../utils/intocable');
 const { HUMOR_NEGRO } = require('../data/humorNegroPhrases');
 const { SIN_SERVICIO, cobrar, devolver, textoSinSaldo } = require('../utils/auraCobro');
@@ -1570,6 +1570,12 @@ async function cmdPresentarse(sock, msg, args, groupMeta) {
   if (!isGroupAdmin(sender, msg.key.fromMe, groupMeta)) {
     if (enGrupo) await sock.sendMessage(jid, { text: aviso(SOLO_ADMINS, jid, 'admins') }, { quoted: msg });
     return SIN_SERVICIO;   // en privado, silencio
+  }
+  // Desde el número del bot, en el chat de otra persona, ni se pide en todos ni se le
+  // enseña en qué grupos está el bot.
+  if (!enGrupo && loLeeOtro(sock, msg)) {
+    await sock.sendMessage(jid, { text: aviso(SOLO_GRUPOS, jid, 'grupos') }, { quoted: msg });
+    return SIN_SERVICIO;
   }
 
   // En un grupo, SOLO ese grupo. Desde el privado del owner, todos.

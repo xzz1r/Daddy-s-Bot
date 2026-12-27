@@ -73,7 +73,9 @@ señala**: si contesta con todos menos con uno, ese uno es.
 - **Desde el número del bot, en el chat de otra persona, tampoco.** Lo lee ella: la
   orden se borra y todo va al chat del bot consigo mismo (`loLeeOtro`, en
   `src/utils/oculto.js`), también las fotos de `!k <número>` y lo suyo del menú. Ahí
-  `!ranking` no sale, que enseña los teléfonos. En un chat del dueño contesta ahí.
+  el aura no se juega ni se mueve (`enGrupoOSuyo`): para el bot, en un privado escribe
+  siempre la persona del chat, y `!despremiar todo` le quemaba la suya. Tampoco se dice
+  el rango de nadie ni en qué grupos está. En un chat del dueño contesta ahí.
 - **A quien no se toca** (el tier dueño y el guardián), el bot contesta con un
   fallo que le sale a cualquiera («No pude expulsar. Inténtalo de nuevo.»), ni
   callado ni con un «a ese no» (`src/utils/intocable.js`). Si es admin y lo pide
@@ -82,7 +84,8 @@ señala**: si contesta con todos menos con uno, ese uno es.
 - **Un co-dueño tampoco saca qué números son del dueño.** Una línea suya puede
   ser en un grupo un miembro más. `!purge` y `!listanegra` le contestan con un
   fallo cualquiera, y `!diag` solo le dice que le reconoce: la lista de líneas la
-  ve el dueño principal y nadie más. Y con `!k`, `!z`, `!purge` y `!listanegra` le
+  ve el dueño principal y nadie más. `!whoami`, por privado, solo le dice su propio
+  rango. Y con `!k`, `!z`, `!purge` y `!listanegra` le
   sale, con cualquiera, lo que él ha mencionado o escrito: el teléfono que el bot
   le sepa a alguien es solo para el dueño (`cuentaQueLee`, en `utils/oculto.js`).
 - **A cada uno se le nombra como va en su grupo.** Donde WhatsApp esconde los

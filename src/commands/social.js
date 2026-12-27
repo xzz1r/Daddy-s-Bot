@@ -1,6 +1,6 @@
 const { getState, setState, toggleGroup, pausaDeAura } = require('../utils/state');
 const { formatUptime, fmt, pickFresh } = require('../utils/helpers');
-const { isOwner, isMainOwner, isGroupAdmin, getSender, getTarget, bareJid, canonicalJid, isAdmin, isBotJid, esMiembroActual, participantePorJid, phoneMatch, contactoPublico } = require('../utils/wa');
+const { isOwner, isMainOwner, isGroupAdmin, getSender, getTarget, bareJid, canonicalJid, isAdmin, isBotJid, esMiembroActual, participantePorJid, phoneMatch, contactoPublico, sameUser } = require('../utils/wa');
 const { getCasinoCount, msUntilReset, tiradasDeHoy, hitosCobrados } = require('../utils/casinoStore');
 const { verRacha } = require('../utils/rachaStore');
 const { nextMilestone } = require('../utils/casino');
@@ -11,7 +11,7 @@ const config = require('../config');
 const logger = require('../utils/logger');
 const { SOLO_GRUPOS } = require('../data/avisos');
 const { aviso, avisoPermiso } = require('../utils/helpers');
-const { respuestaOculta, loLeeOtro } = require('../utils/oculto');
+const { puedeOculto, respuestaOculta, loLeeOtro } = require('../utils/oculto');
 
 // Captured once at startup (module load ≈ process start). Used for a real
 // "uptime" — state.stats.startTime persists across restarts so it measured the
@@ -137,7 +137,7 @@ function numeroDeWhoami(args) {
   return '';
 }
 
-function rangoEnGrupo(sock, persona, groupMeta, enPrivado = false) {
+function rangoEnGrupo(sock, persona, groupMeta, elDelBot = false) {
   if (isBotJid(sock, persona)) return 'este bot';
   // EL RANGO DEL BOT NO SALE EN EL GRUPO. NUNCA. NI EL TUYO.
   //
@@ -151,11 +151,16 @@ function rangoEnGrupo(sock, persona, groupMeta, enPrivado = false) {
   // "esa palabra es la que delata quien manda"— pero no el DATO, que es lo
   // que delata. Cambiar la etiqueta no cambia lo que se esta diciendo.
   //
-  // Aqui se decide por DONDE se pregunta, no por quien: en el privado del bot
-  // solo entra el tier dueño (la puerta del manejador lo cierra al resto), asi
-  // que ahi el dato no sale de casa. En un grupo no se dice jamas, y quien
-  // quiera saber su propio rango lo tiene a un mensaje privado.
-  if (enPrivado) {
+  // Aqui se decide por DONDE se pregunta: en el privado del bot solo entra el
+  // tier dueño (la puerta del manejador lo cierra al resto). En un grupo no se
+  // dice jamas, y quien quiera saber su propio rango lo tiene a un mensaje
+  // privado. En el chat de otra persona, desde el numero del bot, tampoco: lo
+  // lee ella (27 dic).
+  //
+  // Y POR PRIVADO, POR QUIEN PREGUNTA (27 dic). El dueño ve el de cualquiera y un
+  // co-dueño solo el suyo: probando con cada numero de un grupo, «dueño» le
+  // decia cuales son los del dueño.
+  if (elDelBot) {
     if (isMainOwner(persona, false, groupMeta)) return 'dueño';
     if (isOwner(persona, false, groupMeta)) return 'co-dueño';
   }
@@ -199,7 +204,8 @@ async function cmdWhoami(sock, msg, args, groupMeta) {
   const jid = msg.key.remoteJid;
   const { persona, sinRango } = personaDeWhoami(msg, args, groupMeta);
   const lineas = [`*JID:* ${bareJid(persona)}`];
-  const rango = sinRango ? null : rangoEnGrupo(sock, persona, groupMeta, !jid.endsWith('@g.us'));
+  const elDelBot = !loLeeOtro(sock, msg) && (puedeOculto('dueño', msg, groupMeta) || sameUser(persona, getSender(msg)));
+  const rango = sinRango ? null : rangoEnGrupo(sock, persona, groupMeta, elDelBot);
   if (rango) lineas.push(`*Rango:* ${rango}`);
   await sock.sendMessage(jid, { text: lineas.join('\n') }, { quoted: msg });
 }

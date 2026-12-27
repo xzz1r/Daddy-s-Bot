@@ -3188,10 +3188,10 @@ async function handleMessage(sock, msg, opciones = {}) {
     await corregirEscrito(sock, jid, msg, sender, prefUsado, command);
     return;
   }
-  // Y a quien si puede, en un grupo tampoco se le enseña el «escribiendo…»: la
-  // orden se borra y la respuesta va a su privado, asi que el grupo veria al bot
-  // ponerse a escribir y no decir nada.
-  const calladoAqui = Boolean(oculto) && jid.endsWith('@g.us');
+  // Y a quien si puede, donde lo lee alguien mas tampoco se le enseña el
+  // «escribiendo…»: la orden se borra y la respuesta va a su privado, asi que el
+  // grupo veria al bot ponerse a escribir y no decir nada.
+  const calladoAqui = Boolean(oculto) && loLeeOtro(sock, msg);
   const lento = LENTOS.has(command) && !calladoAqui;
 
   // Si escribe el tier dueño, nada de lo que conteste el bot desde aqui lleva

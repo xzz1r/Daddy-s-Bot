@@ -5428,15 +5428,16 @@ const di=async(quien,texto,extra)=>{
             }
           }
         }
-        // NI DE QUÉ PAÍS SON, NI CÓMO LOS LLAMA (27 dic). Seis comentarios citaban al
-        // dueño hablando de sus números por el prefijo, y otros nombraban los del bot
-        // por sus tres primeras cifras. Los documentos se leen igual que el código.
+        // Y DE UN NÚMERO SUYO, NI SIQUIERA UN TROZO (27 dic). Los documentos se leen
+        // igual que el código. Solo salta donde se está hablando de números de
+        // teléfono: lo que suma una apuesta o lo que dura una espera no es de nadie.
         const papeles = fs.readdirSync(R).filter((f) => f.endsWith('.md') || f === '.env.example' || f.endsWith('.config.js'));
-        const pista = /(?:n[uú]meros?|l[ií]neas?|\bmis?|\bel|\blos|\bal|dueño:?) \+(?!18\b)\d{2}(?![\d%])|\bel 3[1-9]\d\b/i;
+        const deNumeros = /n[uú]mero|l[ií]nea|tel[eé]fono|vincul|dueñ|prefijo|guardi[aá]n|\bLID\b|privado|rodaje|\bcay[oó]\b/i;
+        const pista = /(?:n[uú]meros?|l[ií]neas?|\bmis?|\bel|\blos|\bal|dueño:?) \+(?!18\b|34)\d{2}(?!\d| ?(?:%|(?:s|ms|h|min|fps|KB|MB)\b))|\bel 3[1-9]\d\b(?! ?(?:%|(?:s|ms|h|min|fps|KB|MB)\b))/i;
         for (const rel of [...ficheros, ...papeles]) {
-          for (const [i, linea] of fs.readFileSync(path.join(R, rel), 'utf8').split('\n').entries()) {
-            const [ahi] = linea.match(pista) || [];
-            if (ahi && !/\+34/.test(ahi)) exige(false, `${rel}:${i + 1} dice de qué país es un número suyo, o cómo lo llama: eso no se escribe`);
+          const lineas = fs.readFileSync(path.join(R, rel), 'utf8').split('\n');
+          for (const [i, linea] of lineas.entries()) {
+            if (pista.test(linea) && deNumeros.test(lineas.slice(Math.max(0, i - 2), i + 3).join(' '))) exige(false, `${rel}:${i + 1} da un trozo de un número suyo (el prefijo o las primeras cifras): eso no se escribe. Si no es de nadie, dilo de otra forma`);
           }
         }
       }
@@ -29965,6 +29966,8 @@ function sinDelatar(r, que, escrito = '') {
       const sueltos = /^!fklist/.test(escrito) ? [] : [...(texto(x)).matchAll(/@(9\d{10}|8\d{10})(?!\d)/g)].map((m) => m[1]).filter((d) => !(x[2].mentions || []).includes(d + '@lid'));
       exige(!sueltos.length, que + ' escribe a alguien sin mencionarle, y se lee un número: ' + t.slice(0, 260));
     }
+    // (NDUENO es cómo se llama aquí: su nombre de WhatsApp en la prueba)
+    exige(!/(?<!N)due[ñn][oa]s?(?![a-z0-9])|(?<![a-z])owner/i.test(t), que + ' dice «dueño»: ' + t.slice(0, 260));
     const ajenos = faltan.filter((q) => t.includes(P[q][0]) || t.includes(P[q][1]));
     exige(!ajenos.length, que + ' nombra a ' + ajenos.join() + ', que no está en ese grupo ← ' + t.slice(0, 260));
   }
@@ -30010,6 +30013,11 @@ async function ocultos() {
       exige(enElGrupo(r).length === 1, '*!' + c + '* de ' + q + ' deja algo en el grupo: ' + corto(r));
       exige(aSuPrivado(r, q), '*!' + c + '* de ' + q + ' no le contesta por privado: ' + corto(r));
     }
+  }
+  // Y por privado, a quien no es del tier no se le contesta a nada, tampoco a los de siempre.
+  for (const q of ['RASO', 'ADMIN', 'GUARD']) for (const c of canon()) {
+    const r = await escribe('!' + c, { de: q, ms: 2 });
+    exige(!r.length, 'por privado se le contesta a ' + q + ' a *!' + c + '*: ' + corto(r));
   }
   // Limpiar otro grupo que se llama parecido a este: la orden se va antes de empezar.
   const otro = grupo();
@@ -30368,17 +30376,17 @@ async function objetivos(parte, partes) {
 // Y UN CO-DUEÑO TAMPOCO SACA QUIÉN ES EL DUEÑO. Una línea suya puede ser en el grupo un
 // miembro más: con lo que solo puede escribir él, con mención, citando o por su número,
 // le sale lo mismo que con otro o un fallo de los de cualquiera. Y *!diag* no habla de él.
-const FALLO_CO = /^\["(BORRA la orden","PRIVADO \{YO\} )?(No pude (expulsar|borrar el mensaje)\. Inténtalo de nuevo\.|Eso ha petado\. No es cosa tuya\.|No pude obtener la foto de ese usuario\.|No pude degradar a @\{OBJ\}\. \(menciona 1\))"\]$|"PRIVADO \{YO\} Nada que purgar\. No pude comprobar [+@]\{OBJ\}\. Inténtalo de nuevo\."\]$/;
+const FALLO_CO = /^\["((BORRA la orden",")?PRIVADO \{YO\} )?(No pude (expulsar|borrar el mensaje)\. Inténtalo de nuevo\.|Eso ha petado\. No es cosa tuya\.|No pude obtener la foto de ese usuario\.|No pude degradar a @\{OBJ\}\. \(menciona 1\))"\]$|"PRIVADO \{YO\} Nada que purgar\. No pude comprobar [+@]\{OBJ\}\. Inténtalo de nuevo\."\]$/;
 async function deUnCoDueno(parte, partes) {
   for (const q in P) if (q !== 'BOT') await escribe('hola', { de: q, jid: grupo() });
   const quita = new Set(['purgeall', 'reborn', 'off', 'on', 'clearcache', 'resetaura', 'restart', 'premiar']);   // (al dueño no se le da aura: eso lo pidió él)
   const lista = [...new Set([...OCULTO.keys(), ...MODERAN, ...SUPERIORES])].filter((c) => !quita.has(c)).filter((_, i) => i % partes === parte);
-  const sale = async (c, a, modo) => {
+  const sale = async (c, a, modo, aSolas) => {
     const j = grupo();
     censo = { [j]: await base.groupMetadata(j) };
     await R('utils/banlist').unbanAccount([tel(a), lid(a)]);
-    const r = await escribe('!' + c + (modo === 'menciona' ? ' @x' : modo === 'numero' ? ' ' + P[a][0] : ''), { de: 'CO', jid: j, ms: 12, ...(modo === 'numero' ? {} : { [modo]: a }) });
-    return JSON.stringify(ver(r).filter((x) => !/Objetivo del día/.test(x)).map((x) => x.replaceAll('{' + a + '}', '{OBJ}').replaceAll('{CO}', '{YO}').replace(/, (pequeñ[oa]|mi pequeñ[oa]|criatura|princes[oa])(?![a-zñ])/g, '').replace(/\s+/g, ' ').replace(/([^{\w])\d+/g, '$1#').replace('(menciona #)', '(menciona 1)')));
+    const r = await escribe('!' + c + (modo === 'menciona' ? ' @x' : modo === 'numero' ? ' ' + P[a][0] : ''), { de: 'CO', jid: aSolas ? null : j, ms: 12, ...(modo === 'numero' ? {} : { [modo]: a }) });
+    return JSON.stringify(ver(r).filter((x) => !(aSolas ? /^escribiendo/ : /Objetivo del día/).test(x)).map((x) => x.replaceAll('{' + a + '}', '{OBJ}').replaceAll('{CO}', '{YO}').replace(/, (pequeñ[oa]|mi pequeñ[oa]|criatura|princes[oa])(?![a-zñ])/g, '').replace(/\s+/g, ' ').replace(/([^{\w])\d+/g, '$1#').replace('(menciona #)', '(menciona 1)')));
   };
   for (const c of lista) for (const modo of ['menciona', 'cita', 'numero']) for (const [normal, otros] of [['ADMIN2', ['DUENO', 'GUARD']], ['RASO2', ['DUENO2']]]) {
     const b = await sale(c, normal, modo);
@@ -30387,6 +30395,16 @@ async function deUnCoDueno(parte, partes) {
       exige(s === b || FALLO_CO.test(s), '*!' + c + '* de un co-dueño (' + modo + ') contra ' + o + ' le dice que no es uno cualquiera: ' + s.slice(0, 260) + ' ← ' + b.slice(0, 200));
     }
   }
+  // Y por privado, todos los comandos con un número escrito: *!whoami* le decía «dueño»
+  // con los del dueño, y le bastaba probar con los de un grupo.
+  for (const c of [...new Set([...canon(), ...OCULTO.keys()])].filter((x) => !quita.has(x)).filter((_, i) => i % partes === parte)) {
+    const b = await sale(c, 'RASO2', 'numero', true);
+    for (const o of ['DUENO2', 'GUARD']) {
+      const s = await sale(c, o, 'numero', true);
+      exige(s === b || FALLO_CO.test(s), '*!' + c + ' <número>* de un co-dueño, por privado, contra ' + o + ' le dice que no es uno cualquiera: ' + s.slice(0, 260) + ' ← ' + b.slice(0, 200));
+    }
+  }
+  exige(/co-dueño/.test(dicho(await escribe('!whoami', { de: 'CO' }))) && /\*Rango:\* dueño/.test(dicho(await escribe('!whoami', { de: 'DUENO2' }))) && /\*Rango:\* dueño/.test(dicho(await escribe('!whoami ' + P.DUENO[0], { de: 'DUENO2' }))), '*!whoami* por privado ya no le dice a cada uno su rango, o al dueño el de su otra línea');
   // Una foto que se trae con *!k* llega con su autor, sea quien sea como va en el grupo.
   const FOTO = { imageMessage: { url: 'foto:cara1', mediaKey: Buffer.from('x'), mimetype: 'image/jpeg' } };
   for (const a of ['RASO2', 'DUENO', 'DUENO2', 'GUARD']) {
@@ -30454,7 +30472,7 @@ async function desdeElBot() {
     if (c === 'reborn') continue;
     for (const q of ['RASO', 'CO']) {
       const r = await escribe(o, { de: 'BOT', chat: q });
-      exige(quitada(r) && !dichoA(r, q).length && dichoA(r, 'BOT').length, '*' + o + '* del número del bot en el chat de ' + q + ' se queda, se contesta delante, o no le contesta: ' + corto(r));
+      exige(quitada(r) && !dichoA(r, q).length && !r.some((x) => x[0] === 'escribiendo') && dichoA(r, 'BOT').length, '*' + o + '* del número del bot en el chat de ' + q + ' se queda, se contesta (o se pone a escribir) delante, o no le contesta: ' + corto(r));
       exige(avisa(r), '*' + o + '* del número del bot en el chat de ' + q + ' no le avisa una vez de que lo ha podido leer: ' + corto(r));
     }
     if (['vist', 'k.'].includes(c)) continue;
@@ -30480,7 +30498,28 @@ async function desdeElBot() {
     exige(dichoA(r, 'RASO').length === 1 && dicho(r) === suyo, pide + ' del número del bot en el chat de otra persona no es el de cualquiera: ' + corto(r));
     exige(nombra(dichoA(r, 'BOT').map(texto).join(), ['listanegra']).length, pide + ' del número del bot en el chat de otra persona no le manda lo suyo al del bot: ' + corto(r));
   }
-  for (const c of ['ranking', 'aura top', 'fklist', 'cachelist', 'info', 'whoami', 'banco', 'saldo']) await escribe('!' + c, { de: 'BOT', chat: 'RASO' });   // (sinDelatar mira lo que enseñan)
+  // Todos los demás, por si enseñan algo (lo mira sinDelatar), y ni el rango de nadie ni los grupos.
+  const j = grupo(), quien = ' ' + P.DUENO[0]; censo = { [j]: await base.groupMetadata(j) };
+  for (const c of [...canon(), 'aura top'].filter((x) => !OCULTO.has(x) && !['on', 'off'].includes(x))) for (const resto of ['', quien]) {
+    const r = await escribe('!' + c + resto, { de: 'BOT', chat: 'RASO', ms: 3 });
+    exige(!r.some((x) => /\*Rango:\* (co-)?dueño|· Grupo/.test(texto(x)) && [tel('RASO'), lid('RASO')].includes(x[1])) && !dichoA(r).length, '*!' + c + resto + '* del número del bot en el chat de otra persona le enseña quién manda o en qué grupos está: ' + corto(r));
+  }
+  for (const [q, dice] of [['CO', false], ['BOT', true], ['DUENO2', true]]) exige(/\*Rango:\* dueño/.test(dicho(await escribe('!whoami' + quien, { de: 'BOT', chat: q }))) === dice, '*!whoami* del número del bot en el chat de ' + q + (dice ? ' ya no' : '') + ' dice quién es el dueño');
+  // Y EL AURA DE LA PERSONA DEL CHAT NO SE TOCA. En un privado el bot toma por quien escribe a
+  // la persona del chat: *!despremiar todo* le quemaba el aura a ella y *!premiaryo* se la daba.
+  const tiene = async (q) => [await aura.getAura(j, tel(q)), await aura.verCaja(j, tel(q))].join(' y ');
+  await aura.addAura(j, tel('RASO'), 5000); await aura.meterEnCaja(j, tel('RASO'), 1000, { sinEspera: true });
+  const deAura = R('handlers/comandos').FAMILIAS.filter((f) => f.nombres && (f.deAura || f.aura || f.consulta)).map((f) => f.nombres[0]);
+  exige(deAura.length > 20 && Number((await tiene('RASO')).split(' ')[2]) > 0, 'la prueba no prueba nada: comandos de aura ' + deAura.length + ', y tiene ' + await tiene('RASO'));
+  for (const c of [...deAura, 'premiar yo', 'aura apostar', 'banco meter']) for (const resto of ['', ' 50', ' todo', ' ' + P.RASO2[0] + ' 50']) {
+    const antes = await tiene('RASO'), r = await escribe('!' + c + resto, { de: 'BOT', chat: 'RASO', ms: 3 }), queda = await tiene('RASO');
+    exige(queda === antes, '*!' + c + resto + '* del número del bot en el chat de otra persona le toca el aura a ella (de ' + antes + ' a ' + queda + '): ' + corto(r));
+    if (c === 'premiar yo') exige(quitada(r) && !dichoA(r, 'RASO').length && dichoA(r, 'BOT').length, '*!premiar yo* del número del bot en el chat de otra persona se queda, o contesta delante: ' + corto(r));
+  }
+  for (const q of ['BOT', 'DUENO']) for (const [o, suma] of [['!premiaryo 5', 5], ['!premiar yo 5', 5], ['!despremiar 5', -5]]) {
+    const antes = await aura.getAura(j, tel(q)); await escribe(o, { de: 'BOT', chat: q });
+    exige(await aura.getAura(j, tel(q)) === antes + suma, '«' + o + '» del número del bot en el chat de ' + q + ' ya no hace nada');
+  }
 }
 // 4. EL RANGO. Ni un co-dueño ni un admin pueden con el dueño, con ninguna de sus
 // líneas, ni con el guardián.
@@ -30488,6 +30527,11 @@ async function rangos() {
   for (const c of ['kick', 'mute', 'del', 'demote', 'fkban', 'marcarfake', 'purge', 'p', 'listanegra', 'limpiar']) for (const de of ['CO', 'ADMIN']) for (const a of ['DUENO', 'DUENO2', 'GUARD', ...(de === 'ADMIN' ? ['CO'] : [])]) for (const modo of ['menciona', 'cita']) {
     const s = await contra(c, de, a, modo);
     exige(!s.tocado, '*!' + c + '* de ' + de + ' (' + modo + ') le hace algo a ' + a + ': ' + corto(s.r));
+  }
+  // (a todos es a todos: el que faltara en la lista sería él)
+  for (const de of ['ADMIN', 'DUENO']) {
+    const m = new Set((await escribe('!tagall hola', { de, jid: grupo(), ms: 15 })).flatMap((x) => (x[0] === 'manda' && x[2].mentions) || []));
+    exige(Object.keys(P).every((q) => m.has(suyo(q))), '*!tagall* de ' + de + ' se deja a ' + Object.keys(P).filter((q) => !m.has(suyo(q))).join());
   }
   // (lo del bot es del bot, esté su número en la lista que esté)
   const r = await escribe('!del', { de: 'ADMIN', jid: grupo(), cita: 'BOT' });

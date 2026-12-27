@@ -1,4 +1,4 @@
-const { isOwner, isMainOwner, isAdmin, getTarget, getSender, canonicalJid, sameUser, soloMiembros, enGrupoODueño, dueñoEnPrivado, numeroEnArgs, sinEsperaAura } = require('../utils/wa');
+const { isOwner, isMainOwner, isAdmin, getTarget, getSender, canonicalJid, sameUser, soloMiembros, dueñoEnPrivado, numeroEnArgs, sinEsperaAura } = require('../utils/wa');
 const { apel } = require('../utils/vocativo');
 const { pickFresh, fmt, parseCantidad, resolverCantidad, etiquetaRiesgo } = require('../utils/helpers');
 const { getAura, addAura, spendAura, getAuraRanking, flushAura, verCaja, BOLSA } = require('../utils/auraStore');
@@ -21,7 +21,7 @@ const { ownerGana } = require('../utils/rigOwner');
 const { SOLO_GRUPOS } = require('../data/avisos');
 const { aviso, avisoPermiso } = require('../utils/helpers');
 const { clavesMapa, juntarEnMapa } = require('../utils/persona');
-const { loLeeOtro } = require('../utils/oculto');
+const { enGrupoOSuyo } = require('../utils/oculto');
 
 // SUBIDO desde minuto y medio por decision del owner. La cifra esta abajo, en
 // la constante, y NO se repite aqui: este comentario decia "QUINCE MINUTOS"
@@ -461,7 +461,7 @@ async function showRanking(sock, msg, groupMeta) {
   const jid = msg.key.remoteJid;
   // Por privado, solo el dueño principal, y no en el chat de otra persona (desde el
   // número del bot): ahí salen los teléfonos de todos.
-  if (!enGrupoODueño(msg) || (!jid.endsWith('@g.us') && loLeeOtro(sock, msg))) {
+  if (!enGrupoOSuyo(sock, msg)) {
     return sock.sendMessage(jid, { text: aviso(SOLO_GRUPOS, jid, 'grupos') }, { quoted: msg });
   }
 
@@ -716,7 +716,7 @@ const APUESTA_POBRE = [
 
 async function jugarApuesta(sock, msg, groupMeta, args) {
   const jid = msg.key.remoteJid;
-  if (!enGrupoODueño(msg)) {   // por privado, solo el dueño principal
+  if (!enGrupoOSuyo(sock, msg)) {   // por privado, solo el dueño principal
     return sock.sendMessage(jid, { text: aviso(SOLO_GRUPOS, jid, 'grupos') }, { quoted: msg });
   }
 
@@ -966,7 +966,7 @@ async function cmdAura(sock, msg, args, groupMeta) {
   const SUBS_GUIA = ['info', 'help', 'ayuda', 'como', 'cómo', '?', 'guia', 'guía'];
   const esGuia = SUBS_GUIA.includes(sub);
   // Al dueño principal se le deja jugar por privado (11 nov): es la misma aura.
-  if (!enGrupoODueño(msg) && !esGuia) {
+  if (!enGrupoOSuyo(sock, msg) && !esGuia) {
     return sock.sendMessage(jid, {
       text: 'El aura se juega en los grupos, no por privado. Es la misma en todos.\n_Para saber cómo va: *!aura info*_',
     }, { quoted: msg });

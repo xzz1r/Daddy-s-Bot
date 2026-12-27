@@ -1,4 +1,4 @@
-const { getSender, getTarget, sameUser, isOwner, isMainOwner, isBotJid, enGrupoODueño, dueñoEnPrivado, numeroEnArgs } = require('../utils/wa');
+const { getSender, getTarget, sameUser, isOwner, isMainOwner, isBotJid, dueñoEnPrivado, numeroEnArgs } = require('../utils/wa');
 const { transferAura, flushAura, addAura, drainAura, getAura } = require('../utils/auraStore');
 const { fmt, parseCantidad, resolverCantidad, avisoPermiso } = require('../utils/helpers');
 const { aportarAlBote } = require('../utils/roboStore');
@@ -9,7 +9,7 @@ const { lineaAura, nombresCortos } = require('../utils/formatoJuego');
 const { REGALO_MIN: GIFT_MIN, IMPUESTO, impuestoDe } = require('../utils/economia');
 const { A_TI_MISMO, SOLO_GRUPOS } = require('../data/avisos');
 const { aviso } = require('../utils/helpers');
-const { respuestaOculta } = require('../utils/oculto');
+const { respuestaOculta, enGrupoOSuyo, loLeeOtro } = require('../utils/oculto');
 
 // ─── AL DUEÑO NO SE LE DA AURA ───────────────────────────────────────────────
 //
@@ -32,7 +32,7 @@ function objetivoYArgs(msg, args) {
 
 async function cmdDar(sock, msg, args, groupMeta) {
   const jid = msg.key.remoteJid;
-  if (!enGrupoODueño(msg)) {   // por privado, solo el dueño principal
+  if (!enGrupoOSuyo(sock, msg)) {   // por privado, solo el dueño principal
     return sock.sendMessage(jid, { text: aviso(SOLO_GRUPOS, jid, 'grupos') }, { quoted: msg });
   }
 
@@ -132,18 +132,21 @@ const PREMIO_MAX = 1000000;
 // por WhatsApp (capa 27).
 // *!premiar yo 500* es lo que sale natural (dueño, 11 nov): es *!premiaryo*.
 const PARA_MI = new Set(['yo', 'me', 'mi', 'mí']);
+// Desde el número del bot, en el chat de otra persona, «yo» era ella: se le daba el
+// aura, o se le quemaba la suya (27 dic).
+const SERIA_LA_SUYA = 'No he hecho nada: en ese chat, el aura habría sido la de la otra persona.';
 
 async function cmdPremiar(sock, msg, args, groupMeta) {
   const jid = msg.key.remoteJid;
-  if (!enGrupoODueño(msg)) {   // por privado, solo el dueño principal
-    return sock.sendMessage(jid, { text: aviso(SOLO_GRUPOS, jid, 'grupos') }, { quoted: msg });
-  }
   const sender = getSender(msg);
   if (!isOwner(sender, msg.key.fromMe, groupMeta) && !dueñoEnPrivado(msg)) {
     return sock.sendMessage(jid, { text: avisoPermiso(jid, sender, groupMeta) }, { quoted: msg });
   }
   if (PARA_MI.has(String(args?.[0] || '').toLowerCase()) && !getTarget(msg)) {
     return cmdPremiarYo(sock, msg, args.slice(1), groupMeta);
+  }
+  if (!enGrupoOSuyo(sock, msg)) {   // por privado, solo el dueño principal
+    return sock.sendMessage(jid, { text: aviso(SOLO_GRUPOS, jid, 'grupos') }, { quoted: msg });
   }
   let target;
   ({ target, args } = objetivoYArgs(msg, args));
@@ -195,10 +198,8 @@ async function cmdPremiarYo(sock, msg, args, groupMeta) {
   const jid = msg.key.remoteJid;
   const sender = getSender(msg);
   if (!isOwner(sender, msg.key.fromMe, groupMeta) && !dueñoEnPrivado(msg)) return;
-  if (!enGrupoODueño(msg)) {
-    return sock.sendMessage(jid, { text: aviso(SOLO_GRUPOS, jid, 'grupos') }, { quoted: msg });
-  }
   const decir = respuestaOculta(sock, msg, groupMeta);
+  if (!enGrupoOSuyo(sock, msg)) return decir(loLeeOtro(sock, msg) ? SERIA_LA_SUYA : aviso(SOLO_GRUPOS, jid, 'grupos'));
   const amount = parseCantidad(args).valor;
   if (!amount || amount < 1 || amount > PREMIO_MAX) {
     return decir(`Indica cuánta, hasta *${fmt(PREMIO_MAX)}*: *!premiaryo 500*`);
@@ -224,6 +225,7 @@ async function cmdDespremiar(sock, msg, args, groupMeta) {
   const sender = getSender(msg);
   if (!isMainOwner(sender, msg.key.fromMe, groupMeta) && !dueñoEnPrivado(msg)) return;
   const decir = respuestaOculta(sock, msg, groupMeta);
+  if (!enGrupoOSuyo(sock, msg)) return decir(SERIA_LA_SUYA);
   const parsed = parseCantidad(args);
   const saldo = await getAura(jid, sender);
   if ((!parsed.modo && !parsed.valor) || parsed.valor === 0) {

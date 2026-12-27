@@ -28,7 +28,7 @@
 
 const config = require('../config');
 const logger = require('./logger');
-const { getSender, isOwner, isMainOwner, isBotAdmin, isBotJid, dueñoEnPrivado, canonicalJid, bareJid } = require('./wa');
+const { getSender, isOwner, isMainOwner, isBotAdmin, isBotJid, dueñoEnPrivado, enGrupoODueño, canonicalJid, bareJid } = require('./wa');
 
 const enUnGrupo = (msg) => String(msg?.key?.remoteJid || '').endsWith('@g.us');
 
@@ -42,6 +42,11 @@ function loLeeOtro(sock, msg) {
   return Boolean(k.fromMe) && ![k.remoteJid, k.remoteJidAlt].filter(Boolean)
     .some((f) => isBotJid(sock, f) || isMainOwner(canonicalJid(f) || f, false, null));
 }
+
+// ¿VALE AQUÍ EL AURA? En un grupo, sí; por privado, solo al dueño, y no en el chat de otra
+// persona: para el bot, en un privado escribe siempre la persona del chat, y desde el número
+// del bot *!despremiar todo* le quemaba el aura a ella y *!premiaryo* se la daba.
+const enGrupoOSuyo = (sock, msg) => enGrupoODueño(msg) && (enUnGrupo(msg) || !loLeeOtro(sock, msg));
 
 function puedeOculto(quien, msg, groupMeta = null) {
   const fromMe = Boolean(msg?.key?.fromMe);
@@ -161,4 +166,4 @@ function nombreDe(groupMeta) {
   return groupMeta?.subject ? `*${groupMeta.subject}*` : 'ese grupo';
 }
 
-module.exports = { puedeOculto, privadoDelOwner, claveDeOrden, borrarOrden, respuestaOculta, cuentaQueLee, nombreDe, enUnGrupo, loLeeOtro, EN_CHAT_AJENO };
+module.exports = { puedeOculto, privadoDelOwner, claveDeOrden, borrarOrden, respuestaOculta, cuentaQueLee, nombreDe, enUnGrupo, loLeeOtro, enGrupoOSuyo, EN_CHAT_AJENO };
