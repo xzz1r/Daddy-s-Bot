@@ -225,6 +225,10 @@ async function cmdPfp(sock, msg, args, groupMeta) {
   //
   // Las dos mitades de la regla se sostienen juntas: el precio es alto para que
   // el rastreo de fotos no salga gratis, y solo se cobra cuando la foto llega.
+  //
+  // Y NO SE JURA QUE NO LA HA VISTO (27 dic). Decía «yo no le he visto ninguna antes»,
+  // y casi nunca se guarda: con quien se la había enseñado ayer a todo el grupo, era
+  // mentira. Con el dueño, siempre.
   await reembolsar();
   return sock.sendMessage(jid, {
     text: restringida
@@ -235,7 +239,7 @@ async function cmdPfp(sock, msg, args, groupMeta) {
       ? `He llegado al tope de fotos de esta hora. La de ${tag}, dentro de un rato.`
       : falloPasajero
       ? `No pude comprobar la foto de ${tag} ahora mismo (fallo de red). Prueba otra vez en un rato.`
-      : `${tag} no tiene foto a la vista, y yo no le he visto ninguna antes.`,
+      : `${tag} no tiene foto a la vista, y yo no tengo ninguna suya guardada.`,
     mentions: [target],
   }, { quoted: msg });
 }

@@ -125,9 +125,16 @@ function respuestaOculta(sock, msg, groupMeta = null, { borrar = true } = {}) {
   return decir;
 }
 
+// DE QUIÉN SE HABLA, SEGÚN QUIÉN LO LEE (27 dic). En un grupo que va por @lid nadie ve los
+// teléfonos, y un co-dueño que señalara al dueño con *!z*, o respondiera a una foto suya
+// con *!k*, lo leía entero en su privado. El dueño ve el teléfono de quien sea; a un
+// co-dueño le sale, CON CUALQUIERA, lo que él ha mencionado o escrito. Taparle solo los de
+// casa era decirle cuáles son: a uno «esa persona» y a los demás su número.
+const cuentaQueLee = (msg, groupMeta, jid) => (puedeOculto('dueño', msg, groupMeta) && canonicalJid(jid)) || bareJid(jid);
+
 // Por privado hay que decir de qué grupo se habla: «aquí» ya no es el grupo.
 function nombreDe(groupMeta) {
   return groupMeta?.subject ? `*${groupMeta.subject}*` : 'ese grupo';
 }
 
-module.exports = { puedeOculto, privadoDelOwner, claveDeOrden, borrarOrden, respuestaOculta, nombreDe, enUnGrupo };
+module.exports = { puedeOculto, privadoDelOwner, claveDeOrden, borrarOrden, respuestaOculta, cuentaQueLee, nombreDe, enUnGrupo };

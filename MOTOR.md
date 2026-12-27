@@ -1068,10 +1068,25 @@ uno que no lo es. Cualquier diferencia era un hueco o una decisión del dueño.
   de la sesión de Baileys en el disco; lo que la sesión no sabe no se vuelve a
   buscar en diez minutos. Va antes de la primera guarda del mensaje, con quien se
   menciona y al principio del evento del grupo.
+- **Lo que se deja escrito.** Un veto guarda dónde se puso, y desde un privado eso es
+  el número de quien lo escribió: el *!fklist* de un admin lo enseñaba entero.
+  `motivoParaLeer` lo cambia por «en otro grupo», también en los vetos de antes. Se
+  buscó por parejas: el dueño escribe cada orden por privado y luego un admin lee con
+  cada comando público (`guardado`, en la capa).
+- **Un número escrito, en una ficha sin teléfonos.** *!p*, *!purge*, *!listanegra* y
+  *!fkban* comparaban el teléfono con una ficha que solo traía @lid: decían «no estaba
+  en ningún grupo» de uno que estaba, ni lo echaban, y lo vetaban a medias. Ahora
+  buscan también por el @lid que el bot ya se sabe (`lidDe`). Si no se lo sabe, el
+  veto queda puesto y se le echa cuando escriba.
+- **Lo que veía un co-dueño.** «A esa cuenta no» en *!listanegra*, «Omitidos» en
+  *!purge* y la lista de líneas de *!diag* le decían qué números son del dueño. Y
+  mencionándole con *!z* o respondiendo a una foto suya con *!k*, en un grupo que va
+  por @lid le daban su teléfono. Se le quita el de todos, no solo el de los de casa:
+  con «esa persona» para uno y el número para los demás se sabría igual quién es.
 
 La capa 198 repite todo eso en tres procesos a la vez, uno por forma de llegar
 (`tel`, `lidmas` y `lid`, donde solo la sesión sabe de quién es cada @lid): unas
-veintisiete mil comprobaciones en unos veinte segundos. Los cruces de comando y
+treinta mil comprobaciones en unos veinte segundos. Los cruces de comando y
 persona se reparten: cada forma prueba un tercio distinto. Si se queja de un comando
 nuevo «no dice lo mismo que contra…» o «no contesta lo mismo que a otro admin»,
 ese comando señala a alguien: o se arregla, o es una decisión del dueño y se

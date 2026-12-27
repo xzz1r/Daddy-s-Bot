@@ -3,7 +3,7 @@ const axios = require('axios');
 require('../utils/redSegura');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const {
-  getSender, getTarget, isOwner, isGroupAdmin, isAdmin, isBotJid, esGuardian, canonicalJid, bareJid, sameUser, fetchAbout, fetchPfpUrl, resolverLid, esDeCasa,
+  getSender, getTarget, isOwner, isGroupAdmin, isAdmin, isBotJid, esGuardian, canonicalJid, bareJid, sameUser, fetchAbout, fetchPfpUrl, resolverLid, esDeCasa, lidDe,
 } = require('../utils/wa');
 const { cobrar, devolver, textoSinSaldo } = require('../utils/auraCobro');
 const { streamToBuffer, MAX_MEDIA_BYTES } = require('../utils/helpers');
@@ -48,15 +48,19 @@ function nombrar(cuentas, groupMeta) {
 // Todas las formas conocidas de una cuenta (id, LID, teléfono) según el meta
 // del grupo. Necesario para banear/consultar de forma robusta: la misma persona
 // puede aparecer con cualquiera de las tres según el grupo y su privacidad.
+//
+// Y la que el bot se sabe aunque la ficha no la traiga (27 dic). Con la ficha solo de
+// @lid, *!fkban <número>* de un miembro del que ya sabía el par no le encontraba: no le
+// echaba, y el aviso, que no iba de una expulsión, decía en el grupo quién tenía ese número.
 function allForms(target, groupMeta) {
-  const bare = bareJid(target);
-  const forms = new Set([bare, canonicalJid(target)]);
+  const forms = new Set([bareJid(target), canonicalJid(target)]);
+  const suLid = lidDe(canonicalJid(target));
+  if (suLid) forms.add(bareJid(suLid));
   for (const p of (groupMeta?.participants || [])) {
-    if (!p) continue;
-    if ([p.id, p.lid, p.phoneNumber].some(f => f && bareJid(f) === bare)) {
-      [p.id, p.lid, p.phoneNumber].forEach(f => f && forms.add(bareJid(f)));
-      break;
-    }
+    const suyas = [p?.id, p?.lid, p?.phoneNumber].filter(Boolean).map(bareJid);
+    if (!suyas.some((f) => forms.has(f))) continue;
+    suyas.forEach((f) => forms.add(f));
+    break;
   }
   return [...forms];
 }
@@ -714,12 +718,15 @@ async function cmdFkUnban(sock, msg, args, groupMeta) {
 // para un admin no existen, y el motivo los nombraba: «purge (!purge)», «numero
 // virtual (!p)», «listanegra». Se dice lo que se puede y no lo que falta, para
 // que el siguiente comando oculto que vete no salga aquí por su cuenta.
+//
+// Y EL SITIO, SI NO ES UN GRUPO, ES ALGUIEN: un *!fkban* del dueño desde su privado se
+// guarda con su número como sitio, y salía entero. Se lee como cualquier otro grupo.
 function motivoParaLeer(veto, jid) {
   const razon = String(veto?.reason || '');
   if (veto?.by !== 'auto' && !/^fkban\b/.test(razon)) return 'sin motivo';
   return (razon || 'sin motivo')
     .replace(/ por \S+@(?:s\.whatsapp\.net|lid)\b/g, '')
-    .replace(/(?:al grupo|en) (\S+@g\.us)/g, (_, g) => (g === jid ? 'en este grupo' : 'en otro grupo'));
+    .replace(/(?:al grupo|en) (\S+@(?:g\.us|s\.whatsapp\.net|lid))/g, (_, g) => (g === jid ? 'en este grupo' : 'en otro grupo'));
 }
 
 async function cmdFkList(sock, msg, args, groupMeta) {

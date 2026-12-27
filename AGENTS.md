@@ -74,6 +74,12 @@ señala**: si contesta con todos menos con uno, ese uno es.
   callado ni con un «a ese no» (`src/utils/intocable.js`). Si es admin y lo pide
   un admin, lo mismo que con cualquier admin. Al dueño principal, además, se le
   dice la verdad en su privado.
+- **Un co-dueño tampoco saca qué números son del dueño.** Una línea suya puede
+  ser en un grupo un miembro más. `!purge` y `!listanegra` le contestan con un
+  fallo cualquiera, y `!diag` solo le dice que le reconoce: la lista de líneas la
+  ve el dueño principal y nadie más. Y con `!k`, `!z`, `!purge` y `!listanegra` le
+  sale, con cualquiera, lo que él ha mencionado o escrito: el teléfono que el bot
+  le sepa a alguien es solo para el dueño (`cuentaQueLee`, en `utils/oculto.js`).
 - **A cada uno se le nombra como va en su grupo.** Donde WhatsApp esconde los
   teléfonos, ningún mensaje del bot los enseña. Los almacenes van por teléfono, y
   `!count`, `!ranking`, el objetivo del día o el pie de un vídeo lo escribían. Se
@@ -91,7 +97,8 @@ señala**: si contesta con todos menos con uno, ese uno es.
 - **El contacto del menú y de `!adm`** (`CONTACTO`) no sale si es uno de casa
   (`contactoPublico`), y `npm run estado` lo dice.
 - **`!fklist` no nombra lo que no se puede escribir**: del veto de un comando
-  oculto dice «sin motivo», y los números de casa no salen.
+  oculto dice «sin motivo», y los números de casa no salen, tampoco el del
+  privado desde el que se vetó.
 - **El guardián es de casa** (`esGuardian`, en `src/utils/wa.js`): ninguna guarda
   ni ningún comando lo echa, lo veta o lo silencia, sea admin o no.
 - **Primero se mira quién es.** Quien llega solo con su @lid se busca en la

@@ -25,7 +25,7 @@
 // comando existe y, con los *Omitidos*, qué números no se tocan. La orden se
 // borra y todo eso lo lee solo quien la escribió (utils/oculto.js). En el grupo
 // queda lo que tiene que verse: el aviso de *!p*.
-const { getSender, isMainOwner, isOwner, isBotJid, isBotAdmin, esGuardian, dueñoEnPrivado, bareJid, canonicalJid, extractText, extractQuotedText } = require('../utils/wa');
+const { getSender, isMainOwner, isOwner, isBotJid, isBotAdmin, esGuardian, dueñoEnPrivado, bareJid, canonicalJid, lidDe, extractText, extractQuotedText } = require('../utils/wa');
 const { respuestaOculta, nombreDe } = require('../utils/oculto');
 // Tope a onWhatsApp: sin el, el comando mas destructivo del bot podia quedarse
 // colgado sin decir si hizo algo o no.
@@ -278,9 +278,8 @@ function apartarIntocables(sock, grupos, cuentas, protegido) {
 function cuentaDesdeJid(sock, jid, groupMeta, protegido = null) {
   if (!jid) return { error: 'sin jid' };
   if (isBotJid(sock, jid)) return { error: 'A esa cuenta no.' };
-  if (esIntocable(jid, groupMeta, protegido)) return { skip: true };
 
-  const formas = new Set([bareJid(jid), canonicalJid(jid)].filter(Boolean));
+  const formas = new Set([bareJid(jid), canonicalJid(jid), lidDe(canonicalJid(jid))].filter(Boolean));
   let digitos = null;
 
   const hit = groupMeta ? formasEnGrupo(groupMeta, formas) : null;
@@ -297,14 +296,18 @@ function cuentaDesdeJid(sock, jid, groupMeta, protegido = null) {
   if (digitos) formas.add(`${digitos}@s.whatsapp.net`);
   if (!digitos) digitos = bareJid(jid).split('@')[0].replace(/\D/g, '') || '???';
 
+  if ([...formas].some((f) => esIntocable(f, groupMeta, protegido))) return { skip: true, digitos };
   return { digitos, objetivo: jid, formas };
 }
 
+// Con su @lid si el bot se lo sabe (27 dic): la ficha de un grupo puede no traer los
+// teléfonos, y *!p <número>* decía «no estaba en ningún grupo» de uno que estaba.
 function formasDeCuenta(objetivo, digitos) {
   return new Set([
     bareJid(objetivo),
     canonicalJid(objetivo),
     digitos ? `${digitos}@s.whatsapp.net` : null,
+    lidDe(canonicalJid(objetivo)),
   ].filter(Boolean));
 }
 
@@ -541,6 +544,20 @@ async function cmdPurge(sock, msg, args, groupMeta) {
   const errores = [];
   const saltados = [];
   const sinResolver = [];
+  // A UN CO-DUEÑO, EL QUE NO SE TOCA LE SALE COMO UN FALLO CUALQUIERA (27 dic). Con
+  // «Omitidos», o con el uso del comando si solo iba ese, tenía cómo saber qué número es
+  // del dueño, también el de una línea suya que en el grupo es un miembro más. Al dueño
+  // sí se le dice cuáles no ha tocado.
+  // Y A UN CO-DUEÑO, LO QUE ÉL HA ESCRITO O MENCIONADO, con cualquiera: en un grupo que va
+  // por @lid, el teléfono de quien señale no lo ve nadie (cuentaQueLee, en utils/oculto.js).
+  const deLaLista = [];
+  const comoSale = (c) => (!esElPrincipal && c.pedida)
+    || (c.usuario ? `@${c.usuario} → +${c.digitos}` : `+${c.digitos}`);
+  const apartar = (c) => {
+    if (esElPrincipal) saltados.push(comoSale(c));
+    else errores.push(`No pude comprobar ${comoSale(c)}. Inténtalo de nuevo.`);
+    return comoSale(c);
+  };
   let sinComprobar = 0;
   const vistoNum = new Set();
   const vistoJid = new Set();
@@ -566,8 +583,9 @@ async function cmdPurge(sock, msg, args, groupMeta) {
   for (const j of jidsDirectos) {
     if (cuentas.length >= MAX_PURGE) break;
     const res = cuentaDesdeJid(sock, j, groupMeta, protegido);
+    res.pedida = (/@lid$/.test(bareJid(j)) ? '@' : '+') + bareJid(j).split('@')[0];
     if (res.skip) {
-      saltados.push(bareJid(j).split('@')[0].replace(/\D/g, '') || bareJid(j));
+      deLaLista.push(apartar(res));
       continue;
     }
     if (res.error) {
@@ -595,7 +613,9 @@ async function cmdPurge(sock, msg, args, groupMeta) {
     if (!objetivoJid) { sinResolver.push(u); continue; }
 
     const res = cuentaDesdeJid(sock, objetivoJid, groupMeta, protegido);
-    if (res.skip) { saltados.push(`@${u}`); continue; }
+    res.usuario = u;
+    res.pedida = `@${u}`;
+    if (res.skip) { deLaLista.push(apartar(res)); continue; }
     if (res.error) { errores.push(`@${u}: ${res.error}`); continue; }
 
     // El participante que trajo la metadata YA tiene el LID y el telefono.
@@ -612,7 +632,6 @@ async function cmdPurge(sock, msg, args, groupMeta) {
         res.formas.add(`${tel}@s.whatsapp.net`);
       }
     }
-    res.usuario = u;
     meterCuenta(res);
   }
 
@@ -624,7 +643,7 @@ async function cmdPurge(sock, msg, args, groupMeta) {
     if (cuentas.length + unicos.length >= MAX_PURGE) break;
   }
 
-  if (!cuentas.length && !unicos.length) {
+  if (!cuentas.length && !unicos.length && !deLaLista.length) {
     // Un @usuario que no se encuentra se DICE. Callarlo dejaria al dueño
     // creyendo que lo purgo, que es peor que no purgar nada.
     if (sinResolver.length) {
@@ -639,7 +658,7 @@ async function cmdPurge(sock, msg, args, groupMeta) {
   // El @usuario se enseña CON el numero al que ha salido. Es la unica
   // oportunidad que tiene el dueño de ver que el usuario apunta a quien cree,
   // y este comando no tiene vuelta atras comoda.
-  const ya = cuentas.map((c) => (c.usuario ? `@${c.usuario} → +${c.digitos}` : `+${c.digitos}`));
+  const ya = [...cuentas.map(comoSale), ...deLaLista];
   const pendientes = unicos.map((d) => `+${d}`);
   const listado = [...ya, ...pendientes].map((x, i) => `${i + 1}. ${x}`).join('\n');
   const total = ya.length + pendientes.length;
@@ -656,7 +675,7 @@ async function cmdPurge(sock, msg, args, groupMeta) {
   for (const d of unicos) {
     const res = await resolverCuenta(sock, d, groupMeta, protegido);
     if (res.skip) {
-      saltados.push(d);
+      apartar({ digitos: d });
       continue;
     }
     if (res.tope) { sinComprobar++; continue; }
@@ -675,7 +694,7 @@ async function cmdPurge(sock, msg, args, groupMeta) {
     if (errores.length) extra.push(errores.join('\n'));
     // "Omitidos" a secas, sin el motivo: con él se señalaba cuál de esos números
     // es de los que no se tocan.
-    if (saltados.length) extra.push(`Omitidos: ${saltados.map((d) => `+${d}`).join(', ')}`);
+    if (saltados.length) extra.push(`Omitidos: ${saltados.join(', ')}`);
     return decir(`Nada que purgar.\n\n${extra.join('\n\n') || 'Ninguna cuenta válida.'}`);
   };
   if (!cuentas.length) return nadaQuePurgar();
@@ -698,7 +717,7 @@ async function cmdPurge(sock, msg, args, groupMeta) {
     }
   }
   const { buenas, apartadas } = apartarIntocables(sock, grupos, cuentas, protegido);
-  for (const c of apartadas) saltados.push(c.digitos);
+  apartadas.forEach(apartar);
   if (!buenas.length) return nadaQuePurgar();
 
   // SIN ALERTA NI DESPEDIDA (dueño, 18 nov: «haz que con !purge no haya
@@ -718,7 +737,7 @@ async function cmdPurge(sock, msg, args, groupMeta) {
   }
 
   const linea = (t, l) => (l.length ? `\n\n*${t}* (${l.length})\n${l.map((x) => `· ${x}`).join('\n')}` : '');
-  const numsTxt = buenas.map((c) => (c.usuario ? `${c.usuario} (+${c.digitos})` : `+${c.digitos}`)).join(', ');
+  const numsTxt = buenas.map(comoSale).join(', ');
   return decir(
       `*PURGE*\n\n` +
       `Cuentas: ${numsTxt}\n` +
@@ -730,7 +749,7 @@ async function cmdPurge(sock, msg, args, groupMeta) {
       (aSalir.length ? '\n_El número tiene un tope de expulsiones por hora. Ya están vetados: el bot los va sacando solo, unos pocos cada pocos minutos._' : '') +
       (errores.length ? `\n\n*No válidos*\n${errores.map((e) => `· ${e}`).join('\n')}` : '') +
       (sinComprobar ? `\n\n${lineaDelTope(sinComprobar)}` : '') +
-      (saltados.length ? `\n\n*Omitidos*\n${saltados.map((d) => `· +${d}`).join('\n')}` : '') +
+      (saltados.length ? `\n\n*Omitidos*\n${saltados.map((d) => `· ${d}`).join('\n')}` : '') +
       `\n\n_En lista negra (${anotadas} forma(s) anotadas). Si vuelven a entrar, se les echa solo._`);
 }
 

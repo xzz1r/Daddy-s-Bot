@@ -1182,6 +1182,7 @@ async function cmdDiag(sock, msg, groupMeta) {
   const meta = groupMeta || (jid.endsWith('@g.us') ? await getGroupMeta(sock, jid).catch(() => null) : null);
   const decir = respuestaOculta(sock, msg, meta);
   const si = (b) => (b ? 'SI' : 'NO');
+  const esElDueño = isMainOwner(sender, msg.key.fromMe, meta) || dueñoEnPrivado(msg);
 
   let text = '*DIAGNÓSTICO DE GUARDAS*\n';
   // Se lee en el privado: sin el nombre, «aquí» no se sabe dónde es.
@@ -1215,7 +1216,12 @@ async function cmdDiag(sock, msg, groupMeta) {
   // VA MASCARADO. Este informe se manda al privado, pero acaba pegado en un
   // chat mas veces de las que parece: con los dos ultimos digitos sobra para
   // reconocer un numero propio y no sirve para nada a quien no lo sepa ya.
-  {
+  //
+  // Y LA LISTA, SOLO AL DUEÑO (27 dic). A un co-dueño le decía cuántas líneas tiene el
+  // dueño, cómo acaban y cuáles están en ese grupo, también la que ahí es un miembro
+  // más. A él le basta con saber que el bot le reconoce.
+  if (!esElDueño) text += '\nTe reconozco: eres co-dueño.\n\n';
+  else {
     // ownerNumbers, en plural y sin respaldo al singular: config.js lo construye
     // siempre como lista. Un `|| [config.ownerNumber]` aqui seria colgar del
     // numero suelto —la PRIMERA linea— una parte del informe que habla de
@@ -1290,7 +1296,8 @@ async function cmdDiag(sock, msg, groupMeta) {
       const quien = !d.de ? '?'
         : String(d.de).endsWith('@lid') ? `LID ${String(d.de).split('@')[0]}`
           : `+${String(d.de).split('@')[0]}`;
-      text += `\n• *${d.sobre}* — hace ${hace} min, de ${quien}\n`;
+      // (a un co-dueño, sin decir de quién: puede ser de una línea del dueño)
+      text += `\n• *${d.sobre}* — hace ${hace} min${esElDueño ? `, de ${quien}` : ''}\n`;
       text += '```' + JSON.stringify(d.forma).slice(0, 320) + '```\n';
     }
     text += '\n_Si alguno de estos coincide con una historia subida al grupo, pásamelo y lo añado a la lista vigilada._';

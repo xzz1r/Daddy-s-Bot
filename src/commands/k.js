@@ -1,14 +1,14 @@
 'use strict';
 
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
-const { isOwner, getSender, canonicalJid, bareJid, dueñoEnPrivado } = require('../utils/wa');
+const { isOwner, getSender, bareJid, dueñoEnPrivado } = require('../utils/wa');
 const registroMedios = require('../utils/registroMedios');
 const { streamToBuffer, MAX_MEDIA_BYTES } = require('../utils/helpers');
 const logger = require('../utils/logger');
 const config = require('../config');
 // El privado de quien lo pide y el borrado de la orden, iguales en todos los
 // comandos ocultos.
-const { privadoDelOwner, respuestaOculta } = require('../utils/oculto');
+const { privadoDelOwner, respuestaOculta, cuentaQueLee } = require('../utils/oculto');
 // Lo que usan /toimg y /s para lo de ver una vez: la copia en memoria o en
 // disco (también la que guarda el guardián), esperando si se está bajando.
 const verUnaVez = require('../utils/verUnaVez');
@@ -151,8 +151,8 @@ async function bajarMedio(sock, sobre, medio) {
   }
 }
 
-function autorDelCitado(ctx, jid) {
-  const quien = ctx?.participant || ctx?.remoteJid || jid;
+function autorDelCitado(ctx, msg, groupMeta) {
+  const quien = ctx?.participant || ctx?.remoteJid || msg.key.remoteJid;
   if (!quien) return 'desconocido';
 
   // SE RESUELVE EL @lid ANTES DE ENSEÑARLO.
@@ -162,9 +162,9 @@ function autorDelCitado(ctx, jid) {
   // interno de WhatsApp, y salia "imagen de +89######## ######", un numero de
   // catorce digitos que no existe y que no sirve para buscar a nadie.
   //
-  // canonicalJid traduce el LID al telefono con el mapa que el bot ya mantiene.
-  const bruto = String(quien);
-  const canon = canonicalJid(bruto) || bruto;
+  // cuentaQueLee traduce el LID al telefono con el mapa que el bot ya mantiene, si
+  // quien lo lee es el dueño (utils/oculto.js).
+  const canon = cuentaQueLee(msg, groupMeta, String(quien));
   const num = String(canon).split('@')[0].split(':')[0];
 
   // Si sigue sin resolverse, NO se inventa un numero. Un '+' delante de un LID
@@ -259,7 +259,7 @@ async function cmdK(sock, msg, groupMeta, borrar = true, args = []) {
       : 'No he podido bajarlo. WhatsApp ya no lo tiene o venía dañado.');
   }
 
-  const deQuien = autorDelCitado(ctx, jid);
+  const deQuien = autorDelCitado(ctx, msg, groupMeta);
   const donde = groupMeta?.subject ? ` en *${groupMeta.subject}*` : '';
   const pie = `${medio.nombre} de ${deQuien}${donde}`;
 

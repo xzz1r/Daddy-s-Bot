@@ -29937,7 +29937,13 @@ const DEL_TIER = ['DUENO', 'DUENO2', 'CO', 'GUARD'];
 function sinDelatar(r, que, escrito = '') {
   for (const x of r) {
     if (x[0] !== 'manda' || x[2].delete) continue;
-    if (DEL_TIER.some((q) => [tel(q), lid(q)].includes(x[1]))) continue;
+    if (DEL_TIER.some((q) => [tel(q), lid(q)].includes(x[1]))) {
+      // (en su privado, a un co-dueño tampoco se le da el teléfono de otro de casa)
+      const lee = [tel('CO'), lid('CO')].includes(x[1]) && FORMA !== 'tel' ? JSON.stringify([x[2].text, x[2].caption, x[2].mentions]) : '';
+      const da = ['DUENO', 'DUENO2', 'GUARD'].filter((q) => lee.includes(P[q][0]) && !escrito.includes(P[q][0]));
+      if (lee) exige(!da.length, que + ' le da a un co-dueño el teléfono de ' + da.join() + ': ' + lee.slice(0, 260));
+      continue;
+    }
     const t = JSON.stringify([x[2].text, x[2].caption, x[2].mentions, x[2].contextInfo]);
     if (/^\["Así no se escribe\. Es \*!/.test(t)) continue;
     const dichos = nombra(t, [...OCULTO.keys()]).concat([...OCULTO.keys()].filter((c) => c.length > 3 && !SON_PALABRAS.includes(c) && new RegExp('(?<![a-z0-9])' + c + '(?![a-z0-9])', 'i').test(t)));
@@ -30063,22 +30069,54 @@ async function erratas() {
 // 2 ter. UN NÚMERO ESCRITO NO DICE DE QUIÉN ES. Quien ya tiene un teléfono (o el @lid de
 // alguien, que es el mismo en todos los grupos) no puede sacarle al bot qué miembro es,
 // ni al revés; y con el número del dueño contesta lo mismo que con el de cualquiera.
+// LO QUE DEJA GUARDADO. El dueño hace cada cosa que puede por privado, y justo después
+// un admin escribe todos los comandos del bot en un grupo: en ninguno se lee uno de los
+// números de casa. (Un *!fkban* por privado guardaba el suyo como el sitio del veto.)
+async function guardado(parte, partes) {
+  const NO = new Set(['restart', 'purgeall', 'resetaura', 'off', 'on', 'pausaaura', 'adminmode', 'clearcache']);
+  const j = grupo(), manda = base.sendMessage;
+  for (const q in P) if (q !== 'BOT') await escribe('hola', { de: q, jid: j, ms: 1 });
+  const leen = canon().filter((c) => !NO.has(c) && !OCULTO.has(c));
+  let hizo = '', probados = 0;
+  base.sendMessage = async (g, c, o) => {
+    const t = c.delete || g !== j ? '' : JSON.stringify([c.text, c.caption, c.contextInfo]);
+    for (const q of DEL_TIER) for (const d of P[q].slice(0, 2)) if (t.includes(d) && !t.includes('@' + d)) exige(false, 'lo que deja *' + hizo + '* del dueño por privado se lee luego en un grupo, con el número de ' + q + ': ' + t.slice(0, 260));
+    return manda(g, c, o);
+  };
+  for (const c of canon().filter((x) => !NO.has(x)).filter((x, i) => x === 'fkban' || i % partes === parte)) {
+    await R('utils/banlist').unbanAccount(['34699000111@s.whatsapp.net']);
+    hizo = '!' + c + ' 34699000111';
+    const dice = dicho(await escribe(hizo, { de: 'DUENO', jid: null, ms: 3 }));
+    if (!dice || /grupo/i.test(dice) && !/lista negra/i.test(dice)) continue;
+    probados++;
+    await Promise.all(leen.map((l) => mh.handleMessage(sock, { key: { remoteJid: j, fromMe: false, id: 'L' + (++n), participant: suyo('ADMIN'), ...(FORMA === 'lidmas' ? { participantAlt: tel('ADMIN') } : {}), ...(FORMA !== 'tel' ? { addressingMode: 'lid' } : {}) }, message: { conversation: '!' + l }, pushName: 'x', messageTimestamp: Math.floor(Date.now() / 1000) }).catch(() => {})));
+    await new Promise((r) => reloj(r, 20));
+    salto += 2 * 3600e3;
+  }
+  await new Promise((r) => reloj(r, 100));
+  base.sendMessage = manda;
+  await R('utils/banlist').unbanAccount(['34699000111@s.whatsapp.net']);
+  exige(probados > 30 / partes, 'la prueba de lo que deja guardado el dueño casi no prueba nada: ' + probados + ' comandos');
+  if (process.env.TIEMPOS) console.log('guardado: ' + probados + ' comandos por privado');
+}
+// Dos veces: sin que el bot sepa de quién es cada número, y sabiéndolo.
 async function numeros() {
   await aura.addAura('x', suyo('ADMIN'), 1e6);
   const sin = (r) => JSON.stringify(ver(r)).replace(/\{\w+\}/g, '#').replace(/\d+/g, '#');
   for (const c of ['whoami', 'pfp', 'fk', 'fkunban', 'fkban', 'marcarfake']) for (const pon of [(d) => d, (d) => '+' + d, (d) => 'wa.me/' + d]) for (const visible of [false, true]) {
     if (FORMA === 'tel' && c === 'fkban') continue;
-    conFoto = visible ? { DUENO: 'foto:suya', RASO2: 'foto:otra', DUENO2: 'foto:suya2' } : {};
-    const sale = {};
-    for (const q of ['RASO2', 'DUENO', 'DUENO2', 'CO']) {
-      const r = await escribe('!' + c + ' ' + pon(P[q][0]), { de: 'ADMIN', jid: grupo() });
+    conFoto = visible ? { DUENO: 'foto:suya', RASO: 'foto:otra', DUENO2: 'foto:suya2' } : {};
+    const sale = {}, otro = visible ? 'RASO' : 'RASO2';   // (a quien se la ha visto, luego se la enseña)
+    for (const q of [otro, 'DUENO', 'DUENO2', 'CO']) {
+      const r = (await escribe('!' + c + ' ' + pon(P[q][0]), { de: 'ADMIN', jid: grupo() })).filter((x) => !/Objetivo del día/.test(texto(x)));
       const crudo = JSON.stringify(enElGrupo(r).map((x) => (x[2] && x[2].text !== undefined ? [x[2].text, x[2].mentions] : [x[2] && x[2].caption, x[2] && x[2].mentions])));
       // (menos si se le echa: eso pasa a la vista de todos, y el aviso va con su @)
       if (FORMA !== 'tel' && !/Expulsado\./.test(crudo)) exige(!crudo.includes(P[q][1]), '*!' + c + ' <número>* dice qué miembro lo tiene: ' + crudo.slice(0, 260));
       sale[q] = sin(r);
+      exige(!/visto ninguna/.test(crudo), '*!' + c + '* jura que no ha visto la foto de ' + q + ', y la enseñó antes: ' + crudo.slice(0, 200));
       if (c === 'fkban') await R('utils/banlist').unbanAccount([tel(q), lid(q)]);
     }
-    if (FORMA !== 'tel' && !['fk', 'fkban', 'marcarfake'].includes(c)) for (const q of ['DUENO', ...(visible ? ['DUENO2'] : ['DUENO2', 'CO'])]) exige(sale[q] === sale.RASO2, '*!' + c + ' <número>* con el de ' + q + ' no contesta lo mismo que con el de otro: ' + sale[q].slice(0, 200) + ' ← ' + sale.RASO2.slice(0, 200));
+    if (FORMA !== 'tel' && !['fk', 'fkban', 'marcarfake'].includes(c)) for (const q of ['DUENO', ...(visible ? ['DUENO2'] : ['DUENO2', 'CO'])]) exige(sale[q] === sale[otro], '*!' + c + ' <número>* con el de ' + q + ' no contesta lo mismo que con el de otro: ' + sale[q].slice(0, 200) + ' ← ' + sale[otro].slice(0, 200));
   }
   conFoto = {};
   for (const q of ['DUENO', 'RASO2']) {
@@ -30222,12 +30260,17 @@ async function sinEllos(parte, partes) {
 async function vetos() {
   const bl = R('utils/banlist'), por = tel('DUENO');
   let k = 0;
-  for (const m of ['numero virtual (!p)', 'purge (!purge)', 'purgeall', 'listanegra por ' + por, 'fkban en 120363000198@g.us']) await bl.banAccount(['3469900020' + (k++) + '@s.whatsapp.net'], m, por);
+  for (const m of ['numero virtual (!p)', 'purge (!purge)', 'purgeall', 'listanegra por ' + por, 'fkban en 120363000198@g.us', 'fkban en ' + por, 'fkban en ' + lid('DUENO')]) await bl.banAccount(['3469900020' + (k++) + '@s.whatsapp.net'], m, por);
   await bl.banAccount([tel('CO')], 'fkban en 120363000198@g.us', tel('ADMIN'));
   for (const de of ['ADMIN', 'DUENO', 'CO']) {
     const t = dicho(await escribe('!fklist', { de, jid: grupo() }));
     exige(k === (t.match(/a mano/g) || []).length && !/purge|listanegra|virtual|número/i.test(t), '*!fklist* de ' + de + ' cuenta con qué comando se vetó, o a quién no toca: ' + t.slice(0, 300));
-    for (const n of [por, tel('CO')]) exige(!t.includes(n.split('@')[0]), '*!fklist* de ' + de + ' enseña el teléfono de uno de casa');
+    for (const n of [por, lid('DUENO'), tel('CO')]) exige(!t.includes(n.split('@')[0]), '*!fklist* de ' + de + ' enseña el número de uno de casa: ' + t.slice(0, 300));
+  }
+  // Y la lista entera, que solo la lee el tier: a un co-dueño, sin los de casa ni quién vetó.
+  for (const [de, si] of [['CO', false], ['DUENO', true]]) for (const jid of [grupo(), null]) {
+    const t = dicho((await escribe('!listanegra ver', { de, jid, ms: 15 })).filter((x) => /34699000200/.test(texto(x))));
+    exige(t && t.includes(P.CO[0]) === si && !t.includes(P.DUENO[0]) && !t.includes(P.DUENO[1]), '*!listanegra ver* de ' + de + (si ? ' no le enseña uno de casa vetado: ' : ' nombra a uno de casa: ') + t.slice(0, 300));
   }
   await bl.unbanAccount([tel('CO')]);
 }
@@ -30292,6 +30335,55 @@ async function objetivos(parte, partes) {
         exige(false, '*!' + c + '* de ' + de + ' (' + modo + ') contra ' + o + ' no dice lo mismo que contra ' + normal + ': ' + s.plano.slice(0, 200) + ' ← ' + b.plano.slice(0, 200));
       }
     }
+  }
+}
+// Y UN CO-DUEÑO TAMPOCO SACA QUIÉN ES EL DUEÑO. Una línea suya puede ser en el grupo un
+// miembro más: con lo que solo puede escribir él, con mención, citando o por su número,
+// le sale lo mismo que con otro o un fallo de los de cualquiera. Y *!diag* no habla de él.
+const FALLO_CO = /^\["(BORRA la orden","PRIVADO \{YO\} )?(No pude (expulsar|borrar el mensaje)\. Inténtalo de nuevo\.|Eso ha petado\. No es cosa tuya\.|No pude obtener la foto de ese usuario\.|No pude degradar a @\{OBJ\}\. \(menciona 1\))"\]$|"PRIVADO \{YO\} Nada que purgar\. No pude comprobar [+@]\{OBJ\}\. Inténtalo de nuevo\."\]$/;
+async function deUnCoDueno(parte, partes) {
+  for (const q in P) if (q !== 'BOT') await escribe('hola', { de: q, jid: grupo() });
+  const quita = new Set(['purgeall', 'reborn', 'off', 'on', 'clearcache', 'resetaura', 'restart', 'premiar']);   // (al dueño no se le da aura: eso lo pidió él)
+  const lista = [...new Set([...OCULTO.keys(), ...MODERAN, ...SUPERIORES])].filter((c) => !quita.has(c)).filter((_, i) => i % partes === parte);
+  const sale = async (c, a, modo) => {
+    const j = grupo();
+    censo = { [j]: await base.groupMetadata(j) };
+    await R('utils/banlist').unbanAccount([tel(a), lid(a)]);
+    const r = await escribe('!' + c + (modo === 'menciona' ? ' @x' : modo === 'numero' ? ' ' + P[a][0] : ''), { de: 'CO', jid: j, ms: 12, ...(modo === 'numero' ? {} : { [modo]: a }) });
+    return JSON.stringify(ver(r).filter((x) => !/Objetivo del día/.test(x)).map((x) => x.replaceAll('{' + a + '}', '{OBJ}').replaceAll('{CO}', '{YO}').replace(/, (pequeñ[oa]|mi pequeñ[oa]|criatura|princes[oa])(?![a-zñ])/g, '').replace(/\s+/g, ' ').replace(/([^{\w])\d+/g, '$1#').replace('(menciona #)', '(menciona 1)')));
+  };
+  for (const c of lista) for (const modo of ['menciona', 'cita', 'numero']) for (const [normal, otros] of [['ADMIN2', ['DUENO', 'GUARD']], ['RASO2', ['DUENO2']]]) {
+    const b = await sale(c, normal, modo);
+    for (const o of otros) {
+      const s = await sale(c, o, modo);
+      exige(s === b || FALLO_CO.test(s), '*!' + c + '* de un co-dueño (' + modo + ') contra ' + o + ' le dice que no es uno cualquiera: ' + s.slice(0, 260) + ' ← ' + b.slice(0, 200));
+    }
+  }
+  // Una foto que se trae con *!k* llega con su autor, sea quien sea como va en el grupo.
+  const FOTO = { imageMessage: { url: 'foto:cara1', mediaKey: Buffer.from('x'), mimetype: 'image/jpeg' } };
+  for (const a of ['RASO2', 'DUENO', 'DUENO2', 'GUARD']) {
+    const r = await escribe('!k', { de: 'CO', jid: grupo(), ms: 20, message: { extendedTextMessage: { text: '!k', contextInfo: { stanzaId: 'CITADO', participant: suyo(a), quotedMessage: FOTO } } } });
+    const pie = legible(dicho(r.filter((x) => [tel('CO'), lid('CO')].includes(x[1]))));
+    exige(pie === 'imagen de ' + (FORMA === 'tel' ? '+{' + a + '}' : 'alguien del grupo') + ' en *Grupo*', '*!k* de un co-dueño a una foto de ' + a + ' no llega como debe: ' + corto(r));
+  }
+  // Y con el número escrito, a quien está en el grupo se le encuentra, aunque su ficha solo
+  // traiga el @lid y de quién es lo sepa el bot: se le echa y se le veta con todas sus formas.
+  for (const c of ['p', 'purge', 'listanegra', 'fkban']) {
+    const j = grupo();
+    censo = { [j]: await base.groupMetadata(j) };
+    await R('utils/banlist').unbanAccount([tel('RASO2'), lid('RASO2')]);
+    const r = await escribe('!' + c + ' ' + P.RASO2[0], { de: 'DUENO', jid: j, ms: 25 });
+    const vetado = await R('utils/banlist').isBanned([lid('RASO2')]) && await R('utils/banlist').isBanned([tel('RASO2')]);
+    exige(vetado && r.some((x) => x[0] === 'participantes' && x[3] === 'remove' && x[2].includes(suyo('RASO2'))), '*!' + c + ' <número>* no encuentra a quien está en el grupo, o le veta a medias: ' + corto(r));
+  }
+  await R('utils/banlist').unbanAccount([tel('RASO2'), lid('RASO2')]);
+  if (parte) return;
+  const j = grupo();
+  const suyo2 = dicho((await escribe('!listanegra ' + P.DUENO2[0] + ' 34699000209', { de: 'CO', jid: j, ms: 20 })).filter((x) => /LISTA/.test(texto(x))));
+  exige(/Con \+57300000198 no he podido/.test(suyo2) && /A la basura: \+34699000209/.test(suyo2), '*!listanegra* de un co-dueño con una línea del dueño entre otras no dice que esa ha fallado: ' + suyo2.slice(0, 300));
+  for (const [de, si] of [['CO', false], ['DUENO', true]]) {
+    const t = dicho((await escribe('!diag', { de, jid: j, ms: 20 })).filter((x) => /DIAGN/.test(texto(x))));
+    exige(t && /Tier dueño|tuyo 2/.test(t) === si && /Te reconozco/.test(t) === !si, '*!diag* de ' + de + (si ? ' ya no le dice cómo están sus líneas: ' : ' le habla de las líneas del dueño: ') + t.slice(0, 400));
   }
 }
 // 3 bis. Y AL REVÉS: LO ESCRIBE UNO DEL TIER, admin como los demás. El bot le contesta
@@ -30414,7 +30506,7 @@ async function eventos() {
 (async () => {
   await st.initState();
   const t0 = ahora();
-  for (const f of [aprendido, vetos, ocultos, erratas, numeros, menciones, fotos, sinEllos, objetivos, autores, rangos, guardas, eventos]) { const t = ahora(); await f(PARTE, PARTES); if (process.env.TIEMPOS) console.log(f.name, ahora() - t, 'ms', hechas); }
+  for (const f of [aprendido, vetos, ocultos, erratas, numeros, guardado, numeros, menciones, fotos, sinEllos, objetivos, deUnCoDueno, autores, rangos, guardas, eventos]) { const t = ahora(); await f(PARTE, PARTES); if (process.env.TIEMPOS) console.log(f.name, ahora() - t, 'ms', hechas); }
   console.log('R198' + JSON.stringify({ quejas, hechas, ms: ahora() - t0 })); process.exit(0);
 })().catch((e) => { console.log('R198' + JSON.stringify({ quejas: ['[' + FORMA + '] ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' ')], hechas })); process.exit(0); });
 `;

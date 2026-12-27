@@ -15,12 +15,13 @@
 // Y CALLA CON QUIEN NO PUEDE. No contesta «solo el dueño»: eso convierte el
 // comando en una forma de averiguar quien es el dueño probandolo por el grupo,
 // que es justo lo que no puede pasar. Al que no le toca, no le pasa nada.
-const { getSender, isOwner, isBotJid, esGuardian, canonicalJid, bareJid } = require('../utils/wa');
-const { respuestaOculta } = require('../utils/oculto');
+const { getSender, isOwner, isBotJid, esGuardian, esDeCasa, canonicalJid, bareJid } = require('../utils/wa');
+const { respuestaOculta, puedeOculto, cuentaQueLee } = require('../utils/oculto');
 const { banAccount, unbanAccount, isBanned, banCount, listBanned } = require('../utils/banlist');
 const { extractNumbers } = require('./purgaNumero');
 const { allForms, shortAcc } = require('./fk');
 const { aplicarAUno } = require('../utils/participantes');
+const { HA_PETADO } = require('../data/avisos');
 const { withTimeout } = require('../utils/helpers');
 const logger = require('../utils/logger');
 
@@ -56,8 +57,9 @@ function pinta(cuenta) {
   return `· ${shortAcc(cuenta.account)} — ${cuando}, ${quien}`;
 }
 
-async function verLista(decir, pagina) {
-  const cuentas = await listBanned();
+async function verLista(decir, pagina, esElDueño) {
+  // (uno vetado antes de ser de casa, solo lo ve el dueño)
+  const cuentas = (await listBanned()).filter((c) => esElDueño || ![c.account, ...(c.aka || [])].some((f) => esDeCasa(f)));
   if (!cuentas.length) {
     return decir('La lista negra está vacía. De momento nadie se lo ha ganado.');
   }
@@ -126,6 +128,8 @@ async function cmdListaNegra(sock, msg, args, groupMeta) {
   // dic): callar con los admins y contestar al tier dueño delante de ellos
   // señalaba igual a quien puede.
   const decir = respuestaOculta(sock, msg, groupMeta);
+  const esElDueño = puedeOculto('dueño', msg, groupMeta);
+  const comoSale = (c) => shortAcc(cuentaQueLee(msg, groupMeta, c.etiqueta));
 
   const primera = String(args?.[0] || '').toLowerCase();
   const resto = (args || []).slice(1).join(' ');
@@ -150,7 +154,7 @@ async function cmdListaNegra(sock, msg, args, groupMeta) {
         + '_`!listanegra ver` la enseña entera, pero es larga y la llena el bot solo._');
   }
   if (VER.has(primera)) {
-    return verLista(decir, Number(args?.[1]) || 1);
+    return verLista(decir, Number(args?.[1]) || 1, esElDueño);
   }
 
   const quitando = QUITAR.has(primera);
@@ -184,21 +188,22 @@ async function cmdListaNegra(sock, msg, args, groupMeta) {
     for (const c of unicas) sacadas += await unbanAccount(c.formas);
     const total = await banCount();
     return decir(sacadas
-        ? `Perdonados: ${unicas.map((c) => shortAcc(canonicalJid(c.etiqueta) || c.etiqueta)).join(', ')}. Allá tú.\nQuedan ${total} en la lista.`
+        ? `Perdonados: ${unicas.map(comoSale).join(', ')}. Allá tú.\nQuedan ${total} en la lista.`
         : 'Ninguno de esos estaba en la lista negra. Te los has inventado.');
   }
 
   // ─── METER ─────────────────────────────────────────────────────────────────
   //
-  // Al bot, al guardián y al tier owner no se les veta, y a los tres se contesta
-  // LO MISMO: con el bot se contestaba y con los demás se callaba, y ese silencio
-  // decía cuál era. Ahora solo lo lee, en su privado, quien puede usar esto.
+  // Al bot, al guardián y al tier owner no se les veta. Al dueño se le dice; a un
+  // co-dueño, menos con el bot, le sale como un comando que falla (27 dic): con un «a
+  // esa cuenta no» tenía cómo saber qué número es del dueño (utils/intocable.js).
   const buenas = [];
+  const intactas = [];
   for (const c of unicas) {
-    if ([c.etiqueta, ...c.formas].some((f) => deCasa(sock, f, groupMeta))) continue;
-    buenas.push(c);
+    ([c.etiqueta, ...c.formas].some((f) => deCasa(sock, f, groupMeta)) ? intactas : buenas).push(c);
   }
-  if (!buenas.length) return decir('A esa cuenta no. Está por encima de tu lista negra.');
+  const esElBot = (c) => [c.etiqueta, ...c.formas].some((f) => isBotJid(sock, f));
+  if (!buenas.length) return decir(esElDueño || intactas.every(esElBot) ? 'A esa cuenta no. Está por encima de tu lista negra.' : HA_PETADO);
 
   // Se pregunta ANTES de meter: despues estan todas y no habria forma de
   // distinguir «lo acabo de meter» de «ya estaba». Y se guarda CUAL, no cuantos:
@@ -207,7 +212,7 @@ async function cmdListaNegra(sock, msg, args, groupMeta) {
   const nuevos = [];
   const repetidos = [];
   for (const c of buenas) {
-    const corto = shortAcc(canonicalJid(c.etiqueta) || c.etiqueta);
+    const corto = comoSale(c);
     if (await isBanned(c.formas).catch(() => null)) repetidos.push(corto);
     else nuevos.push(corto);
     await banAccount(c.formas, `listanegra por ${bareJid(sender)}`, bareJid(sender));
@@ -230,6 +235,10 @@ async function cmdListaNegra(sock, msg, args, groupMeta) {
   }
   if (fuera) lineas.push(`Echados de ${fuera} grupo${fuera === 1 ? '' : 's'}.`);
   if (sinPoder) lineas.push(`En ${sinPoder} se me quedan dentro: ahí no soy admin y no puedo hacer nada.`);
+  if (intactas.length) {
+    const cuales = intactas.map(comoSale).join(', ');
+    lineas.push(esElDueño ? `A ${cuales} no: es de las que no toco.` : `Con ${cuales} no he podido. Repítelo.`);
+  }
   if (nuevos.length) lineas.push('\nSi asoman por cualquier grupo, fuera antes de saludar.');
   lineas.push(`Van ${total} en la lista.`);
 

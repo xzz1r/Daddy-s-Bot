@@ -1,11 +1,11 @@
 'use strict';
 
 const { getDevice } = require('@whiskeysockets/baileys');
-const { isOwner, getSender, bareJid, canonicalJid, dueñoEnPrivado } = require('../utils/wa');
+const { isOwner, getSender, bareJid, dueñoEnPrivado } = require('../utils/wa');
 const { formasDe } = require('../utils/persona');
 const { getMemberFacts, dispositivosDesde, DISPOSITIVOS } = require('../utils/nickStore');
 const { autorDelCitado } = require('./k');
-const { respuestaOculta } = require('../utils/oculto');
+const { respuestaOculta, cuentaQueLee } = require('../utils/oculto');
 const logger = require('../utils/logger');
 
 // !z — desde qué aplicación escribe alguien.
@@ -87,14 +87,12 @@ function objetivoDe(ctx, args) {
   return null;
 }
 
-function etiqueta(jid) {
-  const canon = canonicalJid(jid) || jid;
+function etiqueta(canon) {
   const num = String(canon).split('@')[0].split(':')[0];
   return String(canon).endsWith('@s.whatsapp.net') && /^\d{6,15}$/.test(num) ? `+${num}` : 'esa persona';
 }
 
 async function cmdZ(sock, msg, args, groupMeta) {
-  const jid = msg.key.remoteJid;
   const sender = getSender(msg);
 
   // Tier dueño y nadie más, y a los demás silencio: un «no puedes usar esto»
@@ -113,7 +111,7 @@ async function cmdZ(sock, msg, args, groupMeta) {
   // Por número o mención: lo que el bot tiene apuntado de esa persona.
   if (objetivo) {
     const facts = await getMemberFacts(formasDe(objetivo)).catch(() => null);
-    return escribir(textoHistorial(etiqueta(objetivo), facts?.disp, await dispositivosDesde().catch(() => null)));
+    return escribir(textoHistorial(etiqueta(cuentaQueLee(msg, groupMeta, objetivo)), facts?.disp, await dispositivosDesde().catch(() => null)));
   }
 
   if (!ctx?.stanzaId) {
@@ -127,7 +125,7 @@ async function cmdZ(sock, msg, args, groupMeta) {
   }
 
   const donde = groupMeta?.subject ? ` en *${groupMeta.subject}*` : '';
-  return escribir(textoDe(ctx.stanzaId, autorDelCitado(ctx, jid), donde));
+  return escribir(textoDe(ctx.stanzaId, autorDelCitado(ctx, msg, groupMeta), donde));
 }
 
 module.exports = { cmdZ, _textoDe: textoDe, _textoHistorial: textoHistorial, _objetivoDe: objetivoDe };
