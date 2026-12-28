@@ -47,7 +47,7 @@ const MAX_ATRIBUTOS = 8;
 const DIFUSION = 'status@broadcast';
 
 function anotar(node) {
-  if (!node || node.tag !== 'message' || !node.attrs) return null;
+  if (!node || (node.tag !== 'message' && node.tag !== 'status') || !node.attrs) return null;
   const a = node.attrs;
   const grupo = String(a.from || '');
   if ((!grupo.endsWith('@g.us') && grupo !== DIFUSION) || !a.id) return null;

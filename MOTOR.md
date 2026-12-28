@@ -706,6 +706,24 @@ VPS precisamente para no depender de mi móvil»). Baileys sigue pidiéndole al
 teléfono lo que no abre, como siempre, pero el bot no cuenta con ello ni le
 dice al dueño que lo encienda. Capa 161.
 
+**Conectado y sin recibir nada** (28 dic). El bot dejó de contestar tras una
+reconexión, sin errores y con la sesión buena; antes, WhatsApp le cortaba cada
+50 minutos justos con `500 Stream Errored (ack)`. Dos fallos de Baileys rc14:
+
+- los estados llegan en un nodo `<status>` que no atiende nadie, así que no se
+  confirma. El servidor lo repite en cada conexión y retiene lo que va detrás
+  (Baileys #2858, arreglado en 7.0.1);
+- la cola de lo que llegó sin conexión se entrega de cien en cien y rc14 pide
+  una sola tanda: con más de cien, lo demás no llega, tampoco lo nuevo (#2954).
+
+`utils/recepcionWA.js` pasa el `<status>` por el camino de un mensaje, con su
+etiqueta (el acuse va con `class="status"`), y pide tandas hasta que el servidor
+dice que la cola se acabó. No consulta nada. No se subió Baileys entero: cambia
+el cifrado y los cerrojos, y hay cuatro parches propios encima. Un `<status>` de
+grupo que se abre se modera como cualquier historia; si no se puede abrir, la
+etiqueta sola no castiga a nadie, porque también puede traer una reacción. En el
+log, el corte dice qué quedó sin confirmar (`class=… type=…`). Capa 199.
+
 `npm run update` corre la versión de `actualizar.sh` de antes de bajar la
 nueva (ver `main()`), así que un parche nombrado a mano no entraba hasta la
 actualización siguiente: el del reintento se quedó fuera la primera vez. Desde

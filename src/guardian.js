@@ -1657,6 +1657,10 @@ async function conectar() {
     emitOwnEvents: false,
   });
 
+  // Los `<status>` confirmados y la cola entera: sin eso se queda sordo como el
+  // bot (28 dic). Solo contesta a lo que llega; no abre ni marca nada.
+  opcional('./utils/recepcionWA')?.instalar(sock, { apunta: false });
+
   sock.ev.on('creds.update', saveCreds);
   // Las fotos de ver una vez, para el bot (ver arriba).
   vigilarVerUnaVez(sock);

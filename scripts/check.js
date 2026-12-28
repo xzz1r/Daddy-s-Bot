@@ -30670,6 +30670,148 @@ async function eventos() {
     if (fallos === antes198) console.log(verde('   ✓ un oculto no existe para quien no puede y no se ve cuando lo usa quien puede; ni un comando ni una guarda tocan o delatan al dueño, a los co-dueños ni al guardián'));
   }
 
+  // ── 199. LO QUE WHATSAPP ENTREGA SE CONFIRMA, Y LA COLA SE PIDE ENTERA (28 dic) ──
+  //
+  // El bot se quedó sordo, conectado y sin un error: no confirmaba los `<status>`
+  // y WhatsApp dejaba de entregarle lo que iba detrás (utils/recepcionWA.js). Aquí
+  // corre el Baileys de verdad contra un servidor local y se lee lo que contesta por
+  // el cable, con el enganche y sin él.
+  {
+    console.log('\n199. LO QUE WHATSAPP ENTREGA SE CONFIRMA, Y LA COLA SE PIDE ENTERA');
+    const antes199 = fallos;
+    const exige = (ok, que) => { if (!ok) { console.log(rojo(`   ✗ ${que}`)); fallos++; } };
+    const GUION_199 = String.raw`// Baileys de verdad contra un servidor local: se le entrega lo que entrega
+// WhatsApp y se lee lo que contesta el bot por el cable.
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+(async () => {
+  const B = require('@whiskeysockets/baileys');
+  const { WebSocketServer } = require('ws');
+  const pino = require('pino');
+  const RW = require('./src/utils/recepcionWA');
+  const RU = require('./src/utils/cabeceras');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rec199-'));
+  RW._prueba({ fichero: path.join(tmp, 'r.json') });
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  const srv = new WebSocketServer({ port: 0, host: '127.0.0.1' });
+  await new Promise((r) => srv.once('listening', r));
+  const quejas = [];
+  const caso = async (puesto) => {
+    const creds = B.initAuthCreds();
+    creds.me = { id: '34600000199:3@s.whatsapp.net', lid: '199000000000199:3@lid', name: 'x' };
+    const almacen = {};
+    const keys = {
+      get: async (t, ids) => Object.fromEntries(ids.map((i) => [i, almacen[t + i]]).filter((x) => x[1])),
+      set: async (d) => { for (const t in d) for (const i in d[t]) almacen[t + i] = d[t][i]; },
+    };
+    const trozos = [];
+    srv.once('connection', (c) => c.on('message', (m) => trozos.push(Buffer.from(m))));
+    const logger = pino({ level: 'silent' });
+    const sock = B.makeWASocket({
+      auth: { creds, keys: B.makeCacheableSignalKeyStore(keys, logger) }, logger, version: [2, 3000, 1],
+      waWebSocketUrl: 'ws://127.0.0.1:' + srv.address().port, retryRequestDelayMs: 1, agent: undefined,
+      shouldIgnoreJid: (j) => Boolean(j) && (j.endsWith('@newsletter') || (j.endsWith('@broadcast') && j !== 'status@broadcast')),
+    });
+    if (puesto) { RW.instalar(sock); RW.instalar(sock); }
+    const mios = sock.ws.listeners('frame');
+    let vistos = 0;
+    sock.ws.on('CB:message', (n) => { if (RU.anotar(n)) vistos++; });
+    for (let i = 0; i < 200 && !sock.ws.isOpen; i++) await espera(10);
+    await espera(50);
+    // El saludo cifrado se queda esperando: lo que se le entrega no es su respuesta.
+    for (const f of sock.ws.rawListeners('frame')) if (!mios.includes(f) && !mios.includes(f.listener)) sock.ws.off('frame', f);
+    // Lo que sale, en claro: el cifrado empieza tras el saludo, que aquí no se acaba.
+    const salidas = async () => {
+      let b = Buffer.concat(trozos);
+      const out = [];
+      if (b.subarray(0, 2).toString() === 'WA') b = b.subarray(4);
+      else if (b.subarray(0, 2).toString() === 'ED') { const l = (b[4] << 16) | b.readUInt16BE(5); b = b.subarray(7 + l + 4); }
+      while (b.length >= 3) {
+        const l = (b[0] << 16) | b.readUInt16BE(1);
+        const f = b.subarray(3, 3 + l); b = b.subarray(3 + l);
+        try { out.push(await B.decodeBinaryNode(f)); } catch { /* el saludo */ }
+      }
+      return out;
+    };
+    const llega = (n) => {
+      sock.ws.emit('frame', n);
+      sock.ws.emit('CB:' + n.tag, n);
+      const h = Array.isArray(n.content) && n.content[0]?.tag;
+      if (n.tag === 'ib') sock.ws.emit('CB:ib,,' + h, n);
+    };
+    const t = String(Math.floor(Date.now() / 1000));
+    const estado = (id, from, extra = {}) => ({ tag: 'status', attrs: { id, from, participant: '199111111111111@lid', type: 'media', t, ...extra }, content: [{ tag: 'enc', attrs: { type: 'skmsg', v: '2' }, content: Buffer.from('nada') }] });
+    llega(estado('EST1', 'status@broadcast'));
+    llega(estado('EST2', '120363000000000199@g.us'));
+    llega(estado('EST3', '120363000000000199@newsletter'));
+    await espera(400);
+    const conf = (s, id) => s.some((n) => n.tag === 'ack' && n.attrs.class === 'status' && n.attrs.id === id);
+    let s = await salidas();
+    const confirmados = ['EST1', 'EST2', 'EST3'].filter((id) => conf(s, id));
+    // La cola: 250 en espera, de cien en cien.
+    const tandas = async () => (await salidas()).filter((n) => n.tag === 'ib' && n.content?.[0]?.tag === 'offline_batch').length;
+    llega({ tag: 'ib', attrs: { from: 's.whatsapp.net' }, content: [{ tag: 'offline_preview', attrs: { count: '250' } }] });
+    await espera(30);
+    let entregados = 0, pedidas = 0;
+    for (let v = 0; v < 8 && entregados < 250; v++) {
+      const p = await tandas();
+      if (p > pedidas) { pedidas = p; for (let i = 0; i < 100 && entregados < 250; i++) { entregados++; sock.ws.emit('frame', { tag: 'receipt', attrs: { id: 'R' + entregados, offline: '0' } }); } }
+      await espera(200);
+    }
+    llega({ tag: 'ib', attrs: { from: 's.whatsapp.net' }, content: [{ tag: 'offline', attrs: { count: '250' } }] });
+    const fin = await tandas();
+    sock.ws.emit('frame', { tag: 'receipt', attrs: { id: 'X', offline: '0' } });
+    await espera(250);
+    const despues = await tandas();
+    await sock.end(undefined);
+    return { confirmados, vistos, entregados, tandas: fin, despues };
+  };
+  const sin = await caso(false);
+  const con = await caso(true);
+  if (process.env.VERLO) console.log(sin, con);
+  if (con.confirmados.length !== 3) quejas.push('de tres <status> solo se confirman: ' + (con.confirmados.join(', ') || 'ninguno'));
+  if (con.vistos !== 2) quejas.push('las cabeceras de los <status> no pasan por el bot: ' + con.vistos);
+  if (con.entregados !== 250) quejas.push('con 250 en cola solo llegan ' + con.entregados);
+  if (con.despues !== con.tandas) quejas.push('sigue pidiendo tandas con la cola acabada');
+  // Si Baileys ya lo hace solo, esto sobra: que se sepa.
+  if (sin.confirmados.length || sin.entregados === 250) quejas.push('Baileys ya confirma los <status> o pide la cola entera: revisa si sobra utils/recepcionWA.js');
+  if (RW.leer().cola?.total !== 250) quejas.push('la cola no queda apuntada para estado');
+  const e = Object.assign(new Error('Stream Errored (ack)'), { data: { tag: 'ack', attrs: { class: 'status', type: 'media', id: '3ASECRETO' } } });
+  if (RW.apuntarCorte(e) !== 'class=status type=media' || RW.leer().corte?.que !== 'class=status type=media') quejas.push('el corte por algo sin confirmar no dice qué era');
+  if (fs.readFileSync(path.join(tmp, 'r.json'), 'utf8').includes('SECRETO')) quejas.push('se guarda el id del mensaje');
+  if (RW.apuntarCorte(new Error('Connection Terminated')) !== '') quejas.push('un corte de red cuenta como sin confirmar');
+  fs.rmSync(tmp, { recursive: true, force: true });
+  console.log('R199' + JSON.stringify({ quejas }));
+  process.exit(0);
+})().catch((e) => { console.log('R199' + JSON.stringify({ quejas: [String(e && e.stack || e).split('\n').slice(0, 3).join(' ')] })); process.exit(0); });
+`;
+    const { spawnSync } = require('child_process');
+    const caja = fs.mkdtempSync(path.join(os.tmpdir(), 'recepcion199-'));
+    try {
+      fs.cpSync(path.join(R, 'src'), path.join(caja, 'src'), { recursive: true });
+      fs.symlinkSync(path.join(R, 'node_modules'), path.join(caja, 'node_modules'), 'dir');
+      fs.writeFileSync(path.join(caja, 'guion.js'), GUION_199);
+      const mira = () => {
+        const r = spawnSync(process.execPath, ['guion.js'], { cwd: caja, encoding: 'utf8', timeout: 90000, env: { PATH: process.env.PATH, HOME: caja, LOG_LEVEL: 'error' } });
+        const l = String(r.stdout || '').split('\n').find((x) => x.startsWith('R199'));
+        return l ? JSON.parse(l.slice(4)).quejas : [`no pude probarlo: ${String(r.stderr || 'sin respuesta').split('\n').slice(0, 5).join(' ')}`];
+      };
+      let quejas = mira();
+      if (quejas.length) quejas = mira();   // va con relojes: lo que es de verdad se queja dos veces
+      for (const q of quejas) exige(false, q);
+    } finally { fs.rmSync(caja, { recursive: true, force: true }); }
+    // Los dos lo enganchan al socket nuevo, antes de nada que espere.
+    for (const [f, llamada] of [['src/bot.js', 'recepcionWA.instalar(sock'], ['src/guardian.js', "opcional('./utils/recepcionWA')?.instalar(sock"]]) {
+      const t = fs.readFileSync(path.join(R, f), 'utf8');
+      const i = t.indexOf('sock = makeWASocket(');
+      const j = t.indexOf(llamada, i);
+      exige(i > 0 && j > i, `${f} no engancha utils/recepcionWA.js al socket`);
+      exige(j < 0 || !/^\s*await /m.test(t.slice(t.indexOf('\n  });', i), j)), `${f} lo engancha detrás de un await: lo que llega antes se pierde`);
+    }
+    if (fallos === antes199) console.log(verde('   ✓ un <status> se confirma, la cola se pide hasta el final, y un corte por algo sin confirmar dice qué era'));
+  }
+
   }
 
   alFinal = true;

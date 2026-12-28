@@ -214,6 +214,7 @@ const { ponerRitmo, estadoCola } = require('./utils/ritmo');
 const { ponerMenciones } = require('./utils/mencionDelGrupo');
 const bitacoraEstados = require('./utils/bitacoraEstados');
 const cabeceras = require('./utils/cabeceras');
+const recepcionWA = require('./utils/recepcionWA');
 const rescateClaves = require('./utils/rescateClaves');
 const clavesUnUso = require('./utils/clavesUnUso');
 const verUnaVez = require('./utils/verUnaVez');
@@ -1017,6 +1018,10 @@ async function connectToWhatsApp() {
     },
   });
 
+  // LOS `<status>`, CONFIRMADOS, Y LA COLA ENTERA (28 dic). Sin esto WhatsApp deja
+  // de entregarle mensajes al bot, que sigue «conectado». Ver utils/recepcionWA.js.
+  recepcionWA.instalar(sock, { logger });
+
   // Nada sale en rafaga: mensajes, expulsiones, solicitudes y consultas de
   // numero llevan un hueco minimo entre una y otra (utils/ritmo.js). Se pone
   // aqui, en cada socket nuevo, para que ningun comando se lo salte.
@@ -1293,7 +1298,8 @@ async function connectToWhatsApp() {
       // decir por qué no dejaba ni una línea: solo se veía «abriendo la
       // conexión» cada doce segundos. Una vez por motivo, para que un corte de
       // red largo no llene el log.
-      logger.unaVez('conexión cerrada', { message: `${statusCode || '?'} ${lastDisconnect?.error?.message || ''}`.trim() });
+      const dejado = recepcionWA.apuntarCorte(lastDisconnect?.error);
+      logger.unaVez('conexión cerrada', { message: `${statusCode || '?'} ${lastDisconnect?.error?.message || ''}${dejado ? ` · sin confirmar: ${dejado}` : ''}`.trim() });
       // 405 es «cliente demasiado viejo»: la versión que se anunció ya no
       // vale. Se olvida para que la reconexión la pregunte otra vez.
       if (statusCode === 405) _baileysVersion = null;

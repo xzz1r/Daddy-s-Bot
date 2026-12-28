@@ -848,6 +848,20 @@ if (!bot) {
       aviso(`!s / !toimg / !k: ${fm.length} intento(s) en 24 h que no pudieron sacar la foto (${parte})`, traia);
     }
   } catch { /* sin datos */ }
+  // ¿LE LLEGA ALGO AL BOT? (28 dic) Estuvo horas conectado y sordo, y esto decía
+  // «FUNCIONA». El último mensaje contado, lo que trajo la cola al conectar y si
+  // WhatsApp cortó porque quedaba algo sin confirmar (utils/recepcionWA.js).
+  try {
+    const hace = (ts) => { const m = Math.max(0, Math.round((Date.now() - ts) / 60000)); return m < 90 ? `${m} min` : `${Math.round(m / 60)} h`; };
+    try {
+      bien(`último mensaje de grupo contado: hace ${hace(fs.statSync(path.join(RAIZ, 'data/messageCounts.json')).mtimeMs)} (si en los grupos se está hablando y esto no se mueve, no le llegan)`, true);
+    } catch { /* aún no ha contado ninguno */ }
+    const rw = require(path.join(RAIZ, 'src/utils/recepcionWA')).leer();
+    if (rw.corte && Date.now() - rw.corte.ts < 24 * 60 * 60 * 1000) {
+      mal(`WhatsApp cortó la conexión hace ${hace(rw.corte.ts)} porque el bot dejó algo sin confirmar (${rw.corte.que}): puede dejar de recibir mensajes`, 'pásale esta línea a quien mantenga el bot');
+    }
+    if (rw.cola) bien(`cola de WhatsApp al conectar (hace ${hace(rw.cola.ts)}): ${rw.cola.total} en ${rw.cola.tandas} tanda(s), entera`, true);
+  } catch { /* módulo nuevo */ }
   // Las claves de un solo uso del bot en el servidor (utils/clavesUnUso.js) y
   // el parche del reintento con claves (scripts/parche-baileys-reintento.js):
   // de las dos depende que los demás le repartan su clave de grupo al bot.

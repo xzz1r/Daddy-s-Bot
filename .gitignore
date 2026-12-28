@@ -112,3 +112,4 @@ data/instagram_cookies.txt
 # El latido del bot para el guardian (ver arrancarLatidoGuardian en bot.js).
 data/botLatido.json
 data/botLatido.json.tmp
+data/recepcionWA.json

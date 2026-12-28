@@ -27,6 +27,17 @@ para probar lo mismo (25 nov: una capa que llamaba a `ffmpeg` a secas salió
 tres veces en rojo allí con todo en verde aquí). El bot y las capas usan
 siempre el que elige `src/utils/ffmpeg.js`; capas 107 y 187.
 
+## Conectado y sordo: lo que llega se confirma
+
+El dueño (28 dic), con el bot en línea y sin contestar a nada: «Que pasa?».
+WhatsApp manda los estados en un nodo `<status>` que Baileys rc14 no confirma, y
+mientras quede uno sin confirmar no entrega lo que va detrás; además, rc14 pide
+solo los primeros cien de lo que quedó en cola. Lo arregla `src/utils/recepcionWA.js`,
+enganchado al socket del bot y del guardián nada más crearlo: **no se quita ni se
+pone detrás de un `await`**. Si se sube Baileys (desde la 7.0.1 lo primero viene
+hecho), la capa 199 dice si ya sobra. `npm run estado` enseña el último mensaje
+contado y si WhatsApp cortó por algo sin confirmar. Ver `MOTOR.md`.
+
 ## Añadir un comando o un alias
 
 Un sitio: su fila en `src/handlers/comandos.js`. Lleva todos sus alias, sus
