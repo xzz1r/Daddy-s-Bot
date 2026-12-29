@@ -53,7 +53,7 @@ function instalar(sock, { apunta = true, logger = null } = {}) {
   ws[MARCA] = true;
 
   // El nodo va tal cual, con su etiqueta: el acuse sale con `class="status"`.
-  if (!ws.listenerCount('CB:status')) ws.on('CB:status', (node) => { ws.emit('CB:message', node); });
+  if (!ws.listenerCount?.('CB:status')) ws.on('CB:status', (node) => { ws.emit('CB:message', node); });
 
   let activa = false;
   let llegadas = 0;
